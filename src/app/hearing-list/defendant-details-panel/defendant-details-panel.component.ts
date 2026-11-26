@@ -17,13 +17,15 @@ import {
   PdkPaddingDirective,
   PdkButtonComponent,
   PdkButtonDirective,
-  PdkFillColorDirective
+  PdkFillColorDirective,
+  PdkTagComponent
 } from '@cpp/pdk';
 import { CaseMarkersComponent } from './case-markers/case-markers.component';
 import { OffencesListComponent } from './offences-list/offences-list.component';
 import { ApplicationOverviewComponent } from './application-overview/application-overview.component';
 import { TranslatePipe } from '@ngx-translate/core';
 import { CPPDatePipe } from '../../shared/pipes/cpp-date.pipe';
+import { ResultingIntent } from '../../core/model/group-case-resulting-intent';
 
 @Component({
   selector: 'defendant-details-panel',
@@ -38,6 +40,7 @@ import { CPPDatePipe } from '../../shared/pipes/cpp-date.pipe';
     PdkButtonComponent,
     PdkButtonDirective,
     PdkFillColorDirective,
+    PdkTagComponent,
     OffencesListComponent,
     ApplicationOverviewComponent,
     UpperCasePipe,
@@ -53,6 +56,7 @@ export class DefendantDetailsPanelComponent {
   @Input() reportingRestrictionReason: string;
   @Input() isStandAloneApplication: boolean;
   @Input() hearing: HearingDetail;
+  @Input() resultingIntent: ResultingIntent | null = null;
   @Output() onViewApplication: EventEmitter<CourtApplication> = new EventEmitter();
   @Output() onGoToCaseMarkers: EventEmitter<string> = new EventEmitter();
   modalRef: BsModalRef;
