@@ -1,4 +1,6 @@
-export type ResultingIntent = 'GRANT' | 'ADJOURN' | 'WITHDRAW';
+export const RESULTING_INTENTS = ['GRANT', 'ADJOURN', 'WITHDRAW'] as const;
+
+export type ResultingIntent = (typeof RESULTING_INTENTS)[number];
 
 export interface GroupCaseResultingIntent {
   groupId: string;

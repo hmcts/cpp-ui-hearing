@@ -125,8 +125,11 @@
         <h4 pdk-typography="body-large" pdk-margin-bottom="2" class="defendant-name">
           {{ 'COMMON.BULK_DEFENDANT' | translate }}
         </h4>
-        @if (resultingIntent) {
-        <pdk-tag color="light-blue" data-role="resulting-intent">
+        @if (hasKnownResultingIntent) {
+        <pdk-tag color="blue" data-role="resulting-intent">
+          <span class="govuk-visually-hidden"
+            >{{ 'HEARING_LIST.RESULTING_INTENT.LABEL' | translate }}
+          </span>
           {{ 'HEARING_LIST.RESULTING_INTENT.' + resultingIntent | translate }}
         </pdk-tag>
         }

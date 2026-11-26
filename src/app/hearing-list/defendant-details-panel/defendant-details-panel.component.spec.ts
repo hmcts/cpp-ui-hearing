@@ -10,7 +10,8 @@ import {
   mockYouthDefendantInCustody
 } from '../../mock-data/test-mock-data';
 import { By } from '@angular/platform-browser';
-import { ResultingIntent } from '../../core/model/group-case-resulting-intent';
+import { RESULTING_INTENTS, ResultingIntent } from '../../core/model/group-case-resulting-intent';
+const en = jest.requireActual('../../../i18n/en.json');
 
 const defendant: any = mockDefendant;
 
@@ -75,11 +76,27 @@ describe('DefendantDetailsPanelComponent', () => {
         component.resultingIntent = resultingIntent;
         fixture.detectChanges();
 
-        expect(resultingIntentTag().nativeElement.textContent.trim()).toBe(
-          `HEARING_LIST.RESULTING_INTENT.${resultingIntent}`
+        const tag = resultingIntentTag().nativeElement;
+        expect(tag.querySelector('.govuk-visually-hidden').textContent.trim()).toBe(
+          'HEARING_LIST.RESULTING_INTENT.LABEL'
         );
+        expect(tag.textContent).toContain(`HEARING_LIST.RESULTING_INTENT.${resultingIntent}`);
       }
     );
+
+    it('should not show a resulting intent the UI does not know', () => {
+      component.resultingIntent = 'UNKNOWN' as ResultingIntent;
+      fixture.detectChanges();
+
+      expect(resultingIntentTag()).toBeNull();
+    });
+
+    it('should have an English label for every resulting intent', () => {
+      const labels = en.HEARING_LIST.RESULTING_INTENT;
+
+      expect(labels.LABEL).toBe('Hearing intent:');
+      RESULTING_INTENTS.forEach(resultingIntent => expect(labels[resultingIntent]).toBeTruthy());
+    });
 
     it('should not show a resulting intent when there is none', () => {
       fixture.detectChanges();

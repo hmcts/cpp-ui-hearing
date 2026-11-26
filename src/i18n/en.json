@@ -144,6 +144,7 @@
     "NO_PROSECUTION_COUNSELS": "No prosecution counsels available",
     "CASE_MARKERS": "Case markers",
     "RESULTING_INTENT": {
+      "LABEL": "Hearing intent:",
       "GRANT": "Granted",
       "ADJOURN": "Adjourned",
       "WITHDRAW": "Withdrawn"

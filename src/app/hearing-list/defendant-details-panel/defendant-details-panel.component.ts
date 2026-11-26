@@ -25,7 +25,7 @@ import { OffencesListComponent } from './offences-list/offences-list.component';
 import { ApplicationOverviewComponent } from './application-overview/application-overview.component';
 import { TranslatePipe } from '@ngx-translate/core';
 import { CPPDatePipe } from '../../shared/pipes/cpp-date.pipe';
-import { ResultingIntent } from '../../core/model/group-case-resulting-intent';
+import { RESULTING_INTENTS, ResultingIntent } from '../../core/model/group-case-resulting-intent';
 
 @Component({
   selector: 'defendant-details-panel',
@@ -87,6 +87,10 @@ export class DefendantDetailsPanelComponent {
 
   isEmpty(object: { organisation: Organisation }) {
     return isEmpty(object);
+  }
+
+  get hasKnownResultingIntent(): boolean {
+    return (RESULTING_INTENTS as readonly (string | null)[]).includes(this.resultingIntent);
   }
 
   get isBulkDefendant() {
