@@ -222,6 +222,12 @@ exports[`DefendantDetailsPanelComponent should populate with expected values whe
             >
                COMMON.BULK_DEFENDANT 
             </h4>
+            <span
+              aria-live="polite"
+              class="resulting-intent"
+              data-role="resulting-intent-region"
+            >
+            </span>
           </div>
         </div>
         <div>

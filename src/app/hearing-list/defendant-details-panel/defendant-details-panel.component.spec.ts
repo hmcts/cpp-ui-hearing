@@ -98,6 +98,18 @@ describe('DefendantDetailsPanelComponent', () => {
       RESULTING_INTENTS.forEach(resultingIntent => expect(labels[resultingIntent]).toBeTruthy());
     });
 
+    it('should announce the resulting intent politely when it loads after the defendant is selected', () => {
+      fixture.detectChanges();
+      const region = fixture.debugElement.query(By.css('[data-role="resulting-intent-region"]'));
+      expect(region.nativeElement.getAttribute('aria-live')).toBe('polite');
+      expect(resultingIntentTag()).toBeNull();
+
+      component.resultingIntent = 'ADJOURN';
+      fixture.detectChanges();
+
+      expect(region.nativeElement.contains(resultingIntentTag().nativeElement)).toBe(true);
+    });
+
     it('should not show a resulting intent when there is none', () => {
       fixture.detectChanges();
 
