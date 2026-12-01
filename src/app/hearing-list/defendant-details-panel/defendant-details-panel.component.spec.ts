@@ -1,6 +1,12 @@
 import { Component, EventEmitter } from '@angular/core';
 import { provideTranslateService } from '@ngx-translate/core';
-import { CourtApplication, DefendantCasesApplications, ProsecutionCaseDetails } from '../../core';
+import {
+  CourtApplication,
+  DefendantCasesApplications,
+  ProsecutionCaseDetails,
+  RESULTING_INTENTS,
+  ResultingIntent
+} from '../../core';
 import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
 import { DefendantDetailsPanelComponent } from './defendant-details-panel.component';
 import { BsModalService } from 'ngx-bootstrap/modal';
@@ -10,7 +16,6 @@ import {
   mockYouthDefendantInCustody
 } from '../../mock-data/test-mock-data';
 import { By } from '@angular/platform-browser';
-import { RESULTING_INTENTS, ResultingIntent } from '../../core/model/group-case-resulting-intent';
 const en = jest.requireActual('../../../i18n/en.json');
 
 const defendant: any = mockDefendant;

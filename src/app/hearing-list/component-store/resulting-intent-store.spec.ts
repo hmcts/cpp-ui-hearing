@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { of, Subject, throwError } from 'rxjs';
+import { cold, getTestScheduler } from 'jasmine-marbles';
+import { of, throwError } from 'rxjs';
 import { GroupCaseService, GroupCaseResultingIntentsResponse } from '../../core';
 import { ResultingIntentComponentStore } from './resulting-intent-store';
 
@@ -30,42 +31,78 @@ describe('ResultingIntentComponentStore', () => {
     expect(store.resultingIntent()).toBe('ADJOURN');
   });
 
-  it('should not refetch when the same group is selected again', () => {
-    getResultingIntents.mockReturnValue(of(response('group-1', 'GRANT')));
+  it('should refresh the same group without hiding the current resulting intent', () => {
+    getResultingIntents
+      .mockReturnValueOnce(of(response('group-1', 'GRANT')))
+      .mockReturnValueOnce(cold('--a|', { a: response('group-1', 'ADJOURN') }));
 
     store.selectGroup('group-1');
     store.selectGroup('group-1');
 
-    expect(getResultingIntents).toHaveBeenCalledTimes(1);
+    expect(getResultingIntents).toHaveBeenCalledTimes(2);
     expect(store.resultingIntent()).toBe('GRANT');
+
+    getTestScheduler().flush();
+
+    expect(store.resultingIntent()).toBe('ADJOURN');
   });
 
-  it('should ignore the response of a previously selected group', () => {
-    const first$ = new Subject<GroupCaseResultingIntentsResponse>();
-    const second$ = new Subject<GroupCaseResultingIntentsResponse>();
-    getResultingIntents.mockReturnValueOnce(first$).mockReturnValueOnce(second$);
+  it('should keep the current resulting intent when a refresh fails', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    getResultingIntents
+      .mockReturnValueOnce(of(response('group-1', 'GRANT')))
+      .mockReturnValueOnce(throwError(() => new Error('500')));
 
     store.selectGroup('group-1');
-    store.selectGroup('group-2');
-    first$.next(response('group-1', 'WITHDRAW'));
+    store.selectGroup('group-1');
+
+    expect(getResultingIntents).toHaveBeenCalledTimes(2);
+    expect(store.resultingIntent()).toBe('GRANT');
+    warn.mockRestore();
+  });
+
+  it('should retry when the same group is selected again after a failed load', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    getResultingIntents
+      .mockReturnValueOnce(throwError(() => new Error('500')))
+      .mockReturnValueOnce(of(response('group-1', 'WITHDRAW')));
+
+    store.selectGroup('group-1');
 
     expect(store.resultingIntent()).toBeNull();
 
-    second$.next(response('group-2', 'ADJOURN'));
+    store.selectGroup('group-1');
+
+    expect(getResultingIntents).toHaveBeenCalledTimes(2);
+    expect(store.resultingIntent()).toBe('WITHDRAW');
+    warn.mockRestore();
+  });
+
+  it('should ignore the response of a previously selected group', () => {
+    getResultingIntents
+      .mockReturnValueOnce(cold('----a|', { a: response('group-1', 'WITHDRAW') }))
+      .mockReturnValueOnce(cold('--b|', { b: response('group-2', 'ADJOURN') }));
+
+    store.selectGroup('group-1');
+    store.selectGroup('group-2');
+    getTestScheduler().flush();
 
     expect(store.resultingIntent()).toBe('ADJOURN');
   });
 
   it('should reset the resulting intent while a different group is loading', () => {
-    const second$ = new Subject<GroupCaseResultingIntentsResponse>();
     getResultingIntents
       .mockReturnValueOnce(of(response('group-1', 'GRANT')))
-      .mockReturnValueOnce(second$);
+      .mockReturnValueOnce(cold('--b|', { b: response('group-2', 'ADJOURN') }));
 
     store.selectGroup('group-1');
     store.selectGroup('group-2');
 
     expect(store.resultingIntent()).toBeNull();
+
+    getTestScheduler().flush();
+
+    expect(store.resultingIntent()).toBe('ADJOURN');
   });
 
   it('should have no resulting intent when the group is unknown', () => {

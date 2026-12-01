@@ -126,12 +126,12 @@
           {{ 'COMMON.BULK_DEFENDANT' | translate }}
         </h4>
         <span class="resulting-intent" aria-live="polite" data-role="resulting-intent-region">
-          @if (hasKnownResultingIntent) {
+          @if (knownResultingIntent(); as intent) {
           <pdk-tag color="blue" data-role="resulting-intent">
             <span class="govuk-visually-hidden"
               >{{ 'HEARING_LIST.RESULTING_INTENT.LABEL' | translate }}
             </span>
-            {{ 'HEARING_LIST.RESULTING_INTENT.' + resultingIntent | translate }}
+            {{ 'HEARING_LIST.RESULTING_INTENT.' + intent | translate }}
           </pdk-tag>
           }
         </span>
