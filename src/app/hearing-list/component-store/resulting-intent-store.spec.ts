@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { of, Subject, throwError } from 'rxjs';
+import { cold, getTestScheduler } from 'jasmine-marbles';
+import { of, throwError } from 'rxjs';
 import { GroupCaseService, GroupCaseResultingIntentsResponse } from '../../core';
 import { ResultingIntentComponentStore } from './resulting-intent-store';
 
@@ -31,10 +32,9 @@ describe('ResultingIntentComponentStore', () => {
   });
 
   it('should refresh the same group without hiding the current resulting intent', () => {
-    const refresh$ = new Subject<GroupCaseResultingIntentsResponse>();
     getResultingIntents
       .mockReturnValueOnce(of(response('group-1', 'GRANT')))
-      .mockReturnValueOnce(refresh$);
+      .mockReturnValueOnce(cold('--a|', { a: response('group-1', 'ADJOURN') }));
 
     store.selectGroup('group-1');
     store.selectGroup('group-1');
@@ -42,7 +42,7 @@ describe('ResultingIntentComponentStore', () => {
     expect(getResultingIntents).toHaveBeenCalledTimes(2);
     expect(store.resultingIntent()).toBe('GRANT');
 
-    refresh$.next(response('group-1', 'ADJOURN'));
+    getTestScheduler().flush();
 
     expect(store.resultingIntent()).toBe('ADJOURN');
   });
@@ -65,31 +65,30 @@ describe('ResultingIntentComponentStore', () => {
   });
 
   it('should ignore the response of a previously selected group', () => {
-    const first$ = new Subject<GroupCaseResultingIntentsResponse>();
-    const second$ = new Subject<GroupCaseResultingIntentsResponse>();
-    getResultingIntents.mockReturnValueOnce(first$).mockReturnValueOnce(second$);
+    getResultingIntents
+      .mockReturnValueOnce(cold('----a|', { a: response('group-1', 'WITHDRAW') }))
+      .mockReturnValueOnce(cold('--b|', { b: response('group-2', 'ADJOURN') }));
 
     store.selectGroup('group-1');
     store.selectGroup('group-2');
-    first$.next(response('group-1', 'WITHDRAW'));
-
-    expect(store.resultingIntent()).toBeNull();
-
-    second$.next(response('group-2', 'ADJOURN'));
+    getTestScheduler().flush();
 
     expect(store.resultingIntent()).toBe('ADJOURN');
   });
 
   it('should reset the resulting intent while a different group is loading', () => {
-    const second$ = new Subject<GroupCaseResultingIntentsResponse>();
     getResultingIntents
       .mockReturnValueOnce(of(response('group-1', 'GRANT')))
-      .mockReturnValueOnce(second$);
+      .mockReturnValueOnce(cold('--b|', { b: response('group-2', 'ADJOURN') }));
 
     store.selectGroup('group-1');
     store.selectGroup('group-2');
 
     expect(store.resultingIntent()).toBeNull();
+
+    getTestScheduler().flush();
+
+    expect(store.resultingIntent()).toBe('ADJOURN');
   });
 
   it('should have no resulting intent when the group is unknown', () => {
