@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Injectable } from '@angular/core';
+import { ChangeDetectorRef, Injectable, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, fakeAsync, TestBed } from '@angular/core/testing';
 import { Store } from '@ngrx/store';
 import { Location, DOCUMENT } from '@angular/common';
@@ -33,13 +33,15 @@ import {
   SaveDefenceCounselsAction,
   SaveIntermediaryCounselsAction,
   SaveProsecutionCounselsAction,
-  SaveRespondentCounselsAction
+  SaveRespondentCounselsAction,
+  DefendantCasesApplications
 } from '../core';
 import { AppConfigService } from '../config';
 import * as mockNoCourtApplications from '../manage-hearing/mock/data-no-court-applications.json';
 import { hearingMock, mockHearingEventsState, mockSummary } from '../mock-data/test-mock-data';
 import { ApplicationCounselsFormState } from './attendees-panel/application-counsels-panel/application-counsels-form.component';
 import { BehaviorSubject, of } from 'rxjs';
+import { ResultingIntentComponentStore } from './component-store/resulting-intent-store';
 import { PageScrollService } from 'ngx-page-scroll-core';
 import { IdpcIngestionPhase } from '../core/model/idpc-ingestion';
 import { IdpcIngestionComponentStore } from './component-store/idpc-ingestion-store';
@@ -59,6 +61,10 @@ describe('HearingListContainer', () => {
   let pageScrollInstanceSpy;
   let pageScrollServiceCreateSpy;
   let markForCheckSpy;
+  let resultingIntentStore: {
+    selectGroup: jest.Mock;
+    resultingIntent: WritableSignal<string | null>;
+  };
 
   const store: Store<AppState> = null;
   const mockWofdWarningService = {
@@ -116,6 +122,7 @@ describe('HearingListContainer', () => {
     pageScrollInstanceSpy = jest.fn();
     pageScrollServiceCreateSpy = jest.fn().mockReturnValue(pageScrollInstanceSpy);
     markForCheckSpy = jest.fn();
+    resultingIntentStore = { selectGroup: jest.fn(), resultingIntent: signal<string | null>(null) };
 
     TestBed.configureTestingModule({
       providers: [
@@ -161,7 +168,8 @@ describe('HearingListContainer', () => {
         { provide: DOCUMENT, useValue: document },
         { provide: EXPECTED_HEARING_USER_PERMISSIONS, useValue: { viewHearing: {} } },
         { provide: IdpcIngestionComponentStore, useValue: ingestionStore },
-        { provide: WofdWarningService, useValue: mockWofdWarningService }
+        { provide: WofdWarningService, useValue: mockWofdWarningService },
+        { provide: ResultingIntentComponentStore, useValue: resultingIntentStore }
       ],
       teardown: { destroyAfterEach: false }
     }).compileComponents();
@@ -255,9 +263,49 @@ describe('HearingListContainer', () => {
   });
 
   describe('When selecting a defendant from the list', () => {
-    it('should clear the selected defendant', () => {
+    const bulkDefendant = (isCivil?: true) =>
+      ({
+        id: 'defendant-1',
+        prosecutionCases: [{ id: 'case-1', groupId: 'group-1', isGroupMaster: true, isCivil }]
+      } as unknown as DefendantCasesApplications);
+
+    it('should clear the selected defendant and its resulting intent', () => {
       component.clearSelectedDefendant();
       expect(component.selectedDefendant).toBe(undefined);
+      expect(resultingIntentStore.selectGroup).toHaveBeenCalledWith(null);
+    });
+
+    it('should select the group of a civil bulk defendant to load its resulting intent', () => {
+      component.defendantSelected(bulkDefendant(true));
+
+      expect(resultingIntentStore.selectGroup).toHaveBeenCalledWith('group-1');
+    });
+
+    it('should not select a group for a bulk defendant that is not civil', () => {
+      component.defendantSelected(bulkDefendant());
+
+      expect(resultingIntentStore.selectGroup).toHaveBeenCalledWith(null);
+    });
+
+    it('should not select a group for a defendant that is not bulk', () => {
+      component.defendantSelected({
+        id: 'defendant-2',
+        prosecutionCases: [{ id: 'case-2', isCivil: true }]
+      } as unknown as DefendantCasesApplications);
+
+      expect(resultingIntentStore.selectGroup).toHaveBeenCalledWith(null);
+    });
+
+    it('should clear the resulting intent when an application subject is selected', () => {
+      component.selectSubject({ applicationId: 'application-1' } as never);
+
+      expect(resultingIntentStore.selectGroup).toHaveBeenCalledWith(null);
+    });
+
+    it('should expose the resulting intent of the store', () => {
+      resultingIntentStore.resultingIntent.set('WITHDRAW');
+
+      expect(component.selectedResultingIntent()).toBe('WITHDRAW');
     });
   });
 

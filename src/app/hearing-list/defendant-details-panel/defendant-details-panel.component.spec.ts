@@ -10,6 +10,8 @@ import {
   mockYouthDefendantInCustody
 } from '../../mock-data/test-mock-data';
 import { By } from '@angular/platform-browser';
+import { RESULTING_INTENTS, ResultingIntent } from '../../core/model/group-case-resulting-intent';
+const en = jest.requireActual('../../../i18n/en.json');
 
 const defendant: any = mockDefendant;
 
@@ -55,6 +57,72 @@ describe('DefendantDetailsPanelComponent', () => {
     fixture.detectChanges();
 
     expect(fixture).toMatchSnapshot();
+  });
+
+  describe('resulting intent of a bulk case', () => {
+    const resultingIntentTag = () =>
+      fixture.debugElement.query(By.css('[data-role="resulting-intent"]'));
+
+    beforeEach(() => {
+      component.selectedDefendant = {
+        ...component.selectedDefendant,
+        prosecutionCases: [{ isGroupMaster: true } as unknown as ProsecutionCaseDetails]
+      };
+    });
+
+    it.each(['GRANT', 'ADJOURN', 'WITHDRAW'] as ResultingIntent[])(
+      'should show the %s resulting intent next to the bulk defendant heading',
+      resultingIntent => {
+        component.resultingIntent = resultingIntent;
+        fixture.detectChanges();
+
+        const tag = resultingIntentTag().nativeElement;
+        expect(tag.querySelector('.govuk-visually-hidden').textContent.trim()).toBe(
+          'HEARING_LIST.RESULTING_INTENT.LABEL'
+        );
+        expect(tag.textContent).toContain(`HEARING_LIST.RESULTING_INTENT.${resultingIntent}`);
+      }
+    );
+
+    it('should not show a resulting intent the UI does not know', () => {
+      component.resultingIntent = 'UNKNOWN' as ResultingIntent;
+      fixture.detectChanges();
+
+      expect(resultingIntentTag()).toBeNull();
+    });
+
+    it('should have an English label for every resulting intent', () => {
+      const labels = en.HEARING_LIST.RESULTING_INTENT;
+
+      expect(labels.LABEL).toBe('Hearing intent:');
+      RESULTING_INTENTS.forEach(resultingIntent => expect(labels[resultingIntent]).toBeTruthy());
+    });
+
+    it('should announce the resulting intent politely when it loads after the defendant is selected', () => {
+      fixture.detectChanges();
+      const region = fixture.debugElement.query(By.css('[data-role="resulting-intent-region"]'));
+      expect(region.nativeElement.getAttribute('aria-live')).toBe('polite');
+      expect(resultingIntentTag()).toBeNull();
+
+      component.resultingIntent = 'ADJOURN';
+      fixture.detectChanges();
+
+      expect(region.nativeElement.contains(resultingIntentTag().nativeElement)).toBe(true);
+    });
+
+    it('should not show a resulting intent when there is none', () => {
+      fixture.detectChanges();
+
+      expect(resultingIntentTag()).toBeNull();
+    });
+
+    it('should not show a resulting intent for a defendant that is not bulk', () => {
+      component.selectedDefendant = defendant;
+      component.resultingIntent = 'GRANT';
+      fixture.detectChanges();
+
+      expect(resultingIntentTag()).toBeNull();
+    });
   });
 
   it('should render bail date when bail status is IN_CUSTODY', () => {
@@ -139,6 +207,7 @@ describe('DefendantDetailsPanelComponent', () => {
       [reason]="reason"
       [reportingRestrictionReason]="reportingRestrictionReason"
       [hearing]=""
+      [resultingIntent]="resultingIntent"
       (onViewApplication)="viewApplication($event)"
     >
     </defendant-details-panel>
@@ -148,6 +217,7 @@ describe('DefendantDetailsPanelComponent', () => {
 class TestHostComponent {
   selectedDefendant: DefendantCasesApplications = defendant;
   reason = 'reasonTest';
+  resultingIntent: ResultingIntent | null = null;
   reportingRestrictionReason = 'Automatic anonymity under the Sexual Offences (Amendment) Act 1992';
   onViewApplication: EventEmitter<CourtApplication> = new EventEmitter();
 

@@ -56,10 +56,12 @@ exports[`HearingListContainer should render the template with the values expecte
   prosecutionCounsels$={[Function Observable]}
   prosecutionCounselsIds={[Function Array]}
   respondentCounsels={[Function Array]}
+  resultingIntentStore={[Function Object]}
   router={[Function Object]}
   selectedDefendant={[Function Object]}
   selectedHearing={[Function Object]}
   selectedOptions={[Function Object]}
+  selectedResultingIntent={[Function Function]}
   selectedSubject="null"
   selectedhearingDate={[Function String]}
   showAttendeesPanel="false"

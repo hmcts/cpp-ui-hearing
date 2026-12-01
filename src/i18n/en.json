@@ -143,6 +143,12 @@
     "NO_DEFENCE_COUNSELS": "No defence counsels available",
     "NO_PROSECUTION_COUNSELS": "No prosecution counsels available",
     "CASE_MARKERS": "Case markers",
+    "RESULTING_INTENT": {
+      "LABEL": "Hearing intent:",
+      "GRANT": "Granted",
+      "ADJOURN": "Adjourned",
+      "WITHDRAW": "Withdrawn"
+    },
     "LEGAL_AID_STATUS": "Legal aid status: ",
     "IDPC_INGESTION": {
       "PROCESS_IDPCS": "Process IDPCs",

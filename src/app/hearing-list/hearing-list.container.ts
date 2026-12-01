@@ -81,6 +81,7 @@ import {
 } from '../core/actions/hearing';
 import { ApplicationCounselsFormState } from './attendees-panel/application-counsels-panel/application-counsels-form.component';
 import { filter, map, switchMap, takeUntil, tap, withLatestFrom } from 'rxjs/operators';
+import { ResultingIntentComponentStore } from './component-store/resulting-intent-store';
 import { PageScrollInstance, PageScrollService } from 'ngx-page-scroll-core';
 import { DOCUMENT, Location, AsyncPipe } from '@angular/common';
 import { CPPDate, getCPPDate } from '../core/utils/cpp-date';
@@ -255,6 +256,8 @@ export class HearingListContainer implements OnDestroy {
   private scrollablePanel: ElementRef;
   private readonly IdpcIngestionStore = inject(IdpcIngestionComponentStore);
   private readonly wofdWarningService = inject(WofdWarningService);
+  private readonly resultingIntentStore = inject(ResultingIntentComponentStore);
+  readonly selectedResultingIntent = this.resultingIntentStore.resultingIntent;
   readonly idpcIngestionPhase$ = this.IdpcIngestionStore.ingestionPhase$;
 
   constructor(
@@ -715,6 +718,7 @@ export class HearingListContainer implements OnDestroy {
   selectSubject(subject: ApplicationSubject) {
     this.selectedSubject = subject;
     this.selectedDefendant = null;
+    this.resultingIntentStore.selectGroup(null);
   }
 
   resetTopMenuActiveTabs() {
@@ -730,6 +734,11 @@ export class HearingListContainer implements OnDestroy {
 
     this.store.dispatch(setIsSelectedCaseBulk({ isSelectedCaseBulk }));
     this.selectedDefendant = defendant;
+    this.resultingIntentStore.selectGroup(
+      defendant.prosecutionCases?.find(
+        prosecutionCase => prosecutionCase.isGroupMaster && prosecutionCase.isCivil
+      )?.groupId ?? null
+    );
     this.selectedSubject = null;
     this.resetTopMenuActiveTabs();
   }
@@ -788,6 +797,7 @@ export class HearingListContainer implements OnDestroy {
 
   clearSelectedDefendant() {
     this.selectedDefendant = undefined;
+    this.resultingIntentStore.selectGroup(null);
   }
 
   getReferralReasonForDefendant(defendant: Omit<Defendant, 'offences'>): string {

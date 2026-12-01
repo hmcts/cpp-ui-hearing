@@ -41,3 +41,11 @@
 .application-overview-list {
   border-top: 1px solid govuk.govuk-colour('dark-grey');
 }
+
+.bulk-defendant-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}

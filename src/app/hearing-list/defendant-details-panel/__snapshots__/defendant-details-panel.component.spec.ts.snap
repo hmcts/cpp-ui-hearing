@@ -5,6 +5,7 @@ exports[`DefendantDetailsPanelComponent should display legal aid status if statu
   onViewApplication={[Function EventEmitter_]}
   reason={[Function String]}
   reportingRestrictionReason={[Function String]}
+  resultingIntent="null"
   selectedDefendant={[Function Object]}
 >
   <defendant-details-panel>
@@ -86,6 +87,7 @@ exports[`DefendantDetailsPanelComponent should have the expected template 1`] = 
   onViewApplication={[Function EventEmitter_]}
   reason={[Function String]}
   reportingRestrictionReason={[Function String]}
+  resultingIntent="null"
   selectedDefendant={[Function Object]}
 >
   <defendant-details-panel>
@@ -152,6 +154,7 @@ exports[`DefendantDetailsPanelComponent should hide reason and reportingRestrict
   onViewApplication={[Function EventEmitter_]}
   reason=""
   reportingRestrictionReason=""
+  resultingIntent="null"
   selectedDefendant={[Function Object]}
 >
   <defendant-details-panel>
@@ -196,6 +199,7 @@ exports[`DefendantDetailsPanelComponent should populate with expected values whe
   onViewApplication={[Function EventEmitter_]}
   reason={[Function String]}
   reportingRestrictionReason={[Function String]}
+  resultingIntent="null"
   selectedDefendant={[Function Object]}
 >
   <defendant-details-panel>
@@ -208,7 +212,9 @@ exports[`DefendantDetailsPanelComponent should populate with expected values whe
           class="defendant-particulars govuk-!-padding-top-1"
           pdk-padding-top="1"
         >
-          <div>
+          <div
+            class="bulk-defendant-heading"
+          >
             <h4
               class="defendant-name govuk-!-margin-bottom-2 govuk-body-l"
               pdk-margin-bottom="2"
@@ -216,6 +222,12 @@ exports[`DefendantDetailsPanelComponent should populate with expected values whe
             >
                COMMON.BULK_DEFENDANT 
             </h4>
+            <span
+              aria-live="polite"
+              class="resulting-intent"
+              data-role="resulting-intent-region"
+            >
+            </span>
           </div>
         </div>
         <div>
@@ -246,6 +258,7 @@ exports[`DefendantDetailsPanelComponent should render bail date when bail status
   onViewApplication={[Function EventEmitter_]}
   reason={[Function String]}
   reportingRestrictionReason={[Function String]}
+  resultingIntent="null"
   selectedDefendant={[Function Object]}
 >
   <defendant-details-panel>
