@@ -125,14 +125,17 @@
         <h4 pdk-typography="body-large" pdk-margin-bottom="2" class="defendant-name">
           {{ 'COMMON.BULK_DEFENDANT' | translate }}
         </h4>
-        @if (hasKnownResultingIntent) {
-        <pdk-tag color="blue" data-role="resulting-intent">
-          <span class="govuk-visually-hidden"
-            >{{ 'HEARING_LIST.RESULTING_INTENT.LABEL' | translate }}
-          </span>
-          {{ 'HEARING_LIST.RESULTING_INTENT.' + resultingIntent | translate }}
-        </pdk-tag>
-        }
+        <!-- polite live region: the intent loads after the defendant is selected -->
+        <span class="resulting-intent" aria-live="polite" data-role="resulting-intent-region">
+          @if (hasKnownResultingIntent) {
+          <pdk-tag color="blue" data-role="resulting-intent">
+            <span class="govuk-visually-hidden"
+              >{{ 'HEARING_LIST.RESULTING_INTENT.LABEL' | translate }}
+            </span>
+            {{ 'HEARING_LIST.RESULTING_INTENT.' + resultingIntent | translate }}
+          </pdk-tag>
+          }
+        </span>
       </div>
     </div>
     @if (!isStandAloneApplication) {
