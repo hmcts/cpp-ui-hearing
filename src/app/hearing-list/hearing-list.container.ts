@@ -734,7 +734,6 @@ export class HearingListContainer implements OnDestroy {
 
     this.store.dispatch(setIsSelectedCaseBulk({ isSelectedCaseBulk }));
     this.selectedDefendant = defendant;
-    // only civil bulk cases have a resulting intent in casemanagement-service
     this.resultingIntentStore.selectGroup(
       defendant.prosecutionCases?.find(
         prosecutionCase => prosecutionCase.isGroupMaster && prosecutionCase.isCivil

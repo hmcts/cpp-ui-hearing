@@ -13,10 +13,6 @@ export const initialResultingIntentState: ResultingIntentState = {
   resultingIntent: null
 };
 
-/**
- * Resulting intent of the bulk (group) case selected in the hearing list. It is a decoration of
- * the defendant panel: an unknown group or a failed call shows no intent and no error.
- */
 @Injectable()
 export class ResultingIntentComponentStore extends ComponentStore<ResultingIntentState> {
   private readonly groupCaseService = inject(GroupCaseService);
