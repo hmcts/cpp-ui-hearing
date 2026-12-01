@@ -1,3 +1,4 @@
+import produce from 'immer';
 import { TestBed } from '@angular/core/testing';
 import { provideStore } from '@ngrx/store';
 import { provideRouter } from '@angular/router';
@@ -10,6 +11,7 @@ import { of } from 'rxjs';
 import { AppConfigService } from '../../../../config';
 import { AppState, reducers, WelshDefendantTranslate } from '../../../../core';
 import {
+  DraftResult,
   DraftResultPrompt,
   ResolvedDraftResultLine,
   SharedResult,
@@ -497,6 +499,29 @@ describe('ResultsService', () => {
         isBoxwork,
         firstSharedDate
       );
+    });
+
+    it('should keep the shared prison, not pre-filled again, when rebuilding the draft', () => {
+      const sharedResult: SharedResult = {
+        resultLines: [createSharedResultLineForShortcode('ri')],
+        version: 1
+      };
+      const sharedPrison = createDraftResultPromptsForShortcode('ri').find(
+        ({ promptRef }) => promptRef === 'prison'
+      );
+      cppHttp.query = () => cold('--(r|)', { r: sharedResult });
+      let rebuilt: DraftResult;
+
+      resultsService
+        .fetchSharedResult('hearingId', '2020-01-01', false, undefined)
+        .subscribe(draftResult => (rebuilt = draftResult));
+      getTestScheduler().flush();
+
+      const [line] = Object.values(rebuilt.resultLines) as ResolvedDraftResultLine[];
+      expect(line.resultPrompts.find(({ promptRef }) => promptRef === 'prison').value).toEqual(
+        sharedPrison.value
+      );
+      expect(line.prefilledPromptRefs).toBeUndefined();
     });
 
     it('should transform shared ONEOF and NAMEADDRESS prompts', done => {
@@ -1256,6 +1281,58 @@ describe('ResultsService', () => {
     beforeEach(async () => {
       draftResultBuilder = new DraftResultBuilder();
       Date.now = () => new Date(2020, 0, 31).getTime();
+    });
+
+    it('should share the selected prison name and email, without the pre-filled flag', async () => {
+      await draftResultBuilder.parseTextOptions({
+        originalText: 'ri',
+        orderedDate: '2020-01-01',
+        caseId: 'caseId',
+        defendantId: 'defendantId',
+        masterDefendantId: 'masterDefendantId',
+        offenceId: 'offenceId'
+      });
+      const prisonValues: Record<string, string> = {
+        prisonOrganisationName: 'HMP Bure',
+        prisonEmailAddress1: 'test@example.org'
+      };
+      const resultPrompts = createDraftResultPromptsForShortcode('ri').map(prompt =>
+        prompt.promptRef === 'prison'
+          ? {
+              ...prompt,
+              value: (prompt.value as DraftResultPrompt<string>[])
+                .filter(part => prisonValues[part.promptRef])
+                .map(part => ({ ...part, value: prisonValues[part.promptRef] }))
+            }
+          : prompt
+      );
+      await draftResultBuilder.updateResultPrompts({ resultLineId: 'UUID:1', resultPrompts });
+      draftResultBuilder.draftResult = produce(
+        draftResultBuilder.draftResult,
+        ({ resultLines }) => {
+          (resultLines['UUID:1'] as ResolvedDraftResultLine).prefilledPromptRefs = ['prison'];
+        }
+      );
+
+      cppHttp.commandSync = jest.fn(() => of({})) as jest.Mock;
+      resultsService['mapSharedResultToDraftResult'] = jest.fn(() =>
+        of(createDraftResult<ResolvedDraftResultLine>())
+      );
+      await resultsService
+        .shareDraftResult(draftResultBuilder.draftResult, userDetails, false, undefined)
+        .toPromise();
+
+      const [command] = (cppHttp.commandSync as jest.Mock).mock.calls[0];
+      expect(command.body.resultLines).toContainEqual(
+        expect.objectContaining({
+          resultLineId: 'UUID:1',
+          prompts: expect.arrayContaining([
+            expect.objectContaining({ promptRef: 'prisonOrganisationName', value: 'HMP Bure' }),
+            expect.objectContaining({ promptRef: 'prisonEmailAddress1', value: 'test@example.org' })
+          ])
+        })
+      );
+      expect(JSON.stringify(command.body)).not.toContain('prefilled');
     });
 
     it('should share a basic draft result', async () => {

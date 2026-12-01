@@ -1,6 +1,7 @@
 import { HttpParams } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { cold } from 'jasmine-marbles';
+import { defer, NEVER, of } from 'rxjs';
 import * as mockData from './mocks.json';
 import {
   PleaUpdate,
@@ -15,6 +16,7 @@ import {
   AttendantType
 } from '../../../core';
 import { UpdateDefendantAttendance, RespondentCounsel, EventLog } from '../../model';
+import { CPPDate } from '../../utils/cpp-date';
 import { HearingService } from './hearing.service';
 import { AttendanceTypeEnum } from '../../model/defendants-attendance';
 import { MotReason } from '../../model/mot-reason';
@@ -422,6 +424,19 @@ describe('HearingService', () => {
       });
     });
 
+    it('should query in the background, without the loading spinner, when asked', () => {
+      const response = { hearing: { id: '123' }, hearingState: 'INITIALISED' };
+
+      http.query = jest.fn().mockReturnValue(cold('-a|', { a: response }));
+
+      expect(service.getHearing('123', true)).toBeObservable(cold('-b|', { b: response }));
+      expect(http.query).toHaveBeenCalledWith({
+        url: '/hearing-query-api/query/api/rest/hearing/hearings/123',
+        requestType: 'application/vnd.hearing.get.hearing+json',
+        background: true
+      });
+    });
+
     it('should handle API error response', () => {
       const errorResponse = { status: 404, statusText: 'Not Found' };
       const hearings$ = cold('-#', {}, errorResponse);
@@ -504,6 +519,92 @@ describe('HearingService', () => {
       expect(http.query).toHaveBeenCalledWith({
         url: '/hearing-query-api/query/api/rest/hearing/hearings/123',
         requestType: 'application/vnd.hearing.get.hearing+json'
+      });
+    });
+  });
+
+  describe('getLatestHearing', () => {
+    const response = { hearing: { id: '123' }, hearingState: 'INITIALISED' };
+
+    afterEach(() => jest.useRealTimers());
+
+    it('should read the hearing in the background', () => {
+      http.query = jest.fn().mockReturnValue(cold('-a|', { a: response }));
+
+      expect(service.getLatestHearing('123')).toBeObservable(cold('-a|', { a: response.hearing }));
+      expect(http.query).toHaveBeenCalledWith(expect.objectContaining({ background: true }));
+    });
+
+    it('should share one read with every subscriber, also later ones', () => {
+      const read = jest.fn(() => of(response));
+      http.query = jest.fn(() => defer(read)) as unknown as CppHttp['query'];
+      const latestHearing$ = service.getLatestHearing('123');
+
+      expect(latestHearing$).toBeObservable(cold('(a|)', { a: response.hearing }));
+      expect(latestHearing$).toBeObservable(cold('(a|)', { a: response.hearing }));
+      expect(read).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['the read fails', () => cold('-#')],
+      ['the read completes without a response', () => cold('-|')]
+    ])('should emit undefined when %s', (_, query) => {
+      http.query = jest.fn(query) as unknown as CppHttp['query'];
+
+      expect(service.getLatestHearing('123')).toBeObservable(cold('-(a|)', { a: undefined }));
+    });
+
+    it('should emit undefined when the hearing is not read within 5 seconds', () => {
+      jest.useFakeTimers();
+      http.query = jest.fn().mockReturnValue(NEVER);
+      const next = jest.fn();
+
+      service.getLatestHearing('123').subscribe(next);
+      jest.advanceTimersByTime(5000);
+
+      expect(next).toHaveBeenCalledWith(undefined);
+    });
+
+    describe('when read again', () => {
+      let now: jest.SpyInstance;
+
+      beforeEach(() => {
+        now = jest
+          .spyOn(CPPDate.prototype, 'getCurrentDate')
+          .mockReturnValue(new Date('2026-11-26T10:00:00.000Z'));
+      });
+
+      afterEach(() => now.mockRestore());
+
+      it('should reuse a read still in progress, however long it takes', () => {
+        http.query = jest.fn().mockReturnValue(NEVER);
+        const first$ = service.getLatestHearing('123');
+
+        now.mockReturnValue(new Date('2026-11-26T10:00:09.000Z'));
+
+        expect(service.getLatestHearing('123')).toBe(first$);
+        expect(http.query).toHaveBeenCalledTimes(1);
+      });
+
+      it('should reuse a completed read for 2 seconds, then read the hearing again', () => {
+        http.query = jest.fn().mockReturnValue(of(response));
+        const first$ = service.getLatestHearing('123');
+        first$.subscribe();
+
+        now.mockReturnValue(new Date('2026-11-26T10:00:02.000Z'));
+        expect(service.getLatestHearing('123')).toBe(first$);
+
+        now.mockReturnValue(new Date('2026-11-26T10:00:02.001Z'));
+        expect(service.getLatestHearing('123')).not.toBe(first$);
+        expect(http.query).toHaveBeenCalledTimes(2);
+      });
+
+      it('should not reuse the read of another hearing', () => {
+        http.query = jest.fn().mockReturnValue(of(response));
+        const first$ = service.getLatestHearing('123');
+
+        expect(service.getLatestHearing('456')).not.toBe(first$);
+        expect(http.query).toHaveBeenCalledTimes(2);
       });
     });
   });

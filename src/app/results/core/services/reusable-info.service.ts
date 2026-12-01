@@ -1,6 +1,7 @@
 import { Inject, Injectable, InjectionToken } from '@angular/core';
 import { featuresExist, getUserServices } from '@cpp/users-groups';
 import { select, Store } from '@ngrx/store';
+import { isEqual } from 'lodash-es';
 import { forkJoin, from, Observable, of } from 'rxjs';
 import { concatMap, defaultIfEmpty, filter, map, switchMap, take } from 'rxjs/operators';
 import {
@@ -10,6 +11,7 @@ import {
   PromptChoice,
   TargetLike
 } from '../../results.interfaces';
+import { omitUndefined } from '../../../core';
 import { ResultsState } from '../store';
 import { ReusableInfoLocalCacheService } from './reusable-info-local-cache.service';
 import { ReusableInfoRemoteCacheService } from './reusable-info-remote-cache.service';
@@ -25,6 +27,9 @@ export interface CreateResultPromptsForOffenceOptions {
   hearingId: string;
   masterDefendantId: string;
   offenceId?: string;
+  applicationId?: string;
+  caseId?: string;
+  defendantId?: string;
   orderedDate: string;
   promptChoices: PromptChoice[];
 }
@@ -34,11 +39,20 @@ export type CreateResultPromptsOptions =
   | CreateResultPromptsForOffenceOptions;
 
 export interface PromptHandler {
+  readonly prefill?: boolean;
   isEqual(promptChoice: PromptChoice): boolean;
-  getValue(options: Omit<CreateResultPromptsOptions, 'promptChoices'>): Observable<unknown>;
+  getValue(
+    options: Omit<CreateResultPromptsOptions, 'promptChoices'>,
+    promptChoice?: PromptChoice
+  ): Observable<unknown>;
 }
 
 export const PROMPT_HANDLERS = new InjectionToken<PromptHandler[]>('PromptHandlers');
+
+// leaves the prompt blank rather than falling back to a cached value
+export const BLANK_PROMPT_VALUE = Object.freeze({});
+
+export const isBlankPromptValue = (value: unknown): boolean => isEqual(value, BLANK_PROMPT_VALUE);
 
 // This service acts as facade for prompt handlers, the local and remote caching
 // mechanisms, and also the permissions required to use them. In the event that
@@ -100,15 +114,20 @@ export class ReusableInfoService {
    *
    * @param promptChoice the prompt choice for which to find a reusable value
    * @param options the target metadata
+   * @param prefill whether prompt handlers that pre-fill their prompt are considered
    * @returns an observable that emits a cached prompt value where present
    */
   getValueForPromptChoice(
     promptChoice: PromptChoice,
-    options: TargetLike<{ hearingId: string; orderedDate: string }>
+    options: TargetLike<{ hearingId: string; orderedDate: string }>,
+    prefill = true
   ): Observable<CachedPromptValue> {
     const { promptRef, type } = promptChoice;
+    const promptHandlers = prefill
+      ? this.promptHandlers
+      : this.promptHandlers.filter(promptHandler => !promptHandler.prefill);
 
-    return this.getValueForPromptHandlers(promptChoice, options).pipe(
+    return this.getValueForPromptHandlers(promptChoice, options, promptHandlers).pipe(
       switchMap(valueFromPromptHandler => {
         if (valueFromPromptHandler === null) {
           const localCacheItem = this.localCache.getCachedValue(promptChoice);
@@ -125,11 +144,7 @@ export class ReusableInfoService {
           }
           return of(localCacheItem);
         }
-        return of({
-          type,
-          promptRef,
-          value: valueFromPromptHandler
-        });
+        return of({ type, promptRef, ...valueFromPromptHandler });
       })
     );
   }
@@ -163,6 +178,49 @@ export class ReusableInfoService {
     return of({});
   }
 
+  /**
+   * A pre-filled value takes precedence over the cached one, unless it is empty.
+   *
+   * @param cachedValues the values of the cached result
+   * @param options the prompt choices and related target data
+   * @returns an observable that emits the values for the result line
+   */
+  prefillCachedValues(
+    cachedValues: CachedPromptValue[],
+    options: TargetLike<{ hearingId: string; orderedDate: string; promptChoices: PromptChoice[] }>
+  ): Observable<CachedPromptValue[]> {
+    const prefillHandlers = this.promptHandlers.filter(({ prefill }) => prefill);
+
+    return forkJoin([
+      of(cachedValues),
+      ...options.promptChoices.map(promptChoice =>
+        this.getValueForPromptHandlers(promptChoice, options, prefillHandlers).pipe(
+          map((prefilled): CachedPromptValue | undefined =>
+            prefilled && !isBlankPromptValue(prefilled.value)
+              ? omitUndefined({
+                  type: promptChoice.type,
+                  promptRef: promptChoice.promptRef,
+                  ...prefilled
+                })
+              : undefined
+          )
+        )
+      )
+    ]).pipe(
+      map(([values, ...prefilledValues]) =>
+        prefilledValues
+          .filter((prefilled): prefilled is CachedPromptValue => !!prefilled)
+          .reduce(
+            (merged, prefilled) => [
+              ...merged.filter(({ promptRef }) => promptRef !== prefilled.promptRef),
+              prefilled
+            ],
+            values
+          )
+      )
+    );
+  }
+
   private get enabled(): boolean {
     let valid: boolean;
 
@@ -189,6 +247,7 @@ export class ReusableInfoService {
    * 2. a value can be obtained for this prompt choice via #getValueForPromptChoice
    *
    * @param options the prompt choices and related target data
+   * @param prefill whether prompt handlers that pre-fill their prompt are considered
    * @returns an observable that emits an array of result prompts
    */
   getValuesForResultLine(
@@ -197,17 +256,20 @@ export class ReusableInfoService {
       shortCode: string;
       orderedDate: string;
       promptChoices: PromptChoice[];
-    }>
+    }>,
+    prefill = true
   ): Observable<CachedPromptValue[]> {
     if (this.enabled && options.promptChoices.length > 0) {
       return this.getValuesForHierarchy(options)
         .pipe(
           switchMap(values =>
             values[options.shortCode]
-              ? of(values[options.shortCode])
+              ? prefill
+                ? this.prefillCachedValues(values[options.shortCode], options)
+                : of(values[options.shortCode])
               : forkJoin(
                   options.promptChoices.map(promptChoice =>
-                    this.getValueForPromptChoice(promptChoice, options)
+                    this.getValueForPromptChoice(promptChoice, options, prefill)
                   )
                 )
           )
@@ -226,18 +288,28 @@ export class ReusableInfoService {
    *
    * @param promptChoice the prompt choice to obtain a value for
    * @param options the options for a target
-   * @returns an observable that emits either a yielded value (or null, where
-   * none exists)
+   * @param promptHandlers the prompt handlers to consider
+   * @returns an observable that emits either a yielded value, marked when it is
+   * pre-filled (or null, where none exists)
    */
   private getValueForPromptHandlers<T extends Omit<CreateResultPromptsOptions, 'promptChoices'>>(
     promptChoice: PromptChoice,
-    options: T
-  ): Observable<CachedPromptValue | null> {
-    return from(this.promptHandlers).pipe(
+    options: T,
+    promptHandlers = this.promptHandlers
+  ): Observable<Pick<CachedPromptValue, 'value' | 'prefilled'> | null> {
+    return from(promptHandlers).pipe(
       filter(promptHandler => promptHandler.isEqual(promptChoice)),
-      concatMap(promptHandler => promptHandler.getValue(options)),
-      filter(value => value !== undefined),
+      concatMap(promptHandler =>
+        promptHandler.getValue(options, promptChoice).pipe(
+          map(value => ({
+            value,
+            prefilled: promptHandler.prefill
+          }))
+        )
+      ),
+      filter(({ value }) => value !== undefined),
       take(1),
+      map(({ value, prefilled }) => (value === null ? null : omitUndefined({ value, prefilled }))),
       defaultIfEmpty(null)
     );
   }

@@ -77,6 +77,8 @@ interface AbstractResolvedDraftResultLine
   label: string;
   shortCode: string;
   resultPrompts: DraftResultPrompt[];
+  // set by the application and not changed by the user, so never reused for other results
+  prefilledPromptRefs?: string[];
   resultLevel: ResultDefinitionLevel;
   originalText: string;
   unresolvedParts: UnresolvedPromptPart[];
@@ -185,6 +187,7 @@ export interface CachedPromptValue {
   promptRef: string;
   type: string;
   value: unknown;
+  prefilled?: boolean;
 }
 
 // Parser

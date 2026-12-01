@@ -3,8 +3,8 @@ import { HttpParams, HttpResponse } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { CppHttp } from '@cpp/core';
 import { UserDetails } from '@cpp/users-groups';
-import { Observable } from 'rxjs';
-import { map } from 'rxjs/operators';
+import { Observable, of } from 'rxjs';
+import { catchError, defaultIfEmpty, finalize, map, shareReplay, timeout } from 'rxjs/operators';
 import { HearingSummary as MagistratesHearingSummary } from '../../../magistrates/interfaces/magistrates-hearing.interface';
 import { VacateTrialParams } from '../../../trial-outcome/vacate-trial.interfaces';
 import {
@@ -23,6 +23,7 @@ import {
   EventLogCountInfo,
   ExtendMagistratesAccessPermission,
   HearingCaseNotes,
+  HearingDetail,
   HearingDetailResponse,
   HearingSummary,
   IntermediaryCounsel,
@@ -38,12 +39,24 @@ import {
 import { CourtApplicationOutcomeType } from '../../model/court-application-outcome-type';
 import { MotReason } from '../../model/mot-reason';
 import { SentencingIndication } from '../../model/sentencing-indication';
+import { getCPPDate } from '../../utils/cpp-date';
 import { constructApiEndPointUrl, downloadResponse } from '../../utils/utils';
 import { MANAGE_RESULTS_FAILED_PUBLIC_EVENT } from '../..';
 import { IdpcIngestionParams, IdpcIngestionResponse } from '../../model/idpc-ingestion';
 
+const LATEST_HEARING_TIMEOUT_MS = 5000;
+const LATEST_HEARING_REUSE_MS = 2000;
+
+interface LatestHearingRead {
+  hearingId: string;
+  hearing$: Observable<HearingDetail | undefined>;
+  completedAt?: Date;
+}
+
 @Injectable({ providedIn: 'root' })
 export class HearingService {
+  private latestHearingRead?: LatestHearingRead;
+
   constructor(private api: CppHttp) {}
 
   getHearingsByDate(
@@ -88,11 +101,12 @@ export class HearingService {
       .pipe(map(res => res.hearingSummaries));
   }
 
-  getHearing(hearingId: string): Observable<HearingDetailResponse> {
+  getHearing(hearingId: string, background = false): Observable<HearingDetailResponse> {
     return this.api
       .query<HearingDetailResponse>({
         url: constructApiEndPointUrl('hearingQuery', 'hearings', hearingId),
-        requestType: 'application/vnd.hearing.get.hearing+json'
+        requestType: 'application/vnd.hearing.get.hearing+json',
+        ...(background && { background })
       })
       .pipe(
         map(hearingDetails => {
@@ -123,6 +137,24 @@ export class HearingService {
           };
         })
       );
+  }
+
+  getLatestHearing(hearingId: string): Observable<HearingDetail | undefined> {
+    if (!this.canReuseLatestHearing(hearingId)) {
+      const read: LatestHearingRead = {
+        hearingId,
+        hearing$: this.getHearing(hearingId, true).pipe(
+          timeout({ first: LATEST_HEARING_TIMEOUT_MS }),
+          map(({ hearing }) => hearing),
+          defaultIfEmpty(undefined),
+          catchError(() => of(undefined)),
+          finalize(() => (read.completedAt = getCPPDate().getCurrentDate())),
+          shareReplay(1)
+        )
+      };
+      this.latestHearingRead = read;
+    }
+    return this.latestHearingRead.hearing$;
   }
 
   getUserDetails(userId: string): Observable<UserDetails> {
@@ -655,5 +687,17 @@ export class HearingService {
       .pipe(
         map((response: HttpResponse<string>) => JSON.parse(response.body) as IdpcIngestionResponse)
       );
+  }
+
+  private canReuseLatestHearing(hearingId: string): boolean {
+    const cppDateUtil = getCPPDate();
+    const read = this.latestHearingRead;
+
+    return (
+      read?.hearingId === hearingId &&
+      (!read.completedAt ||
+        cppDateUtil.diff(cppDateUtil.getCurrentDate(), read.completedAt, 'millisecond') <=
+          LATEST_HEARING_REUSE_MS)
+    );
   }
 }
