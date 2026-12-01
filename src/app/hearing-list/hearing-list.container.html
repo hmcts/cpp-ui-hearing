@@ -147,6 +147,7 @@
                   [reportingRestrictionReason]="selectedHearing?.reportingRestrictionReason"
                   [reason]="getReferralReasonForDefendant(selectedDefendant)"
                   [hearing]="selectedHearing"
+                  [resultingIntent]="selectedResultingIntent()"
                   (onViewApplication)="viewApplication($event)"
                   (onGoToCaseMarkers)="goToCaseMarkers($event)"
                 >

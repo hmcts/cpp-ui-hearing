@@ -10,6 +10,7 @@ import {
   mockYouthDefendantInCustody
 } from '../../mock-data/test-mock-data';
 import { By } from '@angular/platform-browser';
+import { ResultingIntent } from '../../core/model/group-case-resulting-intent';
 
 const defendant: any = mockDefendant;
 
@@ -55,6 +56,44 @@ describe('DefendantDetailsPanelComponent', () => {
     fixture.detectChanges();
 
     expect(fixture).toMatchSnapshot();
+  });
+
+  describe('resulting intent of a bulk case', () => {
+    const resultingIntentTag = () =>
+      fixture.debugElement.query(By.css('[data-role="resulting-intent"]'));
+
+    beforeEach(() => {
+      component.selectedDefendant = {
+        ...component.selectedDefendant,
+        prosecutionCases: [{ isGroupMaster: true } as unknown as ProsecutionCaseDetails]
+      };
+    });
+
+    it.each(['GRANT', 'ADJOURN', 'WITHDRAW'] as ResultingIntent[])(
+      'should show the %s resulting intent next to the bulk defendant heading',
+      resultingIntent => {
+        component.resultingIntent = resultingIntent;
+        fixture.detectChanges();
+
+        expect(resultingIntentTag().nativeElement.textContent.trim()).toBe(
+          `HEARING_LIST.RESULTING_INTENT.${resultingIntent}`
+        );
+      }
+    );
+
+    it('should not show a resulting intent when there is none', () => {
+      fixture.detectChanges();
+
+      expect(resultingIntentTag()).toBeNull();
+    });
+
+    it('should not show a resulting intent for a defendant that is not bulk', () => {
+      component.selectedDefendant = defendant;
+      component.resultingIntent = 'GRANT';
+      fixture.detectChanges();
+
+      expect(resultingIntentTag()).toBeNull();
+    });
   });
 
   it('should render bail date when bail status is IN_CUSTODY', () => {
@@ -139,6 +178,7 @@ describe('DefendantDetailsPanelComponent', () => {
       [reason]="reason"
       [reportingRestrictionReason]="reportingRestrictionReason"
       [hearing]=""
+      [resultingIntent]="resultingIntent"
       (onViewApplication)="viewApplication($event)"
     >
     </defendant-details-panel>
@@ -148,6 +188,7 @@ describe('DefendantDetailsPanelComponent', () => {
 class TestHostComponent {
   selectedDefendant: DefendantCasesApplications = defendant;
   reason = 'reasonTest';
+  resultingIntent: ResultingIntent | null = null;
   reportingRestrictionReason = 'Automatic anonymity under the Sexual Offences (Amendment) Act 1992';
   onViewApplication: EventEmitter<CourtApplication> = new EventEmitter();
 

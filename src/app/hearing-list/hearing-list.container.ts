@@ -7,13 +7,14 @@ import {
   inject,
   Inject,
   OnDestroy,
+  signal,
   ViewChild
 } from '@angular/core';
 
 import { ActivatedRoute, Router } from '@angular/router';
 import { select, Store } from '@ngrx/store';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
-import { combineLatest, Observable, Subject } from 'rxjs';
+import { combineLatest, Observable, of, Subject } from 'rxjs';
 import {
   getUserDetails,
   getUserHasPermission,
@@ -80,7 +81,9 @@ import {
   SaveProsecutionCounselsAction
 } from '../core/actions/hearing';
 import { ApplicationCounselsFormState } from './attendees-panel/application-counsels-panel/application-counsels-form.component';
-import { filter, map, switchMap, takeUntil, tap, withLatestFrom } from 'rxjs/operators';
+import { catchError, filter, map, switchMap, takeUntil, tap, withLatestFrom } from 'rxjs/operators';
+import { ResultingIntent } from '../core/model/group-case-resulting-intent';
+import { GroupCaseService } from '../core/services/group-case/group-case.service';
 import { PageScrollInstance, PageScrollService } from 'ngx-page-scroll-core';
 import { DOCUMENT, Location, AsyncPipe } from '@angular/common';
 import { CPPDate, getCPPDate } from '../core/utils/cpp-date';
@@ -255,6 +258,9 @@ export class HearingListContainer implements OnDestroy {
   private scrollablePanel: ElementRef;
   private readonly IdpcIngestionStore = inject(IdpcIngestionComponentStore);
   private readonly wofdWarningService = inject(WofdWarningService);
+  private readonly groupCaseService = inject(GroupCaseService);
+  private readonly selectedBulkGroupId$ = new Subject<string | null>();
+  readonly selectedResultingIntent = signal<ResultingIntent | null>(null);
   readonly idpcIngestionPhase$ = this.IdpcIngestionStore.ingestionPhase$;
 
   constructor(
@@ -272,6 +278,12 @@ export class HearingListContainer implements OnDestroy {
     @Inject(EXPECTED_HEARING_USER_PERMISSIONS) public expectedPermissions: HearingUserPermissions
   ) {
     this.dateUtil = getCPPDate();
+    this.selectedBulkGroupId$
+      .pipe(
+        switchMap(groupId => this.loadResultingIntent(groupId)),
+        takeUntil(this.destroy$)
+      )
+      .subscribe(resultingIntent => this.selectedResultingIntent.set(resultingIntent));
     this.courtCentres$ = this.store.select(getCourtCentres);
     this.hearings$ = this.store.select(getHearingList);
 
@@ -730,6 +742,11 @@ export class HearingListContainer implements OnDestroy {
 
     this.store.dispatch(setIsSelectedCaseBulk({ isSelectedCaseBulk }));
     this.selectedDefendant = defendant;
+    this.selectedResultingIntent.set(null);
+    this.selectedBulkGroupId$.next(
+      defendant.prosecutionCases?.find(prosecutionCase => prosecutionCase.isGroupMaster)?.groupId ??
+        null
+    );
     this.selectedSubject = null;
     this.resetTopMenuActiveTabs();
   }
@@ -788,6 +805,21 @@ export class HearingListContainer implements OnDestroy {
 
   clearSelectedDefendant() {
     this.selectedDefendant = undefined;
+    this.selectedBulkGroupId$.next(null);
+  }
+
+  // Resulting intent of a bulk (group) case; no tag is shown when the group is unknown or the call fails
+  private loadResultingIntent(groupId: string | null): Observable<ResultingIntent | null> {
+    if (!groupId) {
+      return of(null);
+    }
+    return this.groupCaseService.getResultingIntents([groupId]).pipe(
+      map(
+        ({ groupCases }) =>
+          groupCases?.find(groupCase => groupCase.groupId === groupId)?.resultingIntent ?? null
+      ),
+      catchError(() => of(null))
+    );
   }
 
   getReferralReasonForDefendant(defendant: Omit<Defendant, 'offences'>): string {
