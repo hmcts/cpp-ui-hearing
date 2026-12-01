@@ -2,14 +2,16 @@ import { inject, Injectable } from '@angular/core';
 import { ComponentStore } from '@ngrx/component-store';
 import { tapResponse } from '@ngrx/operators';
 import { Observable, of } from 'rxjs';
-import { distinctUntilChanged, switchMap, tap } from 'rxjs/operators';
+import { switchMap, tap } from 'rxjs/operators';
 import { GroupCaseService, ResultingIntent } from '../../core';
 
 export interface ResultingIntentState {
+  groupId: string | null;
   resultingIntent: ResultingIntent | null;
 }
 
 export const initialResultingIntentState: ResultingIntentState = {
+  groupId: null,
   resultingIntent: null
 };
 
@@ -29,8 +31,11 @@ export class ResultingIntentComponentStore extends ComponentStore<ResultingInten
 
   readonly selectGroup = this.effect((groupId$: Observable<string | null>) =>
     groupId$.pipe(
-      distinctUntilChanged(),
-      tap(() => this.setResultingIntent(null)),
+      tap(groupId => {
+        if (groupId !== this.get().groupId) {
+          this.setState({ groupId, resultingIntent: null });
+        }
+      }),
       switchMap(groupId =>
         groupId
           ? this.groupCaseService.getResultingIntents([groupId]).pipe(

@@ -1,6 +1,8 @@
 import {
   Component,
+  computed,
   EventEmitter,
+  input,
   Input,
   Output,
   TemplateRef,
@@ -9,7 +11,13 @@ import {
 import { BsModalService, BsModalRef } from 'ngx-bootstrap/modal';
 import { HearingDetail, ProsecutionCaseDetails } from '../../core/model/HearingDetail';
 import { isEmpty } from 'lodash-es';
-import { CourtApplication, DefendantCasesApplications, Organisation } from '../../core';
+import {
+  CourtApplication,
+  DefendantCasesApplications,
+  Organisation,
+  RESULTING_INTENTS,
+  ResultingIntent
+} from '../../core';
 import { UpperCasePipe } from '@angular/common';
 import {
   PdkMarginDirective,
@@ -25,7 +33,6 @@ import { OffencesListComponent } from './offences-list/offences-list.component';
 import { ApplicationOverviewComponent } from './application-overview/application-overview.component';
 import { TranslatePipe } from '@ngx-translate/core';
 import { CPPDatePipe } from '../../shared/pipes/cpp-date.pipe';
-import { RESULTING_INTENTS, ResultingIntent } from '../../core/model/group-case-resulting-intent';
 
 @Component({
   selector: 'defendant-details-panel',
@@ -56,7 +63,7 @@ export class DefendantDetailsPanelComponent {
   @Input() reportingRestrictionReason: string;
   @Input() isStandAloneApplication: boolean;
   @Input() hearing: HearingDetail;
-  @Input() resultingIntent: ResultingIntent | null = null;
+  readonly resultingIntent = input<ResultingIntent | null>(null);
   @Output() onViewApplication: EventEmitter<CourtApplication> = new EventEmitter();
   @Output() onGoToCaseMarkers: EventEmitter<string> = new EventEmitter();
   modalRef: BsModalRef;
@@ -89,9 +96,12 @@ export class DefendantDetailsPanelComponent {
     return isEmpty(object);
   }
 
-  get hasKnownResultingIntent(): boolean {
-    return (RESULTING_INTENTS as readonly (string | null)[]).includes(this.resultingIntent);
-  }
+  readonly knownResultingIntent = computed(() => {
+    const resultingIntent = this.resultingIntent();
+    return (RESULTING_INTENTS as readonly (string | null)[]).includes(resultingIntent)
+      ? resultingIntent
+      : null;
+  });
 
   get isBulkDefendant() {
     return this.defendant && this.defendant.prosecutionCases
