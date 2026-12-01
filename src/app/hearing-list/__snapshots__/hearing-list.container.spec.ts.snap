@@ -34,7 +34,6 @@ exports[`HearingListContainer should render the template with the values expecte
   errors={[Function Array]}
   expectedPermissions={[Function Object]}
   feedbackUrl={[Function String]}
-  groupCaseService={[Function Object]}
   guidanceUrl={[Function String]}
   hasApiActivity$={[Function Observable]}
   hasHearingResults$={[Function Observable]}
@@ -57,8 +56,8 @@ exports[`HearingListContainer should render the template with the values expecte
   prosecutionCounsels$={[Function Observable]}
   prosecutionCounselsIds={[Function Array]}
   respondentCounsels={[Function Array]}
+  resultingIntentStore={[Function Object]}
   router={[Function Object]}
-  selectedBulkGroupId$={[Function Subject]}
   selectedDefendant={[Function Object]}
   selectedHearing={[Function Object]}
   selectedOptions={[Function Object]}

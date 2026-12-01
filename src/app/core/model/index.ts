@@ -54,3 +54,4 @@ export * from './shared/user-details';
 export * from './verdict-update';
 export * from './remove-future-hearing';
 export * from './welsh-defendant-translate';
+export * from './group-case-resulting-intent';
