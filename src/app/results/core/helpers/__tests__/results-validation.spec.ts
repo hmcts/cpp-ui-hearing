@@ -1017,6 +1017,73 @@ describe('buildResultsValidationRequest', () => {
 
         expect(request.offences[0]).toEqual(expect.objectContaining({ bailStatus: undefined }));
       });
+
+      describe('fallback to the defendant-level bail status', () => {
+        const custody = { code: 'C', description: 'Custody', id: 'bailStatusIdC' };
+        const offenceWithoutBailStatus = {
+          id: 'offenceId1',
+          offenceCode: 'RB00001',
+          offenceTitle: 'Robbery',
+          orderIndex: 1
+        };
+
+        const buildHearingWithDefendantBailStatus = (offence: object, bailStatus: unknown) =>
+          createMinimalHearing({
+            prosecutionCases: [
+              {
+                id: 'prosecutionCaseId1',
+                prosecutionCaseIdentifier: { caseURN: 'caseURN1' },
+                defendants: [
+                  createDefendant({
+                    personDefendant: {
+                      personDetails: { firstName: 'Alice', lastName: 'Smith' },
+                      bailStatus
+                    } as any,
+                    offences: [offence as any]
+                  })
+                ]
+              } as any
+            ]
+          });
+
+        it('should use the defendant bail status when the offence has none', () => {
+          const hearing = buildHearingWithDefendantBailStatus(offenceWithoutBailStatus, custody);
+
+          const request = buildResultsValidationRequest(createDraftResult({}), hearing, []);
+
+          expect(request.offences[0]).toEqual(expect.objectContaining({ bailStatus: 'C' }));
+        });
+
+        it('should use the first entry when the defendant bail status is an array', () => {
+          const hearing = buildHearingWithDefendantBailStatus(offenceWithoutBailStatus, [custody]);
+
+          const request = buildResultsValidationRequest(createDraftResult({}), hearing, []);
+
+          expect(request.offences[0]).toEqual(expect.objectContaining({ bailStatus: 'C' }));
+        });
+
+        it('should prefer the offence bail status over the defendant bail status', () => {
+          const hearing = buildHearingWithDefendantBailStatus(
+            {
+              ...offenceWithoutBailStatus,
+              bailStatus: { code: 'B', description: 'Bail', id: 'bailStatusIdB' }
+            },
+            custody
+          );
+
+          const request = buildResultsValidationRequest(createDraftResult({}), hearing, []);
+
+          expect(request.offences[0]).toEqual(expect.objectContaining({ bailStatus: 'B' }));
+        });
+
+        it('should NOT include bailStatus when neither the offence nor the defendant has one', () => {
+          const hearing = buildHearingWithDefendantBailStatus(offenceWithoutBailStatus, undefined);
+
+          const request = buildResultsValidationRequest(createDraftResult({}), hearing, []);
+
+          expect(request.offences[0]).not.toHaveProperty('bailStatus');
+        });
+      });
     });
   });
 });

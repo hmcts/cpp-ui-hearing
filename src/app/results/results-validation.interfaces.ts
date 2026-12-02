@@ -119,4 +119,5 @@ export interface OffenceWithCaseAndDefendant {
   offence: Offence;
   caseUrn?: string;
   defendantId: string;
+  defendantBailStatusCode?: string;
 }

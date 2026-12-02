@@ -1,6 +1,6 @@
 import { ValidationError } from '@cpp/pdk';
 import { HearingDetail } from '../../../core/model/hearing-detail';
-import { Offence } from '../../../core/model/offence';
+import { BailStatus } from '../../../core/model/bail-status';
 import { CourtApplication } from '../../../core/model/court-application';
 import { ProsecutionCaseDetails } from '../../../core/model/shared/prosecution-case-details';
 import { DraftResult, DraftResultPromptValue, OffenceLike } from '../../results.interfaces';
@@ -160,19 +160,35 @@ const buildApplicationOffences = (
   }, []);
 };
 
+/**
+ * The defendant-level bail status code for a case defendant. The model types
+ * `personDefendant.bailStatus` as an array, but the hearing payload carries a single object per
+ * case defendant, so both shapes are accepted.
+ */
+const getDefendantBailStatusCode = (
+  bailStatus: BailStatus | BailStatus[] | undefined
+): string | undefined => {
+  const current = Array.isArray(bailStatus) ? bailStatus[0] : bailStatus;
+  return current?.code;
+};
+
 const buildCaseOffences = (
   prosecutionCases: ProsecutionCaseDetails[]
 ): OffenceWithCaseAndDefendant[] => {
   return (prosecutionCases || []).reduce<OffenceWithCaseAndDefendant[]>((acc, kase) => {
     const caseUrn = kase.prosecutionCaseIdentifier?.caseURN;
     return acc.concat(
-      (kase.defendants || [])
-        .reduce<{ offence: Offence; defendantId: string }[]>(
-          (offAcc, d) =>
-            offAcc.concat((d.offences || []).map(offence => ({ offence, defendantId: d.id }))),
-          []
-        )
-        .map(({ offence, defendantId }) => ({ offence, caseUrn, defendantId }))
+      (kase.defendants || []).reduce<OffenceWithCaseAndDefendant[]>((offAcc, d) => {
+        const defendantBailStatusCode = getDefendantBailStatusCode(d.personDefendant?.bailStatus);
+        return offAcc.concat(
+          (d.offences || []).map(offence => ({
+            offence,
+            caseUrn,
+            defendantId: d.id,
+            defendantBailStatusCode
+          }))
+        );
+      }, [])
     );
   }, []);
 };
@@ -191,7 +207,7 @@ const buildOffences = (hearing: HearingDetail): ResultsValidationOffence[] => {
       uniqueOffences.add(offence.id);
       return true;
     })
-    .map(({ offence, caseUrn, defendantId }) => {
+    .map(({ offence, caseUrn, defendantId, defendantBailStatusCode }) => {
       let isConvicted = !!offence.convictionDate;
       if (isConvicted && offence?.verdict?.isDeleted) {
         isConvicted = false;
@@ -208,8 +224,12 @@ const buildOffences = (hearing: HearingDetail): ResultsValidationOffence[] => {
         defendantId
       };
 
+      // Offence-level status wins; custody is often recorded only on the defendant, so fall back
+      // to it — otherwise remand-dependent validator rules (e.g. DR-BAIL-016) never fire.
       if (offence?.bailStatus) {
         result.bailStatus = offence.bailStatus.code;
+      } else if (defendantBailStatusCode) {
+        result.bailStatus = defendantBailStatusCode;
       }
 
       return result;
