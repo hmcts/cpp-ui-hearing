@@ -1,3 +1,4 @@
+import { SimpleChange } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, ActivatedRouteSnapshot } from '@angular/router';
@@ -192,6 +193,62 @@ describe('CopyResultsComponent', () => {
           ]
         })
       );
+    });
+  });
+
+  describe('when the results are applied', () => {
+    const invalidResultLine = createResolvedDraftResultLine({
+      shortCode: 'ri',
+      offenceId: 'offenceId2',
+      caseId: 'caseId',
+      defendantId: 'defendantId',
+      masterDefendantId: 'masterDefendantId'
+    });
+    const copyAction = DraftResultActions.copyDraftResultLines({ copyTargets: [] });
+    let emit: jest.SpyInstance;
+
+    beforeEach(() => {
+      createComponent({ targetId: 'offenceId1' });
+      emit = jest.spyOn(copyResultsComponent.copyResults, 'emit');
+    });
+
+    it('should apply them once while the copy is in progress', () => {
+      copyResultsComponent.handleSubmit();
+      copyResultsComponent.handleSubmit();
+
+      expect(emit).toHaveBeenCalledTimes(1);
+      expect(copyResultsComponent.applying).toBe(true);
+    });
+
+    it('should let them be applied again when copied results are invalid', () => {
+      copyResultsComponent.handleSubmit();
+      copyResultsComponent.ngOnChanges({
+        invalidResultLines: new SimpleChange(null, [invalidResultLine], false)
+      });
+      copyResultsComponent.handleSubmit();
+
+      expect(emit).toHaveBeenCalledTimes(2);
+    });
+
+    it('should let them be applied again when the copy fails', () => {
+      copyResultsComponent.handleSubmit();
+      copyResultsComponent.ngOnChanges({
+        draftResultError: new SimpleChange(null, { action: copyAction }, false)
+      });
+      copyResultsComponent.handleSubmit();
+
+      expect(emit).toHaveBeenCalledTimes(2);
+    });
+
+    it('should not let them be applied again when earlier errors are cleared', () => {
+      copyResultsComponent.handleSubmit();
+      copyResultsComponent.ngOnChanges({
+        invalidResultLines: new SimpleChange([invalidResultLine], null, false),
+        draftResultError: new SimpleChange({ action: copyAction }, null, false)
+      });
+      copyResultsComponent.handleSubmit();
+
+      expect(emit).toHaveBeenCalledTimes(1);
     });
   });
 

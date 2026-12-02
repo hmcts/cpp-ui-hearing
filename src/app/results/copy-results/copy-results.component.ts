@@ -1,4 +1,13 @@
-import { Component, EventEmitter, Input, OnChanges, Output, ViewChild } from '@angular/core';
+import {
+  Component,
+  EventEmitter,
+  Input,
+  OnChanges,
+  Output,
+  SimpleChanges,
+  ViewChild
+} from '@angular/core';
+import { Action } from '@ngrx/store';
 import { NgForm, FormsModule } from '@angular/forms';
 import { findIndex } from 'lodash-es';
 import { CourtApplication, HearingDetail, Offence, ProsecutionCaseIdentifier } from '../../core';
@@ -124,6 +133,7 @@ export class CopyResultsComponent implements OnChanges {
   @Input() draftResult: DraftResult;
   @Input() hearing: HearingDetail;
   @Input() invalidResultLines: ResolvedDraftResultLine[];
+  @Input() draftResultError: { action: Action } | null = null;
   @Input() amendApplicationPermission: boolean;
   @Input() caseStatus: string;
   @Output() copyResults = new EventEmitter<CopyDraftResultsTarget[]>();
@@ -133,6 +143,7 @@ export class CopyResultsComponent implements OnChanges {
   resultGroups: ResultGroup[] = [];
   selectedTargetIds: string[] = [];
   selectedResultLineIds: string[] = [];
+  applying = false;
   targetsGroupedBySubject: TargetsGroupedBySubject[] = [];
   errors: ValidationError[] = [];
 
@@ -164,7 +175,13 @@ export class CopyResultsComponent implements OnChanges {
       .map(invalidResult => invalidResult.shortCode);
   }
 
-  ngOnChanges() {
+  ngOnChanges(changes: SimpleChanges = {}): void {
+    if (
+      changes.invalidResultLines?.currentValue?.length ||
+      changes.draftResultError?.currentValue
+    ) {
+      this.applying = false;
+    }
     this.targetsGroupedBySubject = getTargetsHierarchy(this.hearing);
 
     this.targetIds = getTargetsForHearing(this.hearing)
@@ -244,6 +261,9 @@ export class CopyResultsComponent implements OnChanges {
   }
 
   handleSubmit(): void {
+    if (this.applying) {
+      return;
+    }
     this.errors = [];
     const copyTargets: CopyDraftResultsTarget[] = [];
 
@@ -275,6 +295,7 @@ export class CopyResultsComponent implements OnChanges {
         }
       }
     }
+    this.applying = true;
     this.copyResults.emit(copyTargets);
   }
 

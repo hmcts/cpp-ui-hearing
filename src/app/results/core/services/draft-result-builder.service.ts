@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import produce from 'immer';
-import { find, isObjectLike, omit, sortBy, uniqBy } from 'lodash-es';
+import { find, isEqual, isObjectLike, omit, sortBy, uniqBy } from 'lodash-es';
 import { forkJoin, from, Observable, of } from 'rxjs';
 import {
   defaultIfEmpty,
@@ -18,6 +18,7 @@ import {
   AppState,
   AmendmentReason,
   getCurrentHearing,
+  HearingDetail,
   omitUndefined,
   UserDetails
 } from '../../../core';
@@ -37,6 +38,7 @@ import {
   OffenceLike,
   ParseChildOptions,
   ParseTextOptions,
+  PromptChoice,
   ReplaceDraftResultLineOptions,
   ResolvedDraftResultLine,
   Result,
@@ -45,16 +47,19 @@ import {
   UnresolvedPartChoice
 } from '../../results.interfaces';
 import {
+  applyCustodialEstablishmentToResultPrompts,
   createDraftResultPromptsFromValueMap,
   filterResults,
   getActiveResultLines,
   getChildResultDefinitionsForRuleType,
   getChildResults,
+  getCustodialEstablishmentForTarget,
   getDuplicateResultLineAlreadyInRelation,
   getForeignKeysForTarget,
   getHierarchyForResultLine,
   getNonRelatedParentResultLineById,
   getParentResultById,
+  getPrisonPromptChoice,
   getRelationById,
   getResolvedResults,
   getResultById,
@@ -72,6 +77,7 @@ import {
   isResolvedDraftResultLine,
   isResultLineSemanticallyEqual,
   isSharedResultLine,
+  PRISON_PROMPT_REF,
   validateDraftResultPrompts
 } from '../helpers';
 import { NotepadParserService } from './notepad-parser.service';
@@ -92,12 +98,24 @@ type CreateDraftResultLineOptions = TargetLike<{
   amendmentDate?: string;
   userDetails?: UserDetails;
   cache?: CachedPromptValue[];
+  prefill?: boolean;
 }>;
 
 interface CreateChildDraftResultLineOptions
   extends Omit<CreateDraftResultLineOptions, 'originalText'> {
   shortCode: string;
 }
+
+const comparablePromptValue = (resultPrompts: DraftResultPrompt[], promptRef: string): unknown => {
+  const value = resultPrompts.find(prompt => prompt.promptRef === promptRef)?.value;
+
+  return Array.isArray(value) && value.every(isObjectLike)
+    ? sortBy(
+        (value as DraftResultPrompt[]).map(part => [part.promptRef, part.value]),
+        ([partRef]) => partRef
+      )
+    : value;
+};
 
 @Injectable({ providedIn: 'root' })
 export class DraftResultBuilderService {
@@ -139,12 +157,15 @@ export class DraftResultBuilderService {
    *
    * @param draftResult the draft result to be updated
    * @param copyTargets a collection of source/destination options for copying
+   * @param latestHearing the hearing read just before the copy, used to pre-fill the
+   * prison of each target defendant
    * @returns an observable that emits the updated draft result
    */
   copyResultLines(
     draftResult: DraftResult,
     userDetails: UserDetails,
-    copyTargets: CopyDraftResultsTarget[]
+    copyTargets: CopyDraftResultsTarget[],
+    latestHearing?: HearingDetail
   ): Observable<DraftResult> {
     const invalidResultLines: ResolvedDraftResultLine[] = [];
     const copyResultLine = (
@@ -160,14 +181,18 @@ export class DraftResultBuilderService {
         // When copying a result, the foreign keys for the target may change
         // shape – i.e. we may be copying from an application to an offence (and
         // vice versa) so we must strip any existing ones
-        let copiedResultLine = this.replaceForeignKeysForTarget(
-          {
-            // the creation of a copied result line should not inherit any
-            // shared date that's unique to the original result line.
-            ...omit(resultLine, 'sharedDate'),
-            resultLineId
-          } as ResolvedDraftResultLine,
-          foreignKeysForCopyTarget
+        let copiedResultLine = this.withCustodialEstablishmentForCopyTarget(
+          this.replaceForeignKeysForTarget(
+            {
+              // the creation of a copied result line should not inherit any
+              // shared date that's unique to the original result line.
+              ...omit(resultLine, 'sharedDate'),
+              resultLineId
+            } as ResolvedDraftResultLine,
+            foreignKeysForCopyTarget
+          ),
+          'masterDefendantId' in resultLine ? resultLine.masterDefendantId : undefined,
+          latestHearing
         );
 
         if (
@@ -227,6 +252,67 @@ export class DraftResultBuilderService {
     }
 
     return of(this.extendWithInferredRelations(parsedDraftResult, userDetails));
+  }
+
+  // a copy to another defendant takes that defendant's establishment as its prison
+  private withCustodialEstablishmentForCopyTarget<T extends ResolvedDraftResultLine>(
+    resultLine: T,
+    sourceMasterDefendantId: string | undefined,
+    hearing: HearingDetail | undefined
+  ): T {
+    if (
+      !hearing ||
+      !isExtendedResolvedDraftResultLine(resultLine) ||
+      !('offenceId' in resultLine) ||
+      !resultLine.masterDefendantId ||
+      resultLine.masterDefendantId === sourceMasterDefendantId ||
+      !getPrisonPromptChoice(resultLine.promptChoices)
+    ) {
+      return resultLine;
+    }
+    const establishment = getCustodialEstablishmentForTarget(hearing, resultLine);
+
+    if (!establishment) {
+      return resultLine;
+    }
+    const resultPrompts = applyCustodialEstablishmentToResultPrompts(
+      resultLine.promptChoices,
+      resultLine.resultPrompts,
+      establishment
+    );
+    const prefilledPromptRefs = [
+      ...(resultLine.prefilledPromptRefs || []).filter(ref => ref !== PRISON_PROMPT_REF),
+      ...(resultPrompts.some(({ promptRef }) => promptRef === PRISON_PROMPT_REF)
+        ? [PRISON_PROMPT_REF]
+        : [])
+    ];
+
+    return {
+      ...omit(resultLine, 'prefilledPromptRefs'),
+      ...(prefilledPromptRefs.length ? { prefilledPromptRefs } : {}),
+      resultPrompts,
+      valid:
+        (!isConditionalMandatoryDraftResultLine(resultLine) || resultLine.valid) &&
+        validateDraftResultPrompts(resultLine.promptChoices, resultPrompts)
+    } as T;
+  }
+
+  private getCachedValuesForResultLine(
+    cacheOptions: TargetLike<{
+      hearingId: string;
+      shortCode: string;
+      orderedDate: string;
+      promptChoices: PromptChoice[];
+    }>,
+    forwardedCache: CachedPromptValue[] | undefined,
+    prefill: boolean
+  ): Observable<CachedPromptValue[]> {
+    if (!forwardedCache) {
+      return this.draftResultCacheService.getValuesForResultLine(cacheOptions, prefill);
+    }
+    return prefill
+      ? this.draftResultCacheService.prefillCachedValues(forwardedCache, cacheOptions)
+      : of(forwardedCache);
   }
 
   /**
@@ -745,10 +831,21 @@ export class DraftResultBuilderService {
     const resultLine = getResultLineById(draftResult, resultLineId);
 
     if (isExtendedResolvedDraftResultLine(resultLine)) {
+      const { prefilledPromptRefs: previouslyPrefilledRefs = [], ...unmarkedResultLine } =
+        resultLine;
+      // a value set by the application stays so until the user changes it
+      const prefilledPromptRefs = previouslyPrefilledRefs.filter(promptRef =>
+        isEqual(
+          comparablePromptValue(resultLine.resultPrompts, promptRef),
+          comparablePromptValue(resultPrompts, promptRef)
+        )
+      );
+
       return of(
         produce(draftResult, ({ resultLines }) => {
           resultLines[resultLine.resultLineId] = {
-            ...resultLine,
+            ...unmarkedResultLine,
+            ...(prefilledPromptRefs.length ? { prefilledPromptRefs } : {}),
             // sort the result prompts according to the prompt order found on the prompt choice
             resultPrompts: sortBy(
               resultPrompts,
@@ -819,14 +916,12 @@ export class DraftResultBuilderService {
                 // prompts are identifiable only by their parent, and are therefore
                 // forwarded. In all other cases, the result line itself will look up
                 // its own cache.
-                const cachedValues$ = options.cache
-                  ? of(options.cache)
-                  : this.draftResultCacheService.getValuesForResultLine({
-                      hearingId: options.hearingId,
-                      ...resultLineWithoutResultPrompts
-                    });
-
-                return cachedValues$.pipe(
+                const prefill = options.prefill !== false;
+                const cacheOptions = {
+                  hearingId: options.hearingId,
+                  ...resultLineWithoutResultPrompts
+                };
+                return this.getCachedValuesForResultLine(cacheOptions, options.cache, prefill).pipe(
                   map(cachedItems => {
                     const resultPromptsFromCache = createDraftResultPromptsFromValueMap(
                       parsedResult.promptChoices,
@@ -878,11 +973,21 @@ export class DraftResultBuilderService {
                       userDetails,
                       resultPrompts
                     );
+                    // values set by the application, unless typed in the notepad
+                    const prefilledPromptRefs = resultPromptsFromCache
+                      .map(({ promptRef }) => promptRef)
+                      .filter(
+                        promptRef =>
+                          cachedItems.some(
+                            item => item.prefilled && item.promptRef === promptRef
+                          ) && !resolvedResultPrompts.some(prompt => prompt.promptRef === promptRef)
+                      );
 
                     return {
                       ...rest,
                       ...resultLineWithoutResultPrompts,
                       resultPrompts,
+                      ...(prefilledPromptRefs.length ? { prefilledPromptRefs } : {}),
                       valid,
                       amendmentsLog
                     };
@@ -906,13 +1011,16 @@ export class DraftResultBuilderService {
    * @param resultPromptsKeyedByShortcode an optional dictionary of result
    * prompts, keyed by their result definition shortcode, which can be used when
    * creating a new child result line
+   * @param prefill whether values set by the application are pre-filled, which they
+   * are not when existing relations are only re-evaluated
    * @returns An observable that emits child result lines and their relation to
    * the original result line
    */
   private createDraftResultLinesForKnownChildDefinitions = (
     hearingId: string,
     parentResultLine: ExtendedResolvedDraftResultLine,
-    cacheForHierarchy?: CachedPromptValuesKeyedByShortcode
+    cacheForHierarchy?: CachedPromptValuesKeyedByShortcode,
+    prefill = true
   ): Observable<{ resultLine: ResolvedDraftResultLine; belongsToResultLineId: string }[]> => {
     const { childResultDefinitions = [], resultLineId, orderedDate } = parentResultLine;
     // In the instance where a result line was previously cached in its entirety
@@ -952,7 +1060,8 @@ export class DraftResultBuilderService {
               hearingId,
               orderedDate,
               shortCode,
-              cache: cache[shortCode]
+              cache: cache[shortCode],
+              prefill
             }).pipe(
               // consider any nested child result definitions recursively,
               // forwarding any cache to each new depth
@@ -960,7 +1069,8 @@ export class DraftResultBuilderService {
                 this.createDraftResultLinesForKnownChildDefinitions(
                   hearingId,
                   childResultLine,
-                  cacheForHierarchy
+                  cacheForHierarchy,
+                  prefill
                 ).pipe(
                   reduce(
                     (allNestedChildren, childRelations) => [
@@ -1534,7 +1644,12 @@ export class DraftResultBuilderService {
       switchMap(resultLines =>
         forkJoin(
           resultLines.map(resultLine =>
-            this.createDraftResultLinesForKnownChildDefinitions(hearingId, resultLine, {}).pipe(
+            this.createDraftResultLinesForKnownChildDefinitions(
+              hearingId,
+              resultLine,
+              {},
+              false
+            ).pipe(
               tap(resultsForHierarchy => {
                 resultsForHierarchy.forEach(result => {
                   draftResult = this.extendWithResultLine(

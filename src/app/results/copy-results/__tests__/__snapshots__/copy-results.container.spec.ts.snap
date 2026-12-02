@@ -5,6 +5,7 @@ exports[`CopyResultsContainerComponent should create 1`] = `
   caseStatus$={[Function _Store]}
   copyFromTargetId={[Function String]}
   draftResult$={[Function _Store]}
+  draftResultError$={[Function _Store]}
   hearing$={[Function _Store]}
   invalidResultLines$={[Function _Store]}
   isAmendApplicationPermission$={[Function _Store]}

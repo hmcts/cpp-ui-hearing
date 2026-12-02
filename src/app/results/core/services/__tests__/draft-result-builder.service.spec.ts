@@ -44,7 +44,8 @@ describe('DraftResultBuilderService', () => {
           provide: ReusableInfoService,
           useValue: {
             getValuesForResultLine: jest.fn(() => of([])),
-            getValuesForHierarchy: jest.fn(() => of({}))
+            getValuesForHierarchy: jest.fn(() => of({})),
+            prefillCachedValues: jest.fn(values => of(values))
           }
         },
         NotepadParserService,
@@ -5857,6 +5858,26 @@ describe('DraftResultBuilderService', () => {
           "version": 1,
         }
       `);
+    });
+
+    it('should let prompt handlers pre-fill the children of a cached hierarchy', async () => {
+      const porr3 = createDraftResultPromptsForShortcode('porr3');
+      const reusableInfoService = TestBed.inject(ReusableInfoService);
+      reusableInfoService.getValuesForHierarchy = () => of({ BAIC: [], porr3, pore10: [] });
+
+      await draftResultBuilder.parseTextOptions({
+        originalText: 'BAIC',
+        orderedDate,
+        offenceId: ':offenceId',
+        masterDefendantId: ':masterDefendantId',
+        defendantId: ':defendantId',
+        caseId: ':caseId'
+      });
+
+      expect(reusableInfoService.prefillCachedValues).toHaveBeenCalledWith(
+        porr3,
+        expect.objectContaining({ hearingId: 'hearingId', offenceId: ':offenceId' })
+      );
     });
 
     it('should install a cached hierarchy', async () => {

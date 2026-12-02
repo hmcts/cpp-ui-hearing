@@ -19,12 +19,13 @@ import {
   getCurrentHearingState,
   getCurrentHearingDefendants
 } from '../../../core/selectors/hearing';
-import { getCurrentHearing } from '../../../core';
+import { getCurrentHearing, HearingService } from '../../../core';
 import { DraftResultBuilderService } from '../services/draft-result-builder.service';
 import { ReusableInfoService } from '../services/reusable-info.service';
 import { ResultsService } from '../services/results.service';
 import { ResultsValidationService } from '../services/results-validation.service';
 import { buildResultsValidationRequest } from '../helpers/results-validation';
+import { copiesAPrisonToAnotherDefendant } from '../helpers/custodial-establishment';
 import { getUserDetails } from '@cpp/users-groups';
 import { hasResultingAssistant } from '../../../core/selectors/user-groups';
 import { DraftResultActions } from './draft-result.actions';
@@ -46,6 +47,7 @@ export class DraftResultEffects {
   constructor(
     private actions$: Actions,
     private draftResultBuilderService: DraftResultBuilderService,
+    private hearingService: HearingService,
     private resultService: ResultsService,
     private resultsValidationService: ResultsValidationService,
     private reusableInfoService: ReusableInfoService,
@@ -119,13 +121,22 @@ export class DraftResultEffects {
           ofType(DraftResultActions.copyDraftResultLines),
           withLatestFrom(this.draftResult$, this.userDetails$),
           switchMap(([{ copyTargets }, draftResult, userDetails]) =>
-            this.draftResultBuilderService
-              .copyResultLines(draftResult, userDetails, copyTargets)
-              .pipe(
-                tap(() => {
-                  this.router.navigate(['/manage', draftResult.hearingId, 'enter-results']);
-                })
-              )
+            (copiesAPrisonToAnotherDefendant(draftResult, copyTargets)
+              ? this.hearingService.getLatestHearing(draftResult.hearingId)
+              : of(undefined)
+            ).pipe(
+              switchMap(latestHearing =>
+                this.draftResultBuilderService.copyResultLines(
+                  draftResult,
+                  userDetails,
+                  copyTargets,
+                  latestHearing
+                )
+              ),
+              tap(() => {
+                this.router.navigate(['/manage', draftResult.hearingId, 'enter-results']);
+              })
+            )
           )
         );
 
