@@ -11,7 +11,7 @@ import { provideCppCoreHttpServices, withCppHttpOverrides, GENERATE_UNIQUE_KEY }
 import { provideStore } from '@ngrx/store';
 import { provideRouterStore, RouterState } from '@ngrx/router-store';
 import { provideEffects } from '@ngrx/effects';
-import { provideCPPApplicationEnvironment } from '@cpp/application';
+import { provideCPPApplicationEnvironment, provideCppPageTitle } from '@cpp/application';
 import { provideUserGroupsEnvironmentContext } from '@cpp/users-groups';
 import { provideReferenceDataEnvironmentContext } from '@cpp/reference-data';
 import { ListingNotesService, provideSchedulingEnvironmentContext } from '@cpp/scheduling';
@@ -133,6 +133,7 @@ export const bootstrapAppConfig: ApplicationConfig = {
         paramsInheritanceStrategy: 'always'
       })
     ),
+    provideCppPageTitle(),
     provideAppInitializer(async () => await inject(AppConfigService).load()),
     provideStore(reducers, {
       runtimeChecks: {
