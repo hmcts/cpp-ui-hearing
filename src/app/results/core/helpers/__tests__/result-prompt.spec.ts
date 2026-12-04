@@ -1,5 +1,7 @@
 import {
   deserializeDraftResultPromptValue,
+  mapDraftResultPromptsToShareableResultPrompts,
+  mapDraftResultPromptToShareableResultPrompt,
   serializeDraftResultPromptValue,
   validateDraftResultPrompts
 } from '../result-prompt';
@@ -87,6 +89,96 @@ describe('result prompt', () => {
       const result = serializeDraftResultPromptValue('FIXLOM', ['one', 'two']);
 
       expect(result).toEqual('one###two');
+    });
+  });
+
+  describe('mapDraftResultPromptToShareableResultPrompt', () => {
+    const resultPrompt = (
+      type: ResultPromptType,
+      promptRef: string,
+      value: unknown,
+      welshValue?: unknown
+    ): DraftResultPrompt => ({
+      type,
+      promptId: `${promptRef}-id`,
+      promptRef,
+      label: `${promptRef} label`,
+      value,
+      ...(welshValue === undefined ? {} : { welshValue })
+    });
+
+    it('should map a prompt to its id, reference, label and serialised value', () => {
+      expect(
+        mapDraftResultPromptToShareableResultPrompt(resultPrompt('CURR', 'amount', '5'))
+      ).toStrictEqual({
+        id: 'amount-id',
+        promptRef: 'amount',
+        label: 'amount label',
+        value: '5.00'
+      });
+    });
+
+    it('should keep a Welsh value as a string', () => {
+      expect(
+        mapDraftResultPromptToShareableResultPrompt(
+          resultPrompt('TXT', 'text', 'English', 'Cymraeg')
+        )
+      ).toStrictEqual({
+        id: 'text-id',
+        promptRef: 'text',
+        label: 'text label',
+        value: 'English',
+        welshValue: 'Cymraeg'
+      });
+    });
+
+    it('should flatten an address prompt into its parts', () => {
+      expect(
+        mapDraftResultPromptToShareableResultPrompt(
+          resultPrompt('NAMEADDRESS', 'name', [
+            resultPrompt('TXT', 'nameLine1', '1 High Street'),
+            resultPrompt('TXT', 'namePostCode', 'SW1A 1AA')
+          ])
+        )
+      ).toStrictEqual([
+        {
+          id: 'nameLine1-id',
+          promptRef: 'nameLine1',
+          label: 'nameLine1 label',
+          value: '1 High Street'
+        },
+        {
+          id: 'namePostCode-id',
+          promptRef: 'namePostCode',
+          label: 'namePostCode label',
+          value: 'SW1A 1AA'
+        }
+      ]);
+    });
+
+    it('should unwrap a one-of prompt to the chosen prompt', () => {
+      expect(
+        mapDraftResultPromptToShareableResultPrompt(
+          resultPrompt('ONEOF', 'choice', resultPrompt('BOOLEAN', 'chosen', true))
+        )
+      ).toStrictEqual({
+        id: 'chosen-id',
+        promptRef: 'chosen',
+        label: 'chosen label',
+        value: 'true'
+      });
+    });
+
+    it('should map a list of prompts to a flat list', () => {
+      expect(
+        mapDraftResultPromptsToShareableResultPrompts([
+          resultPrompt('TXT', 'first', 'a'),
+          resultPrompt('ADDRESS', 'address', [
+            resultPrompt('TXT', 'line1', 'b'),
+            resultPrompt('TXT', 'line2', 'c')
+          ])
+        ]).map(({ promptRef }) => promptRef)
+      ).toEqual(['first', 'line1', 'line2']);
     });
   });
 

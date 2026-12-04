@@ -4,7 +4,7 @@ import { CppHttp } from '@cpp/core';
 import { UserDetails, getUserDetails } from '@cpp/users-groups';
 import { select, Store } from '@ngrx/store';
 import produce from 'immer';
-import { flatten, keyBy, omit, sortBy, uniq, values } from 'lodash-es';
+import { keyBy, omit, sortBy, uniq, values } from 'lodash-es';
 import LZString from 'lz-string';
 import moment from 'moment';
 import { forkJoin, from, Observable, of } from 'rxjs';
@@ -32,13 +32,11 @@ import {
   AnyDraftResultLine,
   CompressedDraftResultWithMetadata,
   DraftResult,
-  DraftResultPrompt,
   DraftResultRelation,
   DraftResultWithMetadata,
   ExtendedResolvedDraftResultLine,
   ResolvedDraftResultLine,
   ShareableResult,
-  ShareableResultPrompt,
   SharedResult,
   SharedResultLine,
   TargetLike,
@@ -55,7 +53,8 @@ import {
   isResolvedDraftResultLine,
   isShareableDraftResultLine,
   isSharedResultLine,
-  serializeDraftResultPromptValue
+  mapDraftResultPromptsToShareableResultPrompts,
+  toSharedResultLineLevel
 } from '../helpers';
 import { Legacy, migrateDraftResultToVersion } from '../migrations';
 import { ResultsState } from '../store';
@@ -507,39 +506,6 @@ export class ResultsService {
   }): ShareableResult {
     const sharedDate = formatDate(Date.now(), 'yyyy-MM-dd', 'en-GB');
     const courtClerk = { userId, firstName, lastName };
-    const mapDraftResultPromptToShareableResultPrompt = ({
-      promptId: id,
-      promptRef,
-      label,
-      type,
-      value,
-      welshValue
-    }: DraftResultPrompt): ShareableResultPrompt | ShareableResultPrompt[] => {
-      switch (type) {
-        case 'ADDRESS':
-        case 'NAMEADDRESS': {
-          return flatten(
-            (value as DraftResultPrompt[]).map(mapDraftResultPromptToShareableResultPrompt)
-          );
-        }
-
-        case 'ONEOF':
-          return mapDraftResultPromptToShareableResultPrompt(value as DraftResultPrompt);
-
-        default: {
-          const serializedValue = serializeDraftResultPromptValue(type, value);
-
-          return omitUndefined({
-            id,
-            promptRef,
-            label,
-            value: serializedValue,
-            welshValue: welshValue ? String(welshValue) : undefined
-          });
-        }
-      }
-    };
-
     let boxworkOrderDate: string;
     if (isBoxWork) {
       boxworkOrderDate = firstSharedDate
@@ -596,7 +562,7 @@ export class ResultsService {
             draftResult: '{}',
             resultLineId,
             resultDefinitionId,
-            level: resultLevel === 'C' ? 'CASE' : resultLevel === 'D' ? 'DEFENDANT' : 'OFFENCE',
+            level: toSharedResultLineLevel(resultLevel),
             resultLabel: label,
             amendmentsLog: amendmentsLog || undefined,
             amendmentReasonId: amendmentReason && amendmentReason.id,
@@ -606,7 +572,7 @@ export class ResultsService {
             isDeleted: resultLine.deleted,
             isModified: hasPendingAmendments(resultLine) || !isSharedResultLine(resultLine),
             isComplete: true,
-            prompts: flatten(resultPrompts.map(mapDraftResultPromptToShareableResultPrompt)),
+            prompts: mapDraftResultPromptsToShareableResultPrompts(resultPrompts),
             shadowListed:
               'offenceId' in resultLine &&
               draftResult.shadowListedOffenceIds.includes(resultLine.offenceId),

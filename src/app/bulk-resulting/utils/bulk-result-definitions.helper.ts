@@ -1,6 +1,11 @@
-import { ChildResultDefinitionRuleType, ParsedResult } from '../../results/results.interfaces';
+import {
+  ChildResultDefinitionRuleType,
+  ParsedResult,
+  ResolvedParsedResult
+} from '../../results/results.interfaces';
 import {
   BULK_RESULT_DEFINITION_GROUP,
+  BulkParsedResult,
   BULK_RESULT_EXCLUDED_SHORT_CODES,
   BulkResultDefinition,
   ReferenceDataResultDefinition,
@@ -75,11 +80,20 @@ export function toBulkResultDefinitionTitle(resultDefinition: BulkResultDefiniti
 }
 
 /**
+ * Whether a resolved parsed result has the category the template must send. Reference data
+ * leaves out a field that has no value, so a definition without a category has none here.
+ */
+export function hasCategory(parsedResult: ResolvedParsedResult): parsedResult is BulkParsedResult {
+  const { category } = parsedResult as Partial<BulkParsedResult>;
+  return typeof category === 'string' && category.trim() !== '';
+}
+
+/**
  * Why a parsed result cannot be used in bulk, or null when it can. A result that needs a
  * child result (such as AECB with its next hearing) is refused, as is one that needs a
  * yes/no decision with child results (conditional mandatory), one excluded from results
- * (the service refuses it) and a short code that reference data does not resolve for the
- * hearing date.
+ * (the service refuses it), one without a category (the service refuses a template line
+ * without one) and a short code that reference data does not resolve for the hearing date.
  */
 export function toParsedResultError(parsedResult: ParsedResult | null | undefined): string | null {
   if (!parsedResult || !('resultDefinitionId' in parsedResult)) {
@@ -89,6 +103,7 @@ export function toParsedResultError(parsedResult: ParsedResult | null | undefine
     BULK_RESULT_EXCLUDED_SHORT_CODES.includes((parsedResult.shortCode ?? '').toUpperCase()) ||
     parsedResult.conditionalMandatory ||
     parsedResult.excludedFromResults ||
+    !hasCategory(parsedResult) ||
     (parsedResult.childResultDefinitions ?? []).some(child =>
       REQUIRED_CHILD_RULE_TYPES.includes(child.ruleType)
     )

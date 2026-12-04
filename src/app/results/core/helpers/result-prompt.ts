@@ -1,9 +1,11 @@
+import { flatten } from 'lodash-es';
 import { omitUndefined } from '../../../core';
 import {
   DraftResultPrompt,
   DraftResultPromptValue,
   PromptChoice,
-  PromptChoiceChild
+  PromptChoiceChild,
+  ShareableResultPrompt
 } from '../../results.interfaces';
 import {
   deserializeBooleanValue,
@@ -176,6 +178,58 @@ export const serializeDraftResultPromptValue = (
       return String(value);
   }
 };
+
+/**
+ * Map a result prompt to the prompt(s) sent when sharing a result line. Address
+ * prompts are flattened into their parts, a one-of prompt is unwrapped to the
+ * chosen prompt, and any other value is serialised by its type.
+ *
+ * @param resultPrompt the result prompt to be shared
+ * @returns the shareable prompt, or the shareable prompts of an address
+ */
+export const mapDraftResultPromptToShareableResultPrompt = ({
+  promptId: id,
+  promptRef,
+  label,
+  type,
+  value,
+  welshValue
+}: DraftResultPrompt): ShareableResultPrompt | ShareableResultPrompt[] => {
+  switch (type) {
+    case 'ADDRESS':
+    case 'NAMEADDRESS': {
+      return flatten(
+        (value as DraftResultPrompt[]).map(mapDraftResultPromptToShareableResultPrompt)
+      );
+    }
+
+    case 'ONEOF':
+      return mapDraftResultPromptToShareableResultPrompt(value as DraftResultPrompt);
+
+    default: {
+      const serializedValue = serializeDraftResultPromptValue(type, value);
+
+      return omitUndefined({
+        id,
+        promptRef,
+        label,
+        value: serializedValue,
+        welshValue: welshValue ? String(welshValue) : undefined
+      });
+    }
+  }
+};
+
+/**
+ * Map the result prompts of a result line to the flat list sent when sharing it.
+ *
+ * @param resultPrompts the result prompts to be shared
+ * @returns the shareable prompts
+ */
+export const mapDraftResultPromptsToShareableResultPrompts = (
+  resultPrompts: DraftResultPrompt[]
+): ShareableResultPrompt[] =>
+  flatten(resultPrompts.map(mapDraftResultPromptToShareableResultPrompt));
 
 export const formatDraftResultPromptValue = (
   type: DraftResultPrompt['type'],

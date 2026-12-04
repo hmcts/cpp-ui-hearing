@@ -2,17 +2,14 @@ import { bulkResultingReducer } from '../bulk-resulting.reducer';
 import { BulkResultingActions } from '../../actions';
 import { initialState } from '../../bulk-resulting.state';
 import {
+  BulkParsedResult,
   BulkResultDefinition,
   BulkResultingHearing,
   BulkResultingSearchResult,
   BulkResultingState,
   DEFAULT_MAX_BATCH_SIZE
 } from '../../../model';
-import {
-  DraftResultPrompt,
-  PromptChoice,
-  ResolvedParsedResult
-} from '../../../../results/results.interfaces';
+import { DraftResultPrompt, PromptChoice } from '../../../../results/results.interfaces';
 
 const hearing = { id: '1' } as BulkResultingHearing;
 
@@ -404,9 +401,10 @@ describe('bulkResultingReducer results', () => {
     resultDefinitionId: 'def-nbwt',
     shortCode: 'NBWT',
     label: 'Warrant not backed for bail',
+    category: 'F',
     promptChoices: [promptChoice],
     resolvedResultPrompts: []
-  } as unknown as ResolvedParsedResult;
+  } as unknown as BulkParsedResult;
   const prompts = [{ promptRef: 'courthouse', value: 'Court' } as DraftResultPrompt];
 
   const add = (state: BulkResultingState, resultId: string, resultDefinition = nbwt) =>

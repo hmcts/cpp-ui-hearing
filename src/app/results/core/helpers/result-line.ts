@@ -6,7 +6,9 @@ import {
   ConditionalMandatoryDraftResultLine,
   ExtendedResolvedDraftResultLine,
   OffenceLike,
-  ResolvedDraftResultLine
+  ResolvedDraftResultLine,
+  ResultDefinitionLevel,
+  SharedResultLine
 } from '../../results.interfaces';
 
 /**
@@ -206,3 +208,14 @@ export const isResultLineForApplication = (resultLine: AnyDraftResultLine): bool
 export const isResultLineForOffence = (resultLine: AnyDraftResultLine): boolean => {
   return 'offenceId' in resultLine;
 };
+
+/**
+ * Map a result definition level to the level sent when sharing a result line.
+ *
+ * @param resultLevel the level of the result definition (C, D or O)
+ * @returns CASE, DEFENDANT or OFFENCE
+ */
+export const toSharedResultLineLevel = (
+  resultLevel: ResultDefinitionLevel
+): SharedResultLine['level'] =>
+  resultLevel === 'C' ? 'CASE' : resultLevel === 'D' ? 'DEFENDANT' : 'OFFENCE';

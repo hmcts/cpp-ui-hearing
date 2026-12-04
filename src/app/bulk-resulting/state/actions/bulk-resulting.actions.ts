@@ -1,6 +1,7 @@
 import { createAction, props } from '@ngrx/store';
-import { DraftResultPrompt, ResolvedParsedResult } from '../../../results/results.interfaces';
+import { DraftResultPrompt } from '../../../results/results.interfaces';
 import {
+  BulkParsedResult,
   BulkResultDefinition,
   BulkResultingFilters,
   BulkResultingSearchError,
@@ -64,7 +65,7 @@ export const addBulkResult = createAction(
 
 export const parseBulkResultSuccess = createAction(
   '[Bulk Resulting] Parse Result Success',
-  props<{ resultId: string; parsedResult: ResolvedParsedResult }>()
+  props<{ resultId: string; parsedResult: BulkParsedResult }>()
 );
 
 export const parseBulkResultFailure = createAction(

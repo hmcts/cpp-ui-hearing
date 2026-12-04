@@ -2,6 +2,7 @@ import { ResolvedParsedResult } from '../../../results/results.interfaces';
 import {
   BULK_RESULT_ERROR_MESSAGES,
   filterBulkResultDefinitions,
+  hasCategory,
   hasResultDefinitionGroup,
   isOfferedInBulk,
   toBulkResultDefinitions,
@@ -109,6 +110,7 @@ describe('bulk result definitions helper', () => {
       resultDefinitionId: '1',
       shortCode: 'NBWT',
       label: 'Warrant',
+      category: 'F',
       promptChoices: []
     } as unknown as ResolvedParsedResult;
 
@@ -171,11 +173,33 @@ describe('bulk result definitions helper', () => {
       );
     });
 
+    it.each([
+      ['no category', undefined],
+      ['an empty category', ''],
+      ['a blank category', ' ']
+    ])('should refuse a result with %s, which the template must send', (_, category) => {
+      expect(toParsedResultError({ ...parsed, category } as ResolvedParsedResult)).toBe(
+        BULK_RESULT_ERROR_MESSAGES.NEEDS_CHILD_RESULT
+      );
+    });
+
     it('should refuse a short code reference data does not resolve', () => {
       expect(toParsedResultError({ originalText: 'XX', unresolvedParts: [] } as never)).toBe(
         BULK_RESULT_ERROR_MESSAGES.NOT_FOUND
       );
       expect(toParsedResultError(null)).toBe(BULK_RESULT_ERROR_MESSAGES.NOT_FOUND);
+    });
+  });
+
+  describe('hasCategory', () => {
+    const parsed = { resultDefinitionId: '1', shortCode: 'NBWT' } as ResolvedParsedResult;
+
+    it('should hold for a result with a category', () => {
+      expect(hasCategory({ ...parsed, category: 'F' } as ResolvedParsedResult)).toBe(true);
+    });
+
+    it.each([undefined, null, '', '  '])('should not hold for a category of %p', category => {
+      expect(hasCategory({ ...parsed, category } as unknown as ResolvedParsedResult)).toBe(false);
     });
   });
 });

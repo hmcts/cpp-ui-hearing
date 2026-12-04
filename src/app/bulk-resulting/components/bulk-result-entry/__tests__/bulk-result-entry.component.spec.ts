@@ -6,7 +6,7 @@ import { ValidationError } from '@cpp/pdk';
 import { provideMockStore } from '@ngrx/store/testing';
 import { of } from 'rxjs';
 import { BulkResultEntryComponent } from '../bulk-result-entry.component';
-import { BulkResultEntry } from '../../../model';
+import { BulkParsedResult, BulkResultEntry } from '../../../model';
 import { getPromptChoiceForType } from '../../../../results/core/testing';
 import { ReusableInfoService } from '../../../../results/core/services/reusable-info.service';
 import { ResultPromptsFormComponent } from '../../../../results/enter-results/result-prompts-form/result-prompts-form.component';
@@ -14,8 +14,7 @@ import { OneOfPromptChoiceComponent } from '../../../../results/enter-results/re
 import {
   DraftResultPrompt,
   OneOfPromptChoice,
-  PromptChoice,
-  ResolvedParsedResult
+  PromptChoice
 } from '../../../../results/results.interfaces';
 
 describe('BulkResultEntryComponent', () => {
@@ -28,9 +27,10 @@ describe('BulkResultEntryComponent', () => {
     resultDefinitionId: 'd1',
     shortCode: 'NBWT',
     label: 'Warrant not backed for bail',
+    category: 'F',
     promptChoices: [promptChoice],
     resolvedResultPrompts: []
-  } as unknown as ResolvedParsedResult;
+  } as unknown as BulkParsedResult;
   const savedPrompt = {
     type: 'TXT',
     promptId: 'p1',

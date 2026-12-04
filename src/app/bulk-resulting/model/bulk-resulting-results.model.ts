@@ -1,5 +1,6 @@
 import { JurisdictionType } from '../../core/model/hearing-detail';
-import { DraftResultPrompt, ResolvedParsedResult } from '../../results/results.interfaces';
+import { DraftResultPrompt } from '../../results/results.interfaces';
+import { BulkParsedResult } from './bulk-resulting-template.model';
 
 // Reference data offers a result in bulk when its result definition group includes this value
 export const BULK_RESULT_DEFINITION_GROUP = 'BulkResulting';
@@ -46,7 +47,7 @@ export interface BulkResultEntry {
   shortCode: string;
   label: string;
   status: BulkResultStatus;
-  parsedResult: ResolvedParsedResult | null;
+  parsedResult: BulkParsedResult | null;
   resultPrompts: DraftResultPrompt[];
   errorMessage: string | null;
 }

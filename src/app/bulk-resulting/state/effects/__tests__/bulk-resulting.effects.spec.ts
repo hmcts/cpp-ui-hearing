@@ -7,7 +7,7 @@ import { BulkResultingEffects } from '../bulk-resulting.effects';
 import { BulkResultingActions } from '../../actions';
 import { BulkResultingService } from '../../../services/bulk-resulting.service';
 import { NotepadParserService } from '../../../../results/core/services/notepad-parser.service';
-import { BulkResultingHearing, BulkResultingSearchResult } from '../../../model';
+import { BulkParsedResult, BulkResultingHearing, BulkResultingSearchResult } from '../../../model';
 import { ResolvedParsedResult } from '../../../../results/results.interfaces';
 import { BULK_RESULT_ERROR_MESSAGES } from '../../../utils/bulk-result-definitions.helper';
 
@@ -206,9 +206,10 @@ describe('BulkResultingEffects', () => {
       resultDefinitionId: 'd1',
       shortCode: 'NBWT',
       label: 'Warrant',
+      category: 'F',
       promptChoices: [],
       resolvedResultPrompts: []
-    } as unknown as ResolvedParsedResult;
+    } as unknown as BulkParsedResult;
 
     const run = () => {
       const emitted: Action[] = [];
@@ -235,6 +236,20 @@ describe('BulkResultingEffects', () => {
           ...parsedResult,
           childResultDefinitions: [{ code: 'c', shortCode: 'NHMC', ruleType: 'mandatory' }]
         })
+      );
+      actions$ = of(addAction);
+
+      expect(run()).toEqual([
+        BulkResultingActions.parseBulkResultFailure({
+          resultId: 'r1',
+          errorMessage: BULK_RESULT_ERROR_MESSAGES.NEEDS_CHILD_RESULT
+        })
+      ]);
+    });
+
+    it('should refuse a result whose definition has no category', () => {
+      notepadParserService.fetchParsedResultDefinition.mockReturnValue(
+        of({ ...parsedResult, category: undefined })
       );
       actions$ = of(addAction);
 

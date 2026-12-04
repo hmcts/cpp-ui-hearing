@@ -8,6 +8,7 @@ import { BulkResultingService } from '../../services/bulk-resulting.service';
 import { toSearchError } from '../../utils/bulk-resulting.helper';
 import {
   BULK_RESULT_ERROR_MESSAGES,
+  hasCategory,
   toParsedResultError
 } from '../../utils/bulk-result-definitions.helper';
 import { BULK_RESULT_HEARING_JURISDICTION } from '../../model';
@@ -102,8 +103,11 @@ export class BulkResultingEffects {
                 });
               }
               const errorMessage = toParsedResultError(parsedResult);
-              return errorMessage
-                ? BulkResultingActions.parseBulkResultFailure({ resultId, errorMessage })
+              return errorMessage || !hasCategory(parsedResult)
+                ? BulkResultingActions.parseBulkResultFailure({
+                    resultId,
+                    errorMessage: errorMessage ?? BULK_RESULT_ERROR_MESSAGES.NEEDS_CHILD_RESULT
+                  })
                 : BulkResultingActions.parseBulkResultSuccess({ resultId, parsedResult });
             }),
             catchError(() =>
