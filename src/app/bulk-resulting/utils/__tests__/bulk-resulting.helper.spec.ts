@@ -21,6 +21,7 @@ import {
 const apiHearing = (overrides: Partial<BulkResultingApiHearing> = {}): BulkResultingApiHearing => ({
   hearingId: 'h1',
   hearingType: 'Enforcement',
+  businessType: 'ENF_AUTO',
   failedToShare: false,
   defendantName: 'Alan TESTENFONE',
   firstName: 'Alan',
@@ -97,7 +98,7 @@ describe('bulk resulting helper', () => {
         hearingDate: '2024-08-13',
         courtRoomId: 'room-1',
         courtRoomName: 'Courtroom 1',
-        businessType: undefined,
+        businessType: 'ENF_AUTO',
         hearingType: 'Enforcement',
         failedToShare: false,
         defendantName: 'Alan TESTENFONE',
@@ -110,7 +111,7 @@ describe('bulk resulting helper', () => {
       });
     });
 
-    it('should carry the business type when the service sends one', () => {
+    it('should carry the business type code the service sends', () => {
       expect(
         toBulkResultingHearing(group(), apiHearing({ businessType: 'ENF' })).businessType
       ).toBe('ENF');

@@ -25,6 +25,7 @@ describe('BulkResultingService', () => {
         hearings: [
           {
             hearingId: 'h1',
+            businessType: 'ENF',
             failedToShare: true,
             organisationName: 'ACME Ltd',
             defendantName: 'ACME Ltd (C)',

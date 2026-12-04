@@ -151,9 +151,9 @@ export interface BulkResultingHearingGroup {
 export interface BulkResultingApiHearing {
   hearingId: string;
   hearingType?: string;
-  // the rota business type code (ENF, ENF_AUTO), added to the contract after 0.2.0; the
-  // description is shown, and "-" until the service sends it
-  businessType?: string;
+  // the rota business type code (ENF, ENF_AUTO), required from contract 0.2.0; the
+  // rota description is shown, or the code when reference data has no description
+  businessType: string;
   failedToShare: boolean;
   defendantName?: string;
   firstName?: string;
