@@ -10,24 +10,60 @@ export function bulkResultingFeatureReducer(state: BulkResultingState | undefine
 
 export const bulkResultingReducer = createReducer(
   initialState,
-  on(BulkResultingActions.searchBulkResulting, (state, { filterOptions }) => ({
-    ...state,
-    filterOptions
-  })),
+  on(
+    BulkResultingActions.searchBulkResulting,
+    (state, { filterOptions, resetSelection }): BulkResultingState => ({
+      ...state,
+      // a page change only moves to the new page once it has loaded
+      filterOptions: resetSelection ?? true ? filterOptions : state.filterOptions,
+      searchError: null
+    })
+  ),
   on(
     BulkResultingActions.searchBulkResultingSuccess,
-    (state, { hearings, totalPages, totalMatched, resetSelection }) => ({
-      ...state,
-      hearings,
-      totalPages: totalPages ?? 0,
-      totalMatched: totalMatched ?? 0,
-      selectedHearingIds: resetSelection ?? true ? [] : state.selectedHearingIds,
-      hearingsById:
-        resetSelection ?? true
-          ? toHearingsById(hearings)
-          : { ...state.hearingsById, ...toHearingsById(hearings) },
-      hasSearched: true
-    })
+    (state, { result, filterOptions, resetSelection }): BulkResultingState => {
+      const resetting = resetSelection ?? true;
+      return {
+        ...state,
+        filterOptions: filterOptions ?? state.filterOptions,
+        hearings: result.hearings,
+        totalPages: result.totalPages,
+        totalMatched: result.totalMatched,
+        displayedCount: result.displayedCount,
+        inFlightCount: result.inFlightCount,
+        selectedHearingIds: resetting ? [] : state.selectedHearingIds,
+        hearingsById: resetting
+          ? toHearingsById(result.hearings)
+          : { ...state.hearingsById, ...toHearingsById(result.hearings) },
+        hasSearched: true,
+        searchError: null
+      };
+    }
+  ),
+  on(
+    BulkResultingActions.searchBulkResultingFailure,
+    (state, { error, resetSelection }): BulkResultingState => {
+      if (!(resetSelection ?? true)) {
+        // a failed page change leaves the page on screen so the user can try again
+        return { ...state, searchError: error };
+      }
+      return {
+        ...state,
+        hearings: [],
+        totalPages: 0,
+        totalMatched: 0,
+        displayedCount: 0,
+        selectedHearingIds: [],
+        hearingsById: {},
+        hasSearched: false,
+        searchError: error
+      };
+    }
+  ),
+  on(
+    BulkResultingActions.resetBulkResulting,
+    // the user's cases are still being shared, so the banner stays
+    (state): BulkResultingState => ({ ...initialState, inFlightCount: state.inFlightCount })
   ),
   on(BulkResultingActions.setHearingsSelection, (state, { hearingIds, selected }) => ({
     ...state,

@@ -1,6 +1,7 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import {
   PdkCheckBox,
   PdkCore,
@@ -11,13 +12,15 @@ import {
   PdkTableHeaderDirective,
   PdkTableBodyDirective,
   PdkTableRowDirective,
-  PdkTableCellDirective
+  PdkTableCellDirective,
+  PdkTagComponent
 } from '@cpp/pdk';
 import {
   BulkResultingCourtRoomSection,
   BulkResultingHearing,
   MAX_BULK_RESULTING_SELECTION
 } from '../../model';
+import { toSectionHeading } from '../../utils/bulk-resulting.helper';
 
 export interface HearingSelectionEvent {
   hearingId: string;
@@ -50,7 +53,9 @@ export interface BulkResultingColumn {
     PdkTableHeaderDirective,
     PdkTableBodyDirective,
     PdkTableRowDirective,
-    PdkTableCellDirective
+    PdkTableCellDirective,
+    PdkTagComponent,
+    RouterLink
   ]
 })
 export class BulkResultingTableComponent {
@@ -67,13 +72,17 @@ export class BulkResultingTableComponent {
   @Output() pageChange = new EventEmitter<number>();
 
   readonly columnConfig: BulkResultingColumn[] = [
-    { key: 'hearingType', label: 'Hearing type' },
+    { key: 'businessType', label: 'Business type' },
     { key: 'defendantName', label: 'Defendant name' },
     { key: 'dateOfBirth', label: 'Date of birth' },
     { key: 'accountNumber', label: 'Account number' },
     { key: 'urn', label: 'URN' },
-    { key: 'offences', label: 'Offences' }
+    { key: 'offences', label: 'Offence' }
   ];
+
+  sectionHeading(section: BulkResultingCourtRoomSection): string {
+    return toSectionHeading(section);
+  }
 
   onPageChange(page: number): void {
     this.pageChange.emit(page);

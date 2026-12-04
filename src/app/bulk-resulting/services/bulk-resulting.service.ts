@@ -5,17 +5,16 @@ import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import {
   BulkResultingFilters,
-  BulkResultingHearing,
-  BulkResultingHearingsResponse
+  BulkResultingHearingsResponse,
+  BulkResultingSearchResult
 } from '../model';
+import { toSearchResult } from '../utils/bulk-resulting.helper';
 
 @Injectable({ providedIn: 'root' })
 export class BulkResultingService {
   constructor(private api: CppHttp) {}
 
-  getHearings(
-    filterOptions: BulkResultingFilters
-  ): Observable<{ hearings: BulkResultingHearing[]; totalPages: number; totalMatched: number }> {
+  getHearings(filterOptions: BulkResultingFilters): Observable<BulkResultingSearchResult> {
     let params = new HttpParams()
       .set('ouCode', filterOptions.courtCentre?.oucode ?? '')
       .set('hearingDate', filterOptions.hearingDate ?? '');
@@ -39,29 +38,6 @@ export class BulkResultingService {
         requestType: 'application/json',
         params
       })
-      .pipe(
-        map(res => ({
-          hearings: res.groups.reduce<BulkResultingHearing[]>(
-            (hearings, group) =>
-              hearings.concat(
-                group.hearings.map(hearing => ({
-                  id: hearing.hearingId,
-                  hearingDate: group.hearingDate,
-                  courtRoomId: group.courtRoomId,
-                  courtRoomName: group.courtRoomName,
-                  hearingType: hearing.hearingType,
-                  defendantName: hearing.defendantName,
-                  dateOfBirth: hearing.dateOfBirth,
-                  accountNumber: hearing.accountNumber,
-                  urn: hearing.urn,
-                  offences: hearing.offenceTitles
-                }))
-              ),
-            []
-          ),
-          totalPages: res.totalPages,
-          totalMatched: res.totalMatched
-        }))
-      );
+      .pipe(map(toSearchResult));
   }
 }

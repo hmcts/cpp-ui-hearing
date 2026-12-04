@@ -17,8 +17,11 @@ export const initialState: BulkResultingState = {
   hearingsById: {},
   totalPages: 0,
   totalMatched: 0,
+  displayedCount: 0,
+  inFlightCount: 0,
   selectedHearingIds: [],
   parsedActionResult: null,
   parseActionError: null,
-  hasSearched: false
+  hasSearched: false,
+  searchError: null
 };

@@ -9,7 +9,9 @@ import {
   HearingSelectionEvent,
   SectionSelectionEvent
 } from '../../components/bulk-resulting-table/bulk-resulting-table.component';
+import { ValidationError } from '@cpp/pdk';
 import { BulkResultingActions, BulkResultingFeatureState } from '../../state';
+import { SEARCH_ERROR_MESSAGES } from '../../utils/bulk-resulting.helper';
 import {
   BulkResultingCourtRoomSection,
   BulkResultingFilters,
@@ -21,6 +23,8 @@ import {
 class MockBulkResultingFiltersComponent {
   @Input() initialValues: BulkResultingFilters | null;
   @Output() submitForm = new EventEmitter<BulkResultingFilters>();
+  @Output() resetFilters = new EventEmitter<void>();
+  @Output() errors = new EventEmitter<ValidationError[] | null>();
 }
 
 @Component({ selector: 'bulk-resulting-table', template: '' })
@@ -42,7 +46,7 @@ const hearing = {
   hearingDate: '2024-08-13',
   courtRoomId: 'room-1',
   courtRoomName: 'Courtroom 1',
-  hearingType: 'First hearing',
+  failedToShare: false,
   defendantName: 'Alan TESTENFONE',
   dateOfBirth: '1975-03-14',
   accountNumber: '0100100001C',
@@ -54,6 +58,7 @@ describe('BulkResultingContainer', () => {
   let component: BulkResultingContainer;
   let fixture: ComponentFixture<BulkResultingContainer>;
   let navigate: jest.Mock;
+  let dispatch: jest.SpyInstance;
 
   const buildState = (overrides: Partial<BulkResultingState>) =>
     ({
@@ -62,9 +67,15 @@ describe('BulkResultingContainer', () => {
         hearings: [],
         selectedHearingIds: [],
         hasSearched: false,
+        displayedCount: 0,
+        inFlightCount: 0,
+        searchError: null,
         ...overrides
       }
     } as unknown as BulkResultingFeatureState);
+
+  const query = (testId: string) =>
+    fixture.debugElement.query(By.css(`[data-test-id="${testId}"]`));
 
   const setup = (initialState: BulkResultingFeatureState) => {
     navigate = jest.fn().mockResolvedValue(true);
@@ -84,8 +95,8 @@ describe('BulkResultingContainer', () => {
       })
       .compileComponents();
 
+    dispatch = jest.spyOn(TestBed.inject(MockStore), 'dispatch');
     fixture = TestBed.createComponent(BulkResultingContainer);
-    TestBed.inject(MockStore);
     component = fixture.componentInstance;
     fixture.detectChanges();
   };
@@ -108,7 +119,7 @@ describe('BulkResultingContainer', () => {
     setup(buildState({ hasSearched: true, hearings: [] }));
 
     const message = fixture.debugElement.query(By.css('[data-test-id="noHearingsFoundMessage"]'));
-    expect(message.nativeElement.textContent).toContain('No hearings found for selected filters');
+    expect(message.nativeElement.textContent).toContain('No hearings found for selected filters.');
     expect(fixture.debugElement.query(By.directive(MockBulkResultingTableComponent))).toBeNull();
   }));
 
@@ -127,6 +138,7 @@ describe('BulkResultingContainer', () => {
         hasSearched: true,
         hearings: [hearing],
         selectedHearingIds: ['1'],
+        displayedCount: 1,
         totalMatched: 237
       })
     );
@@ -173,5 +185,117 @@ describe('BulkResultingContainer', () => {
     expect(navigate).toHaveBeenCalledWith(['result-selected-hearings'], {
       relativeTo: expect.anything()
     });
+  }));
+
+  it('should keep the filters when no hearings are found', waitForAsync(() => {
+    const filterOptions = { courtSession: 'AM', hearingDate: '2024-08-13' } as BulkResultingFilters;
+    setup(buildState({ hasSearched: true, hearings: [], filterOptions }));
+
+    const filters = fixture.debugElement.query(By.directive(MockBulkResultingFiltersComponent));
+    expect(filters.componentInstance.initialValues).toEqual(filterOptions);
+  }));
+
+  it('should show the in-flight banner when the user has cases being shared', waitForAsync(() => {
+    setup(buildState({ inFlightCount: 3 }));
+
+    expect(query('inFlightBanner').nativeElement.textContent).toContain(
+      'Results for 3 case(s) are being shared'
+    );
+  }));
+
+  it('should not show the in-flight banner when nothing is being shared', waitForAsync(() => {
+    setup(buildState({ hasSearched: true, hearings: [hearing], inFlightCount: 0 }));
+
+    expect(query('inFlightBanner')).toBeNull();
+  }));
+
+  it('should show the search error instead of the results or the no hearings message', waitForAsync(() => {
+    setup(buildState({ searchError: { status: 422, code: 'TOO_MANY_RESULTS' } }));
+
+    expect(query('searchErrorMessage').nativeElement.textContent).toContain(
+      SEARCH_ERROR_MESSAGES.TOO_MANY_RESULTS
+    );
+    expect(query('noHearingsFoundMessage')).toBeNull();
+    expect(fixture.debugElement.query(By.directive(MockBulkResultingTableComponent))).toBeNull();
+  }));
+
+  it('should show the error above the page still on screen when a page change fails', waitForAsync(() => {
+    setup(
+      buildState({
+        hasSearched: true,
+        hearings: [hearing],
+        filterOptions: { courtSession: 'ANY', pageNumber: 1 },
+        totalPages: 3,
+        searchError: { status: 503 }
+      })
+    );
+
+    expect(query('searchErrorMessage').nativeElement.textContent).toContain(
+      SEARCH_ERROR_MESSAGES.UNAVAILABLE
+    );
+    const table = fixture.debugElement.query(By.directive(MockBulkResultingTableComponent));
+    expect(table).toBeTruthy();
+    expect(table.componentInstance.currentPage).toBe(1);
+  }));
+
+  it('should refresh the last search, keeping the selection, when the screen is entered again', waitForAsync(() => {
+    const filterOptions = {
+      courtCentre: { id: 'court-a', oucodeL3Name: 'Lavender Hill' },
+      hearingDate: '2024-08-13',
+      courtSession: 'ANY',
+      pageNumber: 2
+    } as BulkResultingFilters;
+    setup(
+      buildState({
+        hasSearched: true,
+        hearings: [hearing],
+        selectedHearingIds: ['1'],
+        filterOptions
+      })
+    );
+
+    expect(dispatch).toHaveBeenCalledWith(
+      BulkResultingActions.searchBulkResulting({ filterOptions, resetSelection: false })
+    );
+  }));
+
+  it('should not search when the screen is entered for the first time', waitForAsync(() => {
+    setup(buildState({ hasSearched: false }));
+
+    expect(dispatch).not.toHaveBeenCalled();
+  }));
+
+  it('should show the service unavailable message for a 5xx', waitForAsync(() => {
+    setup(buildState({ searchError: { status: 503 } }));
+
+    expect(query('searchErrorMessage').nativeElement.textContent).toContain(
+      SEARCH_ERROR_MESSAGES.UNAVAILABLE
+    );
+  }));
+
+  it('should clear the filters, results and selection when the filters are reset', waitForAsync(() => {
+    setup(buildState({ hasSearched: true, hearings: [hearing], selectedHearingIds: ['1'] }));
+    const store = TestBed.inject(MockStore);
+    const dispatchSpy = jest.spyOn(store, 'dispatch');
+    const filters = fixture.debugElement.query(By.directive(MockBulkResultingFiltersComponent));
+
+    filters.componentInstance.resetFilters.emit();
+
+    expect(dispatchSpy).toHaveBeenCalledWith(BulkResultingActions.resetBulkResulting());
+  }));
+
+  it('should show the validation errors from the filters in an error summary', waitForAsync(() => {
+    setup(buildState({}));
+    const filters = fixture.debugElement.query(By.directive(MockBulkResultingFiltersComponent));
+
+    filters.componentInstance.errors.emit([{ id: 'courtCentre', message: 'Select a court' }]);
+    fixture.detectChanges();
+
+    expect(query('validationErrorSummary').nativeElement.textContent).toContain('Select a court');
+
+    filters.componentInstance.resetFilters.emit();
+    fixture.detectChanges();
+
+    expect(query('validationErrorSummary')).toBeNull();
   }));
 });

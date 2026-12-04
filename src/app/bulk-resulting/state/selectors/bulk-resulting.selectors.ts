@@ -1,8 +1,8 @@
 import { createSelector } from '@ngrx/store';
 import { DraftResultPrompt, PromptChoice } from '../../../results/results.interfaces';
 import { BulkResultingFeatureState } from '../bulk-resulting.state';
-import { BulkResultingHearing } from '../../model';
-import { groupHearingsIntoSections } from '../../utils/bulk-resulting.helper';
+import { BulkResultingHearing, BulkResultingVM } from '../../model';
+import { groupHearingsIntoSections, toSearchErrorMessage } from '../../utils/bulk-resulting.helper';
 
 export const getBulkResultingState = (state: BulkResultingFeatureState) => state.bulkResulting;
 
@@ -34,6 +34,23 @@ export const getTotalMatched = createSelector(
   getBulkResultingState,
   state => state?.totalMatched ?? 0
 );
+
+export const getDisplayedCount = createSelector(
+  getBulkResultingState,
+  state => state?.displayedCount ?? 0
+);
+
+export const getInFlightCount = createSelector(
+  getBulkResultingState,
+  state => state?.inFlightCount ?? 0
+);
+
+export const getSearchError = createSelector(
+  getBulkResultingState,
+  state => state?.searchError ?? null
+);
+
+export const getSearchErrorMessage = createSelector(getSearchError, toSearchErrorMessage);
 
 export const getSelectedHearings = createSelector(
   getHearingsById,
@@ -77,18 +94,35 @@ export const getParsedActionPrompts = createSelector(
       : { promptChoices: [], resultPrompts: [] }
 );
 
+// kept apart from the VM so the sections keep their identity when only the selection changes
+export const getSections = createSelector(getHearings, groupHearingsIntoSections);
+
 export const getBulkResultingVM = createSelector(
-  getHearings,
+  getSections,
   getSelectedHearingIds,
   getHasSearched,
   getTotalPages,
   getTotalMatched,
-  (hearings, selectedHearingIds, hasSearched, totalPages, totalMatched) => ({
-    sections: groupHearingsIntoSections(hearings),
-    totalNumber: hearings.length,
+  getDisplayedCount,
+  getInFlightCount,
+  getSearchErrorMessage,
+  (
+    sections,
+    selectedHearingIds,
+    hasSearched,
+    totalPages,
+    totalMatched,
+    displayedCount,
+    inFlightCount,
+    searchErrorMessage
+  ): BulkResultingVM => ({
+    sections,
+    totalNumber: displayedCount,
     totalMatched,
     totalPages,
+    inFlightCount,
     selectedHearingIds,
-    hasSearched
+    hasSearched,
+    searchErrorMessage
   })
 );

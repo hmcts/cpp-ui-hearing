@@ -10,7 +10,7 @@ const hearing = {
   hearingDate: '2024-08-13',
   courtRoomId: 'room-1',
   courtRoomName: 'Courtroom 1',
-  hearingType: 'First hearing',
+  failedToShare: false,
   defendantName: 'Alan TESTENFONE',
   dateOfBirth: '1975-03-14',
   accountNumber: '0100100001C',
@@ -77,12 +77,41 @@ describe('ResultSelectedHearingsContainer', () => {
 
     expect(sections).toEqual([
       {
-        key: `${hearing.hearingDate}|${hearing.courtRoomId}`,
+        key: `${hearing.hearingDate}|${hearing.courtRoomId}|0`,
         hearingDate: hearing.hearingDate,
         courtRoomName: hearing.courtRoomName,
-        judiciary: hearing.judiciary,
+        failedToShare: false,
         hearings: [hearing]
       }
+    ]);
+  }));
+
+  it('should give one section per courtroom whatever order the hearings were selected in', waitForAsync(() => {
+    const room2 = { ...hearing, id: '2', courtRoomId: 'room-2', courtRoomName: 'Courtroom 2' };
+    const room1Again = { ...hearing, id: '3' };
+    const failedA = { ...hearing, id: '4', failedToShare: true };
+    const failedB = { ...room2, id: '5', failedToShare: true };
+    setup(
+      buildState({
+        hearings: [hearing, room2, room1Again, failedA, failedB],
+        selectedHearingIds: ['1', '4', '2', '5', '3']
+      })
+    );
+
+    let sections: { failedToShare: boolean; courtRoomName?: string; hearings: { id: string }[] }[] =
+      [];
+    component.vm$.subscribe(vm => (sections = vm.sections));
+
+    expect(
+      sections.map(section => ({
+        failed: section.failedToShare,
+        room: section.courtRoomName,
+        ids: section.hearings.map(h => h.id)
+      }))
+    ).toEqual([
+      { failed: true, room: 'Courtroom 1', ids: ['4', '5'] },
+      { failed: false, room: 'Courtroom 1', ids: ['1', '3'] },
+      { failed: false, room: 'Courtroom 2', ids: ['2'] }
     ]);
   }));
 

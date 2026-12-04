@@ -5,8 +5,11 @@ import {
   getHasSearched,
   getParsedActionResult,
   getParseActionError,
-  getParsedActionPrompts
+  getParsedActionPrompts,
+  getInFlightCount,
+  getSearchErrorMessage
 } from '../bulk-resulting.selectors';
+import { SEARCH_ERROR_MESSAGES } from '../../../utils/bulk-resulting.helper';
 import { BulkResultingFeatureState } from '../../bulk-resulting.state';
 import { BulkResultingHearing } from '../../../model';
 import {
@@ -20,7 +23,8 @@ describe('bulkResultingSelectors', () => {
     id: '1',
     hearingDate: '2024-08-13',
     courtRoomId: 'room-1',
-    courtRoomName: 'Courtroom 1'
+    courtRoomName: 'Courtroom 1',
+    failedToShare: false
   } as BulkResultingHearing;
 
   const parsedResult = { resultDefinitionId: '1', label: 'NBWT' } as ResolvedParsedResult;
@@ -31,12 +35,26 @@ describe('bulkResultingSelectors', () => {
       hearings: [hearing],
       hearingsById: { '1': hearing },
       totalMatched: 237,
+      displayedCount: 1,
+      inFlightCount: 3,
       selectedHearingIds: ['1'],
       parsedActionResult: parsedResult,
       parseActionError: 'parse failed',
-      hasSearched: true
+      hasSearched: true,
+      searchError: null
     }
   } as unknown as BulkResultingFeatureState;
+
+  it('should keep the same sections when only the selection changes', () => {
+    const before = getBulkResultingVM(state);
+    const after = getBulkResultingVM({
+      ...state,
+      bulkResulting: { ...state.bulkResulting, selectedHearingIds: [] }
+    } as BulkResultingFeatureState);
+
+    expect(after.selectedHearingIds).toEqual([]);
+    expect(after.sections).toBe(before.sections);
+  });
 
   it('should get selectedHearingIds', () => {
     expect(getSelectedHearingIds(state)).toEqual(['1']);
@@ -70,22 +88,50 @@ describe('bulkResultingSelectors', () => {
     const vm = getBulkResultingVM(state);
     expect(vm.totalNumber).toBe(1);
     expect(vm.totalMatched).toBe(237);
+    expect(vm.inFlightCount).toBe(3);
     expect(vm.hasSearched).toBe(true);
+    expect(vm.searchErrorMessage).toBeNull();
     expect(vm.sections).toEqual([
       {
-        key: '2024-08-13|room-1',
+        key: '2024-08-13|room-1|0',
         hearingDate: '2024-08-13',
         courtRoomName: 'Courtroom 1',
-        judiciary: undefined,
+        failedToShare: false,
         hearings: [hearing]
       }
     ]);
   });
 
+  it('should use the displayed count from the service for "Showing x of y"', () => {
+    const vm = getBulkResultingVM({
+      bulkResulting: { ...state.bulkResulting, displayedCount: 100 }
+    } as unknown as BulkResultingFeatureState);
+    expect(vm.totalNumber).toBe(100);
+  });
+
+  it('should get the in-flight count for the banner', () => {
+    expect(getInFlightCount(state)).toBe(3);
+  });
+
+  it('should turn the search error into a message', () => {
+    const failedState = {
+      bulkResulting: {
+        ...state.bulkResulting,
+        searchError: { status: 422, code: 'TOO_MANY_RESULTS' }
+      }
+    } as unknown as BulkResultingFeatureState;
+    expect(getSearchErrorMessage(failedState)).toBe(SEARCH_ERROR_MESSAGES.TOO_MANY_RESULTS);
+    expect(getBulkResultingVM(failedState).searchErrorMessage).toBe(
+      SEARCH_ERROR_MESSAGES.TOO_MANY_RESULTS
+    );
+  });
+
   it('should report an empty, unsearched view model when there is no bulk resulting state', () => {
     const vm = getBulkResultingVM({} as BulkResultingFeatureState);
     expect(vm.totalNumber).toBe(0);
+    expect(vm.inFlightCount).toBe(0);
     expect(vm.hasSearched).toBe(false);
+    expect(vm.searchErrorMessage).toBeNull();
   });
 
   it('should get the parsed action result', () => {

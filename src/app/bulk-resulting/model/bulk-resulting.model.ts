@@ -5,6 +5,10 @@ export type BulkResultingSessionType = 'ANY' | 'AM' | 'PM' | 'AD';
 
 export const MAX_BULK_RESULTING_SELECTION = 100;
 
+// Rota business types the bulk resulting service accepts as a search filter. Reference
+// data does not yet flag them, so the codes are listed here.
+export const BULK_RESULTING_BUSINESS_TYPE_CODES = ['ENF', 'ENF_AUTO'];
+
 export interface BulkResultingFilters {
   courtCentre?: OrganisationUnit;
   courtRoomId?: string;
@@ -19,22 +23,38 @@ export interface BulkResultingHearing {
   id: string;
   hearingDate: string;
   courtRoomId: string;
-  courtRoomName: string;
-  judiciary?: string;
-  hearingType: string;
+  courtRoomName?: string;
+  businessType?: string;
+  hearingType?: string;
+  failedToShare: boolean;
   defendantName: string;
-  dateOfBirth: string;
-  accountNumber: string;
-  urn: string;
+  isOrganisation: boolean;
+  dateOfBirth?: string;
+  accountNumber?: string;
+  urn?: string;
   offences: string[];
+  cases: BulkResultingApiCase[];
 }
 
 export interface BulkResultingCourtRoomSection {
   key: string;
   hearingDate: string;
-  courtRoomName: string;
-  judiciary?: string;
+  courtRoomName?: string;
+  failedToShare: boolean;
   hearings: BulkResultingHearing[];
+}
+
+export interface BulkResultingSearchResult {
+  hearings: BulkResultingHearing[];
+  totalPages: number;
+  totalMatched: number;
+  displayedCount: number;
+  inFlightCount: number;
+}
+
+export interface BulkResultingSearchError {
+  status: number;
+  code?: string;
 }
 
 export interface BulkResultingVM {
@@ -42,8 +62,10 @@ export interface BulkResultingVM {
   totalNumber: number;
   totalMatched: number;
   totalPages: number;
+  inFlightCount: number;
   selectedHearingIds: string[];
   hasSearched: boolean;
+  searchErrorMessage: string | null;
 }
 
 export interface BulkResultingState {
@@ -52,31 +74,77 @@ export interface BulkResultingState {
   hearingsById: Record<string, BulkResultingHearing>;
   totalPages: number;
   totalMatched: number;
+  displayedCount: number;
+  inFlightCount: number;
   selectedHearingIds: string[];
   parsedActionResult: ParsedResult | null;
   parseActionError: string | null;
   hasSearched: boolean;
+  searchError: BulkResultingSearchError | null;
+}
+
+// GET /bulkresulting/hearings response, contract 0.2.0 (HearingSearchResponse)
+export interface BulkResultingHearingsResponse {
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  totalMatched: number;
+  displayedCount: number;
+  inFlightCount: number;
+  groups: BulkResultingHearingGroup[];
+}
+
+export interface BulkResultingHearingGroup {
+  hearingDate: string;
+  courtRoomId: string;
+  courtRoomName?: string;
+  hearings: BulkResultingApiHearing[];
 }
 
 export interface BulkResultingApiHearing {
   hearingId: string;
-  hearingType: string;
-  defendantName: string;
-  dateOfBirth: string;
-  accountNumber: string;
-  urn: string;
+  hearingType?: string;
+  // Not in contract 0.2.0 yet; shown as "-" until the service sends it
+  businessType?: string;
+  failedToShare: boolean;
+  defendantName?: string;
+  firstName?: string;
+  lastName?: string;
+  organisationName?: string;
+  dateOfBirth?: string;
+  accountNumber?: string;
+  urn?: string;
   offenceTitles: string[];
+  cases: BulkResultingApiCase[];
 }
 
-export interface BulkResultingHearingGroup {
-  courtRoomId: string;
-  courtRoomName: string;
-  hearingDate: string;
-  hearings: BulkResultingApiHearing[];
+export interface BulkResultingApiCase {
+  caseId: string;
+  urn?: string;
+  accountNumber?: string;
+  defendants: BulkResultingApiDefendant[];
 }
 
-export interface BulkResultingHearingsResponse {
-  groups: BulkResultingHearingGroup[];
-  totalPages: number;
-  totalMatched: number;
+export interface BulkResultingApiDefendant {
+  defendantId: string;
+  firstName?: string;
+  lastName?: string;
+  organisationName?: string;
+  dateOfBirth?: string;
+  offences: BulkResultingApiOffence[];
+}
+
+export interface BulkResultingApiOffence {
+  offenceId: string;
+  offenceCode?: string;
+  offenceTitle?: string;
+}
+
+// RFC 9457 problem details returned by the bulk resulting service
+export interface BulkResultingProblem {
+  type?: string;
+  title?: string;
+  status?: number;
+  detail?: string;
+  code?: string;
 }

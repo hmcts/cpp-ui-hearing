@@ -15,3 +15,16 @@ describe('BulkResultingActions', () => {
     expect(action.actionCode).toBe('NBWT');
   });
 });
+
+describe('BulkResultingActions search outcome', () => {
+  it('should create searchBulkResultingFailure with the error', () => {
+    const action = BulkResultingActions.searchBulkResultingFailure({
+      error: { status: 422, code: 'TOO_MANY_RESULTS' }
+    });
+    expect(action.error).toEqual({ status: 422, code: 'TOO_MANY_RESULTS' });
+  });
+
+  it('should create resetBulkResulting', () => {
+    expect(BulkResultingActions.resetBulkResulting().type).toBe('[Bulk Resulting] Reset');
+  });
+});

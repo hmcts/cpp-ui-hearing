@@ -27,23 +27,19 @@
         <tr data-test-id="sectionHeaderRow" pdk-table-row>
           <td pdk-table-cell [attr.colspan]="columnConfig.length + 1" pdk-fill-colour="light-grey">
             <span pdk-typography="heading-medium" data-test-id="section-header"
-              >{{ section.hearingDate | date: 'dd/MM/yyyy' }}: {{ section.courtRoomName }}</span
+              >{{ sectionHeading(section) }}</span
             >
           </td>
         </tr>
-        @if (section.judiciary) {
-        <tr data-test-id="sectionJudiciaryRow" pdk-table-row>
-          <td pdk-table-cell [attr.colspan]="columnConfig.length + 1">{{ section.judiciary }}</td>
-        </tr>
-        } @for (hearing of section.hearings; track hearing.id) {
+        @for (hearing of section.hearings; track hearing.id) {
         <tr pdk-table-row data-test-id="resultSelectedHearingRow">
           @for (column of columnConfig; track column.key) {
           <td pdk-table-cell>
-            @if (column.key === 'dateOfBirth') { {{ hearing.dateOfBirth | date: 'dd MMMM yyyy' }} }
-            @else if (column.key === 'urn') {
+            @if (column.key === 'dateOfBirth') { @if (hearing.dateOfBirth) { {{ hearing.dateOfBirth
+            | date: 'dd MMMM yyyy' }} } @else { - } } @else if (column.key === 'urn') {
             <span pdk-link>{{ hearing.urn }}</span>
             } @else if (column.key === 'offences') { {{ hearing.offences.join(', ') }} } @else { {{
-            hearing[column.key] }} }
+            hearing[column.key] || '-' }} }
           </td>
           }
           <td pdk-table-cell>

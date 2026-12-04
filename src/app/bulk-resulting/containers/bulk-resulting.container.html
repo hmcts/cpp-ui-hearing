@@ -1,17 +1,34 @@
 <div pdk-margin-top="4"></div>
 <pdk-grid container>
   <pdk-grid full>
+    @if (validationErrors.length) {
+    <pdk-error-summary data-test-id="validationErrorSummary" [errors]="validationErrors">
+    </pdk-error-summary>
+    }
+
     <h1 pdk-typography="heading-large">Result multiple cases</h1>
+
+    @if (bulkResultingVM$ | async; as vm) { @if (vm.inFlightCount > 0) {
+    <pdk-notification-banner title="Important" data-test-id="inFlightBanner">
+      Results for {{ vm.inFlightCount }} case(s) are being shared
+    </pdk-notification-banner>
+    } }
 
     <bulk-resulting-filters
       [initialValues]="filterOptions$ | async"
       (submitForm)="onSubmitFormFilters($event)"
+      (resetFilters)="onResetFilters()"
+      (errors)="onValidationErrors($event)"
     >
     </bulk-resulting-filters>
 
-    @if (bulkResultingVM$ | async; as vm) { @if (vm.hasSearched) { @if (vm.totalNumber === 0) {
+    @if (bulkResultingVM$ | async; as vm) { @if (vm.searchErrorMessage) {
+    <pdk-alert type="warning" icon="true" data-test-id="searchErrorMessage">
+      {{ vm.searchErrorMessage }}
+    </pdk-alert>
+    } @if (vm.hasSearched) { @if (vm.sections.length === 0) {
     <p pdk-margin-top="4" pdk-margin-bottom="4" data-test-id="noHearingsFoundMessage">
-      No hearings found for selected filters
+      No hearings found for selected filters.
     </p>
     } @else { @if (filterOptions$ | async; as filterOptions) {
     <p pdk-margin-top="4" pdk-margin-bottom="4" data-test-id="hearingsSummaryMessage">

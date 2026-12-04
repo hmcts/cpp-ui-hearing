@@ -22,7 +22,11 @@ import {
   SelectOption
 } from '@cpp/pdk';
 import { BulkResultingCourtRoomSection } from '../model';
-import { groupHearingsIntoSections } from '../utils/bulk-resulting.helper';
+import {
+  groupHearingsIntoSections,
+  sortForDisplay,
+  toSectionHeading
+} from '../utils/bulk-resulting.helper';
 import { BulkResultingActions, BulkResultingFeatureState, getSelectedHearings } from '../state';
 import { BulkResultingColumn } from '../components/bulk-resulting-table/bulk-resulting-table.component';
 
@@ -63,7 +67,7 @@ export class ResultSelectedHearingsContainer {
   readonly vm$: Observable<ResultSelectedHearingsVM>;
 
   readonly columnConfig: BulkResultingColumn[] = [
-    { key: 'hearingType', label: 'Hearing type' },
+    { key: 'businessType', label: 'Business type' },
     { key: 'defendantName', label: 'Defendant' },
     { key: 'dateOfBirth', label: 'Date of birth' },
     { key: 'accountNumber', label: 'Account number' },
@@ -85,7 +89,9 @@ export class ResultSelectedHearingsContainer {
       this.store.pipe(select(getSelectedHearings)),
       this.currentPage$
     ]).pipe(
-      map(([selectedHearings, currentPage]) => {
+      map(([selection, currentPage]) => {
+        // the selection is in the order it was made; group it the way the search screen does
+        const selectedHearings = sortForDisplay(selection);
         const totalPages = Math.max(1, Math.ceil(selectedHearings.length / PAGE_SIZE));
         const pageHearings = selectedHearings.slice(
           (currentPage - 1) * PAGE_SIZE,
@@ -100,6 +106,10 @@ export class ResultSelectedHearingsContainer {
         };
       })
     );
+  }
+
+  sectionHeading(section: BulkResultingCourtRoomSection): string {
+    return toSectionHeading(section);
   }
 
   onPageChange(page: number): void {

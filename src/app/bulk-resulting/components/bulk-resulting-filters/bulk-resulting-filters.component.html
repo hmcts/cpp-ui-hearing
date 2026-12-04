@@ -21,7 +21,7 @@
               [id]="'courtCentreFilter'"
               name="courtCentre"
               [ngModel]="values?.courtCentre"
-              (ngModelChange)="handleCourtCentreChange($event)"
+              (ngModelChange)="handleCourtCentreChange($event, form)"
               [jurisdictionCode]="'B'"
               required
               data-role="bulk-resulting-court-centre-input"
@@ -47,29 +47,18 @@
           <pdk-form-field
             label="Hearing date"
             labelType="small"
-            [errorMessages]="[
-              { rule: 'required', message: 'Enter a hearing date' },
-              {
-                rule: 'hearingDateBeforeToday',
-                message: 'Hearing date must be today or a later date'
-              },
-              {
-                rule: 'hearingDateAfterRange',
-                message: 'Hearing date must be within the next 4 weeks'
-              }
-            ]"
+            [errorMessages]="hearingDateErrorMessages"
           >
-            <date-picker
-              #startDate="ngModel"
-              [preselectedValue]="values?.hearingDate | date : 'yyyy-MM-dd'"
-              [ngModel]="values?.hearingDate | date : 'yyyy-MM-dd'"
+            <pdk-date-input
               name="hearingDate"
               [id]="'hearingDate'"
-              [minDate]="minHearingDate"
+              [ngModel]="values?.hearingDate"
               [maxDate]="maxHearingDate"
+              picker
               required
-              hearingDateRangeValidator
-            ></date-picker>
+              hearingDateNotInFutureValidator
+              data-role="bulk-resulting-hearing-date-input"
+            ></pdk-date-input>
           </pdk-form-field>
         </pdk-grid>
       </pdk-grid>
@@ -81,6 +70,7 @@
               [ngModel]="values?.businessType"
               [name]="'businessType'"
               jurisdiction="ALL"
+              [filterBy]="isBulkBusinessType"
               placeholder="All business types"
               justified
             >
@@ -111,7 +101,7 @@
           href="javascript:void(0)"
           pdk-link
           pdk-margin-left="4"
-          (click)="form.reset()"
+          (click)="handleResetFilters(form)"
           >Reset filters</a
         >
       </div>

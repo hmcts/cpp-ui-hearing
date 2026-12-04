@@ -1,6 +1,11 @@
 import { createAction, props } from '@ngrx/store';
 import { ParsedResult } from '../../../results/results.interfaces';
-import { BulkResultingActionCode, BulkResultingFilters, BulkResultingHearing } from '../../model';
+import {
+  BulkResultingActionCode,
+  BulkResultingFilters,
+  BulkResultingSearchError,
+  BulkResultingSearchResult
+} from '../../model';
 
 export const searchBulkResulting = createAction(
   '[Bulk Resulting] Search',
@@ -10,12 +15,18 @@ export const searchBulkResulting = createAction(
 export const searchBulkResultingSuccess = createAction(
   '[Bulk Resulting] Search Success',
   props<{
-    hearings: BulkResultingHearing[];
-    totalPages?: number;
-    totalMatched?: number;
+    result: BulkResultingSearchResult;
+    filterOptions?: BulkResultingFilters;
     resetSelection?: boolean;
   }>()
 );
+
+export const searchBulkResultingFailure = createAction(
+  '[Bulk Resulting] Search Failure',
+  props<{ error: BulkResultingSearchError; resetSelection?: boolean }>()
+);
+
+export const resetBulkResulting = createAction('[Bulk Resulting] Reset');
 
 export const setHearingsSelection = createAction(
   '[Bulk Resulting] Set Hearings Selection',

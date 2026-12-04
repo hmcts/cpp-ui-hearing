@@ -1,10 +1,19 @@
-import { Component } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 import { AsyncPipe, DatePipe } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { select, Store } from '@ngrx/store';
-import { Observable } from 'rxjs';
+import { combineLatest, Observable } from 'rxjs';
 import { map, take } from 'rxjs/operators';
-import { PdkButton, PdkCore, PdkGrid, PdkTagComponent } from '@cpp/pdk';
+import {
+  PdkAlertComponent,
+  PdkButton,
+  PdkCore,
+  PdkErrorSummaryComponent,
+  PdkGrid,
+  PdkNotificationBannerComponent,
+  PdkTagComponent,
+  ValidationError
+} from '@cpp/pdk';
 import { BulkResultingFiltersComponent, BulkResultingTableComponent } from '../components';
 import {
   HearingSelectionEvent,
@@ -16,7 +25,8 @@ import {
   BulkResultingFeatureState,
   getAllHearingsSelected,
   getBulkResultingFilters,
-  getBulkResultingVM
+  getBulkResultingVM,
+  getHasSearched
 } from '../state';
 
 @Component({
@@ -29,14 +39,18 @@ import {
     PdkCore,
     PdkButton,
     PdkTagComponent,
+    PdkAlertComponent,
+    PdkErrorSummaryComponent,
+    PdkNotificationBannerComponent,
     BulkResultingFiltersComponent,
     BulkResultingTableComponent
   ]
 })
-export class BulkResultingContainer {
+export class BulkResultingContainer implements OnInit {
   readonly filterOptions$: Observable<BulkResultingFilters>;
   readonly bulkResultingVM$: Observable<BulkResultingVM>;
   readonly allSelected$: Observable<boolean>;
+  validationErrors: ValidationError[] = [];
 
   constructor(
     private store: Store<BulkResultingFeatureState>,
@@ -48,6 +62,20 @@ export class BulkResultingContainer {
     this.allSelected$ = this.store.pipe(select(getAllHearingsSelected));
   }
 
+  ngOnInit(): void {
+    // coming back to the screen refreshes the last search, so cases resulted since then
+    // drop out and the in-flight count is current; the selection is kept
+    combineLatest([this.store.pipe(select(getHasSearched)), this.filterOptions$])
+      .pipe(take(1))
+      .subscribe(([hasSearched, filterOptions]) => {
+        if (hasSearched && filterOptions?.courtCentre && filterOptions.hearingDate) {
+          this.store.dispatch(
+            BulkResultingActions.searchBulkResulting({ filterOptions, resetSelection: false })
+          );
+        }
+      });
+  }
+
   onSubmitFormFilters(filterOptions: BulkResultingFilters): void {
     this.store.dispatch(
       BulkResultingActions.searchBulkResulting({
@@ -55,6 +83,15 @@ export class BulkResultingContainer {
         resetSelection: true
       })
     );
+  }
+
+  onResetFilters(): void {
+    this.validationErrors = [];
+    this.store.dispatch(BulkResultingActions.resetBulkResulting());
+  }
+
+  onValidationErrors(errors: ValidationError[] | null): void {
+    this.validationErrors = errors ?? [];
   }
 
   onPageChange(pageNumber: number): void {

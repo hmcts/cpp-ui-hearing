@@ -1,10 +1,26 @@
 import { bulkResultingReducer } from '../bulk-resulting.reducer';
 import { BulkResultingActions } from '../../actions';
 import { initialState } from '../../bulk-resulting.state';
-import { BulkResultingHearing, MAX_BULK_RESULTING_SELECTION } from '../../../model';
+import {
+  BulkResultingHearing,
+  BulkResultingSearchResult,
+  MAX_BULK_RESULTING_SELECTION
+} from '../../../model';
 import { ResolvedParsedResult } from '../../../../results/results.interfaces';
 
 const hearing = { id: '1' } as BulkResultingHearing;
+
+const result = (
+  hearings: BulkResultingHearing[],
+  overrides: Partial<BulkResultingSearchResult> = {}
+): BulkResultingSearchResult => ({
+  hearings,
+  totalPages: 1,
+  totalMatched: hearings.length,
+  displayedCount: hearings.length,
+  inFlightCount: 0,
+  ...overrides
+});
 
 describe('bulkResultingReducer', () => {
   it('should not have searched before a search is performed', () => {
@@ -14,7 +30,7 @@ describe('bulkResultingReducer', () => {
   it('should not select any hearings on search success', () => {
     const state = bulkResultingReducer(
       initialState,
-      BulkResultingActions.searchBulkResultingSuccess({ hearings: [hearing] })
+      BulkResultingActions.searchBulkResultingSuccess({ result: result([hearing]) })
     );
     expect(state.hearings).toEqual([hearing]);
     expect(state.selectedHearingIds).toEqual([]);
@@ -24,7 +40,7 @@ describe('bulkResultingReducer', () => {
   it('should retain the current selection when a search success is for a page change', () => {
     const searchedState = bulkResultingReducer(
       initialState,
-      BulkResultingActions.searchBulkResultingSuccess({ hearings: [hearing] })
+      BulkResultingActions.searchBulkResultingSuccess({ result: result([hearing]) })
     );
     const selectedState = bulkResultingReducer(
       searchedState,
@@ -33,7 +49,7 @@ describe('bulkResultingReducer', () => {
     const state = bulkResultingReducer(
       selectedState,
       BulkResultingActions.searchBulkResultingSuccess({
-        hearings: [{ id: '2' } as BulkResultingHearing],
+        result: result([{ id: '2' } as BulkResultingHearing]),
         resetSelection: false
       })
     );
@@ -44,7 +60,7 @@ describe('bulkResultingReducer', () => {
   it('should keep selected hearings from earlier pages available after navigating to another page', () => {
     const page1State = bulkResultingReducer(
       initialState,
-      BulkResultingActions.searchBulkResultingSuccess({ hearings: [hearing] })
+      BulkResultingActions.searchBulkResultingSuccess({ result: result([hearing]) })
     );
     const page1Selected = bulkResultingReducer(
       page1State,
@@ -53,7 +69,7 @@ describe('bulkResultingReducer', () => {
     const page2State = bulkResultingReducer(
       page1Selected,
       BulkResultingActions.searchBulkResultingSuccess({
-        hearings: [{ id: '2' } as BulkResultingHearing],
+        result: result([{ id: '2' } as BulkResultingHearing]),
         resetSelection: false
       })
     );
@@ -70,38 +86,160 @@ describe('bulkResultingReducer', () => {
   it('should discard the cached hearings when the selection is reset for a new search', () => {
     const searchedState = bulkResultingReducer(
       initialState,
-      BulkResultingActions.searchBulkResultingSuccess({ hearings: [hearing] })
+      BulkResultingActions.searchBulkResultingSuccess({ result: result([hearing]) })
     );
     const state = bulkResultingReducer(
       searchedState,
       BulkResultingActions.searchBulkResultingSuccess({
-        hearings: [{ id: '2' } as BulkResultingHearing],
+        result: result([{ id: '2' } as BulkResultingHearing]),
         resetSelection: true
       })
     );
     expect(state.hearingsById).toEqual({ '2': { id: '2' } });
   });
 
-  it('should store the totalMatched count returned by the search', () => {
+  it('should store the counts returned by the search', () => {
     const state = bulkResultingReducer(
       initialState,
-      BulkResultingActions.searchBulkResultingSuccess({ hearings: [hearing], totalMatched: 237 })
+      BulkResultingActions.searchBulkResultingSuccess({
+        result: result([hearing], {
+          totalPages: 3,
+          totalMatched: 237,
+          displayedCount: 100,
+          inFlightCount: 4
+        })
+      })
     );
+    expect(state.totalPages).toBe(3);
     expect(state.totalMatched).toBe(237);
+    expect(state.displayedCount).toBe(100);
+    expect(state.inFlightCount).toBe(4);
   });
 
-  it('should default totalMatched to 0 when the search does not return one', () => {
-    const state = bulkResultingReducer(
+  it('should clear an earlier search error when a new search starts', () => {
+    const failedState = bulkResultingReducer(
       initialState,
-      BulkResultingActions.searchBulkResultingSuccess({ hearings: [hearing] })
+      BulkResultingActions.searchBulkResultingFailure({ error: { status: 503 } })
     );
+    const state = bulkResultingReducer(
+      failedState,
+      BulkResultingActions.searchBulkResulting({ filterOptions: { hearingDate: '2024-08-13' } })
+    );
+    expect(state.searchError).toBeNull();
+    expect(state.filterOptions).toEqual({ hearingDate: '2024-08-13' });
+  });
+
+  it('should store the error and show no results when the search fails', () => {
+    const searchedState = bulkResultingReducer(
+      initialState,
+      BulkResultingActions.searchBulkResultingSuccess({ result: result([hearing]) })
+    );
+    const state = bulkResultingReducer(
+      searchedState,
+      BulkResultingActions.searchBulkResultingFailure({
+        error: { status: 422, code: 'TOO_MANY_RESULTS' }
+      })
+    );
+    expect(state.searchError).toEqual({ status: 422, code: 'TOO_MANY_RESULTS' });
+    expect(state.hearings).toEqual([]);
     expect(state.totalMatched).toBe(0);
+    expect(state.hasSearched).toBe(false);
+    expect(state.selectedHearingIds).toEqual([]);
+  });
+
+  it('should keep the page on screen, its selection and its page number when a page change fails', () => {
+    const page1Filters = { hearingDate: '2024-08-13', pageNumber: 1 };
+    const searchedState = bulkResultingReducer(
+      initialState,
+      BulkResultingActions.searchBulkResultingSuccess({
+        result: result([hearing], { totalPages: 3, totalMatched: 237, displayedCount: 100 }),
+        filterOptions: page1Filters
+      })
+    );
+    const selectedState = bulkResultingReducer(
+      searchedState,
+      BulkResultingActions.setHearingsSelection({ hearingIds: ['1'], selected: true })
+    );
+    const loadingState = bulkResultingReducer(
+      selectedState,
+      BulkResultingActions.searchBulkResulting({
+        filterOptions: { ...page1Filters, pageNumber: 2 },
+        resetSelection: false
+      })
+    );
+    const state = bulkResultingReducer(
+      loadingState,
+      BulkResultingActions.searchBulkResultingFailure({
+        error: { status: 503 },
+        resetSelection: false
+      })
+    );
+
+    expect(state.searchError).toEqual({ status: 503 });
+    expect(state.filterOptions.pageNumber).toBe(1);
+    expect(state.hearings).toEqual([hearing]);
+    expect(state.totalPages).toBe(3);
+    expect(state.totalMatched).toBe(237);
+    expect(state.displayedCount).toBe(100);
+    expect(state.hasSearched).toBe(true);
+    expect(state.selectedHearingIds).toEqual(['1']);
+    expect(state.hearingsById['1']).toEqual(hearing);
+  });
+
+  it('should move to the new page once a page change has loaded', () => {
+    const page1Filters = { hearingDate: '2024-08-13', pageNumber: 1 };
+    const loadingState = bulkResultingReducer(
+      bulkResultingReducer(
+        initialState,
+        BulkResultingActions.searchBulkResultingSuccess({
+          result: result([hearing]),
+          filterOptions: page1Filters
+        })
+      ),
+      BulkResultingActions.searchBulkResulting({
+        filterOptions: { ...page1Filters, pageNumber: 2 },
+        resetSelection: false
+      })
+    );
+    expect(loadingState.filterOptions.pageNumber).toBe(1);
+
+    const state = bulkResultingReducer(
+      loadingState,
+      BulkResultingActions.searchBulkResultingSuccess({
+        result: result([{ id: '2' } as BulkResultingHearing]),
+        filterOptions: { ...page1Filters, pageNumber: 2 },
+        resetSelection: false
+      })
+    );
+    expect(state.filterOptions.pageNumber).toBe(2);
+  });
+
+  it('should clear the filters, results, selection and error on reset, but keep the in-flight count', () => {
+    const searchedState = bulkResultingReducer(
+      bulkResultingReducer(
+        initialState,
+        BulkResultingActions.searchBulkResulting({
+          filterOptions: { hearingDate: '2024-08-13', courtSession: 'AM' }
+        })
+      ),
+      BulkResultingActions.searchBulkResultingSuccess({
+        result: result([hearing], { inFlightCount: 2 })
+      })
+    );
+    const selectedState = bulkResultingReducer(
+      searchedState,
+      BulkResultingActions.setHearingsSelection({ hearingIds: ['1'], selected: true })
+    );
+
+    const state = bulkResultingReducer(selectedState, BulkResultingActions.resetBulkResulting());
+
+    expect(state).toEqual({ ...initialState, inFlightCount: 2 });
   });
 
   it('should mark hasSearched even when the search returns no hearings', () => {
     const state = bulkResultingReducer(
       initialState,
-      BulkResultingActions.searchBulkResultingSuccess({ hearings: [] })
+      BulkResultingActions.searchBulkResultingSuccess({ result: result([]) })
     );
     expect(state.hearings).toEqual([]);
     expect(state.hasSearched).toBe(true);
@@ -110,7 +248,7 @@ describe('bulkResultingReducer', () => {
   it('should toggle a hearing into the selection', () => {
     const searchedState = bulkResultingReducer(
       initialState,
-      BulkResultingActions.searchBulkResultingSuccess({ hearings: [hearing] })
+      BulkResultingActions.searchBulkResultingSuccess({ result: result([hearing]) })
     );
     const state = bulkResultingReducer(
       searchedState,

@@ -1,12 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 import { provideMockActions } from '@ngrx/effects/testing';
 import { Action } from '@ngrx/store';
-import { Observable, of, throwError } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Observable, of, Subject, throwError } from 'rxjs';
 import { BulkResultingEffects } from '../bulk-resulting.effects';
 import { BulkResultingActions } from '../../actions';
 import { BulkResultingService } from '../../../services/bulk-resulting.service';
 import { NotepadParserService } from '../../../../results/core/services/notepad-parser.service';
-import { BulkResultingHearing } from '../../../model';
+import { BulkResultingHearing, BulkResultingSearchResult } from '../../../model';
 import { ResolvedParsedResult } from '../../../../results/results.interfaces';
 
 describe('BulkResultingEffects', () => {
@@ -29,28 +30,28 @@ describe('BulkResultingEffects', () => {
     effects = TestBed.inject(BulkResultingEffects);
   });
 
-  it('should dispatch searchBulkResultingSuccess with the hearings, totalPages and totalMatched returned by the service', done => {
-    const hearings = [{ id: '1' }] as BulkResultingHearing[];
-    bulkResultingService.getHearings.mockReturnValue(
-      of({ hearings, totalPages: 3, totalMatched: 237 })
-    );
+  const searchResult: BulkResultingSearchResult = {
+    hearings: [{ id: '1' } as BulkResultingHearing],
+    totalPages: 3,
+    totalMatched: 237,
+    displayedCount: 100,
+    inFlightCount: 2
+  };
+
+  it('should dispatch searchBulkResultingSuccess with the result returned by the service', done => {
+    bulkResultingService.getHearings.mockReturnValue(of(searchResult));
     actions$ = of(BulkResultingActions.searchBulkResulting({ filterOptions: {} }));
 
     effects.searchBulkResulting$.subscribe(action => {
       expect(action).toEqual(
-        BulkResultingActions.searchBulkResultingSuccess({
-          hearings,
-          totalPages: 3,
-          totalMatched: 237
-        })
+        BulkResultingActions.searchBulkResultingSuccess({ result: searchResult, filterOptions: {} })
       );
       done();
     });
   });
 
-  it('should pass resetSelection through to the success action unchanged', done => {
-    const hearings = [{ id: '1' }] as BulkResultingHearing[];
-    bulkResultingService.getHearings.mockReturnValue(of({ hearings, totalPages: 3 }));
+  it('should pass the filters and resetSelection through to the success action unchanged', done => {
+    bulkResultingService.getHearings.mockReturnValue(of(searchResult));
     actions$ = of(
       BulkResultingActions.searchBulkResulting({ filterOptions: {}, resetSelection: false })
     );
@@ -58,13 +59,65 @@ describe('BulkResultingEffects', () => {
     effects.searchBulkResulting$.subscribe(action => {
       expect(action).toEqual(
         BulkResultingActions.searchBulkResultingSuccess({
-          hearings,
-          totalPages: 3,
+          result: searchResult,
+          filterOptions: {},
           resetSelection: false
         })
       );
       done();
     });
+  });
+
+  it('should dispatch searchBulkResultingFailure with the status and code when the search fails', done => {
+    bulkResultingService.getHearings.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 422,
+            error: { status: 422, code: 'TOO_MANY_RESULTS' }
+          })
+      )
+    );
+    actions$ = of(
+      BulkResultingActions.searchBulkResulting({ filterOptions: {}, resetSelection: true })
+    );
+
+    effects.searchBulkResulting$.subscribe(action => {
+      expect(action).toEqual(
+        BulkResultingActions.searchBulkResultingFailure({
+          error: { status: 422, code: 'TOO_MANY_RESULTS' },
+          resetSelection: true
+        })
+      );
+      done();
+    });
+  });
+
+  it('should not report an empty success when the service is unavailable', done => {
+    bulkResultingService.getHearings.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 503 }))
+    );
+    actions$ = of(BulkResultingActions.searchBulkResulting({ filterOptions: {} }));
+
+    effects.searchBulkResulting$.subscribe(action => {
+      expect(action.type).toBe(BulkResultingActions.searchBulkResultingFailure.type);
+      done();
+    });
+  });
+
+  it('should drop the answer of a search that is in flight when the filters are reset', () => {
+    const response$ = new Subject<BulkResultingSearchResult>();
+    const source$ = new Subject<Action>();
+    bulkResultingService.getHearings.mockReturnValue(response$);
+    actions$ = source$;
+    const emitted: Action[] = [];
+    effects.searchBulkResulting$.subscribe(action => emitted.push(action));
+
+    source$.next(BulkResultingActions.searchBulkResulting({ filterOptions: {} }));
+    source$.next(BulkResultingActions.resetBulkResulting());
+    response$.next(searchResult);
+
+    expect(emitted).toEqual([]);
   });
 
   it('should dispatch parseActionCodeSuccess with the parsed result returned by the service', done => {

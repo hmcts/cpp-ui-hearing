@@ -1,22 +1,33 @@
 import { ChangeDetectionStrategy, Component, OnInit, model, output } from '@angular/core';
-import { DatePipe } from '@angular/common';
-import { FormsModule } from '@angular/forms';
+import { FormsModule, NgForm } from '@angular/forms';
 import {
+  ErrorMessageConfig,
   PdkForm,
   PdkGrid,
   PdkCore,
   PdkRadio,
   PdkSelectComponent,
   PdkButton,
+  PdkDateInputComponent,
   SelectOption,
   ValidationError
 } from '@cpp/pdk';
-import { OrganisationUnit, OrganisationUnitAutosuggestComponent } from '@cpp/reference-data';
+import {
+  OrganisationUnit,
+  OrganisationUnitAutosuggestComponent,
+  RotaBusinessType
+} from '@cpp/reference-data';
 import { RotaBusinessTypeSelectComponent } from '@cpp/reference-data';
-import { DatePickerComponent } from '../../../shared/components/date-picker/date-picker.component';
-import { HearingDateRangeValidator, HEARING_DATE_RANGE_WEEKS } from '../../../shared/validators';
 import { getCPPDate } from '../../../core';
-import { BulkResultingFilters } from '../../model';
+import { BULK_RESULTING_BUSINESS_TYPE_CODES, BulkResultingFilters } from '../../model';
+import { HearingDateNotInFutureValidator } from '../../validators/hearing-date-not-in-future.validator';
+
+export const HEARING_DATE_ERROR_MESSAGES: ErrorMessageConfig[] = [
+  { rule: 'required', message: 'Enter a hearing date' },
+  { rule: 'dateFormat', message: 'Hearing date must be a real date' },
+  { rule: 'dateExists', message: 'Hearing date must be a real date' },
+  { rule: 'hearingDateInFuture', message: 'Hearing date must be today or in the past' }
+];
 
 @Component({
   selector: 'bulk-resulting-filters',
@@ -24,15 +35,14 @@ import { BulkResultingFilters } from '../../model';
   templateUrl: './bulk-resulting-filters.component.html',
   imports: [
     FormsModule,
-    DatePipe,
     PdkForm,
     PdkGrid,
     PdkCore,
     PdkRadio,
     PdkSelectComponent,
     PdkButton,
-    DatePickerComponent,
-    HearingDateRangeValidator,
+    PdkDateInputComponent,
+    HearingDateNotInFutureValidator,
     OrganisationUnitAutosuggestComponent,
     RotaBusinessTypeSelectComponent
   ]
@@ -41,6 +51,7 @@ export class BulkResultingFiltersComponent implements OnInit {
   readonly initialValues = model.required<BulkResultingFilters>();
 
   readonly submitForm = output<BulkResultingFilters>();
+  readonly resetFilters = output<void>();
   readonly errors = output<ValidationError[] | null>();
 
   courtroomOptions: SelectOption<string>[] = [];
@@ -50,12 +61,17 @@ export class BulkResultingFiltersComponent implements OnInit {
     { value: 'PM', label: 'PM' },
     { value: 'AD', label: 'All day' }
   ];
+  readonly hearingDateErrorMessages = HEARING_DATE_ERROR_MESSAGES;
 
   private readonly cppDate = getCPPDate();
-  readonly minHearingDate = this.cppDate.format(this.cppDate.getCurrentDate());
-  readonly maxHearingDate = this.cppDate.format(
-    this.cppDate.add(this.cppDate.getCurrentDate(), HEARING_DATE_RANGE_WEEKS, 'week')
-  );
+  // the picker offers today or earlier; any past date may be searched
+  readonly maxHearingDate = this.cppDate.format(this.cppDate.getCurrentDate());
+
+  // only the business types the service accepts are offered
+  readonly isBulkBusinessType = (businessType?: RotaBusinessType): boolean =>
+    !!businessType && BULK_RESULTING_BUSINESS_TYPE_CODES.includes(String(businessType.typeCode));
+
+  private selectedCourtCentreId?: string;
 
   ngOnInit(): void {
     const courtCentre = this.initialValues().courtCentre;
@@ -64,7 +80,12 @@ export class BulkResultingFiltersComponent implements OnInit {
     }
   }
 
-  handleCourtCentreChange(courtCentre: OrganisationUnit): void {
+  handleCourtCentreChange(courtCentre: OrganisationUnit, form?: NgForm): void {
+    // a courtroom picked for another court would be refused by the service
+    if (form && courtCentre?.id !== this.selectedCourtCentreId) {
+      form.controls['courtRoomId']?.setValue(null);
+    }
+    this.selectedCourtCentreId = courtCentre?.id;
     this.courtroomOptions =
       courtCentre?.courtrooms?.map(courtroom => ({
         value: courtroom.id,
@@ -77,5 +98,13 @@ export class BulkResultingFiltersComponent implements OnInit {
       ...values,
       courtSession: values.courtSession ?? 'ANY'
     });
+  }
+
+  handleResetFilters(form: NgForm): void {
+    form.resetForm({ courtSession: 'ANY' });
+    this.courtroomOptions = [];
+    this.selectedCourtCentreId = undefined;
+    this.errors.emit([]);
+    this.resetFilters.emit();
   }
 }

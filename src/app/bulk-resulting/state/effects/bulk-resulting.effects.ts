@@ -1,11 +1,12 @@
 import { Injectable } from '@angular/core';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
-import { catchError, map, switchMap } from 'rxjs/operators';
+import { catchError, map, switchMap, takeUntil } from 'rxjs/operators';
 import { of } from 'rxjs';
 import { getCPPDate } from '../../../core';
 import { NotepadParserService } from '../../../results/core/services/notepad-parser.service';
 import { BulkResultingActions } from '../actions';
 import { BulkResultingService } from '../../services/bulk-resulting.service';
+import { toSearchError } from '../../utils/bulk-resulting.helper';
 
 @Injectable()
 export class BulkResultingEffects {
@@ -16,24 +17,23 @@ export class BulkResultingEffects {
       ofType(BulkResultingActions.searchBulkResulting),
       switchMap(({ filterOptions, resetSelection }) =>
         this.bulkResultingService.getHearings(filterOptions).pipe(
-          map(({ hearings, totalPages, totalMatched }) =>
+          map(result =>
             BulkResultingActions.searchBulkResultingSuccess({
-              hearings,
-              totalPages,
-              totalMatched,
+              result,
+              filterOptions,
               resetSelection
             })
           ),
-          catchError(() =>
+          catchError((error: unknown) =>
             of(
-              BulkResultingActions.searchBulkResultingSuccess({
-                hearings: [],
-                totalPages: 0,
-                totalMatched: 0,
+              BulkResultingActions.searchBulkResultingFailure({
+                error: toSearchError(error),
                 resetSelection
               })
             )
-          )
+          ),
+          // a reset while the search is in flight discards its answer
+          takeUntil(this.actions$.pipe(ofType(BulkResultingActions.resetBulkResulting)))
         )
       )
     )
