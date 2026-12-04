@@ -7,6 +7,8 @@ import {
   BulkResultEntry,
   BulkResultingHearing,
   BulkResultingVM,
+  BulkResultsSubmittedVM,
+  BulkSubmittedResult,
   BulkSubmitStatus,
   DEFAULT_BULK_ATTENDANCE_TYPE,
   DEFAULT_MAX_BATCH_SIZE,
@@ -200,6 +202,25 @@ export const getSubmitError = createSelector(
 export const getBatchSubmitted = createSelector(
   getBulkResultingState,
   state => state?.batchSubmitted ?? null
+);
+
+export const getSubmittedResults = createSelector(
+  getBulkResultingState,
+  (state): BulkSubmittedResult[] => state?.submittedResults ?? []
+);
+
+// Results submitted (CRA-399): null until the service has accepted a batch
+export const getResultsSubmittedVM = createSelector(
+  getBatchSubmitted,
+  getSubmittedResults,
+  (batchSubmitted, submittedResults): BulkResultsSubmittedVM | null =>
+    batchSubmitted
+      ? {
+          takenCount: batchSubmitted.takenCount,
+          resultLabels: submittedResults.map(result => result.label),
+          notTakenCount: (batchSubmitted.notTakenHearingIds ?? []).length
+        }
+      : null
 );
 
 // the saved results as the template lines sent with the batch, in the order they were added

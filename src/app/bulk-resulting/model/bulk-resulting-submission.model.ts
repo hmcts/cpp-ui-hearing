@@ -55,3 +55,12 @@ export interface BulkSubmitError {
   // the template lines refused by TEMPLATE_INVALID or AECB_NOT_SUPPORTED
   templateProblems?: BulkTemplateProblem[];
 }
+
+// Results submitted (CRA-399)
+export interface BulkResultsSubmittedVM {
+  takenCount: number;
+  // the labels of the submitted results, in the order they were added
+  resultLabels: string[];
+  // the cases another submission was already sharing, so this batch did not take them
+  notTakenCount: number;
+}

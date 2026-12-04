@@ -1,9 +1,47 @@
+<div pdk-margin-top="4"></div>
 <pdk-grid container>
   <pdk-grid two-thirds>
-    @if (batchSubmitted$ | async; as batchSubmitted) {
+    @if (vm$ | async; as vm) {
     <pdk-panel type="confirmation" title="Results submitted" data-test-id="resultsSubmittedPanel">
-      Sharing results for {{ batchSubmitted.takenCount }} case(s)
+      Sharing results for {{ vm.takenCount }} case(s)
     </pdk-panel>
+
+    <p pdk-typography="body" data-test-id="resultsBeingSharedMessage">
+      @if (vm.resultLabels.length > 1) { Results {{ quotedLabels(vm.resultLabels) }} are } @else {
+      Result {{ quotedLabels(vm.resultLabels) }} is } being shared for {{ vm.takenCount }} case(s).
+      This can take several minutes.
+    </p>
+
+    @if (vm.notTakenCount > 0) {
+    <pdk-inset-text data-test-id="notTakenMessage">
+      {{ vm.notTakenCount }} of the selected case(s) were not submitted, because results for them
+      are already being shared from another submission.
+    </pdk-inset-text>
+    }
+
+    <p pdk-typography="body" data-test-id="noNeedToStayMessage">
+      You do not need to stay on this page. You can result more cases while these results are being
+      shared.
+    </p>
+
+    <p pdk-typography="body" data-test-id="hiddenWhileSharingMessage">
+      The submitted cases are hidden from the search results while they are being shared. Any case
+      that fails to share will be shown in the search results again with a 'Failed to share' label,
+      ready to be selected and resulted again.
+    </p>
+
+    <button
+      pdk-button
+      type="button"
+      data-test-id="resultMoreCasesButton"
+      (click)="onResultMoreCases()"
+    >
+      Result more cases
+    </button>
+
+    <p pdk-typography="body">
+      <a pdk-link [href]="homeUrl" data-test-id="commonPlatformHomeLink">Common platform home</a>
+    </p>
     }
   </pdk-grid>
 </pdk-grid>

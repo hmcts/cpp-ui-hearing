@@ -117,3 +117,6 @@ export const submitBulkBatchFailure = createAction(
   '[Bulk Resulting] Submit Batch Failure',
   props<{ error: BulkSubmitError }>()
 );
+
+// Results submitted: starts another bulk result from the last search, keeping its filters
+export const resultMoreCases = createAction('[Bulk Resulting] Result More Cases');

@@ -221,6 +221,7 @@ const baseReducer = createReducer(
     // again, and the next search starts with nothing selected
     (state, { batchSubmitted }): BulkResultingState => ({
       ...state,
+      ...withoutSubmittedHearings(state, batchSubmitted.takenCount),
       selectedHearingIds: [],
       results: [],
       attendanceType: DEFAULT_BULK_ATTENDANCE_TYPE,
@@ -245,8 +246,52 @@ const baseReducer = createReducer(
           ? null
           : state.bulkId
     })
+  ),
+  on(
+    BulkResultingActions.resultMoreCases,
+    // the filters and the last search stay, so the search screen can run it again and show
+    // the cases still being shared; nothing of the earlier bulk result is carried over
+    (state): BulkResultingState => ({
+      ...state,
+      // the submitted cases have left the search, so a later page may now be empty
+      filterOptions: { ...state.filterOptions, pageNumber: 1 },
+      selectedHearingIds: [],
+      results: [],
+      attendanceType: DEFAULT_BULK_ATTENDANCE_TYPE,
+      bulkId: null,
+      submitStatus: 'idle',
+      submitError: null,
+      batchSubmitted: null,
+      submittedResults: []
+    })
   )
 );
+
+/**
+ * Every submitted case is now in flight in some batch (this one, or another that already had
+ * it), so the service's search leaves them out. They are taken out of the kept search at once,
+ * so the search screen does not offer them again before its refresh returns, or if it fails;
+ * the refresh then replaces the counts with the service's.
+ */
+function withoutSubmittedHearings(
+  state: BulkResultingState,
+  takenCount: number
+): Pick<
+  BulkResultingState,
+  'hearings' | 'hearingsById' | 'displayedCount' | 'totalMatched' | 'inFlightCount'
+> {
+  const submittedIds = new Set(state.selectedHearingIds);
+  const hearings = state.hearings.filter(hearing => !submittedIds.has(hearing.id));
+  const hearingsById = { ...state.hearingsById };
+  submittedIds.forEach(id => delete hearingsById[id]);
+  return {
+    hearings,
+    hearingsById,
+    displayedCount: Math.max(0, state.displayedCount - (state.hearings.length - hearings.length)),
+    totalMatched: Math.max(0, state.totalMatched - submittedIds.size),
+    inFlightCount: state.inFlightCount + takenCount
+  };
+}
 
 export function bulkResultingReducer(
   state: BulkResultingState | undefined,

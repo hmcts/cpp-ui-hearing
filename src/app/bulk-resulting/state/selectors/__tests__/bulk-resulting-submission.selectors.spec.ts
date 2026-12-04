@@ -4,6 +4,7 @@ import {
   getBatchSubmitted,
   getBulkAttendanceType,
   getIsSubmitting,
+  getResultsSubmittedVM,
   getSubmitErrors,
   SUBMIT_BUTTON_ID
 } from '../bulk-resulting.selectors';
@@ -179,6 +180,37 @@ describe('bulkResultingSelectors: submission', () => {
       );
       expect(error.message).toContain('Text');
       expect(error.message).not.toContain('Withdrawn');
+    });
+  });
+
+  describe('getResultsSubmittedVM', () => {
+    it('should be null until a batch is accepted', () => {
+      expect(getResultsSubmittedVM(buildState({ batchSubmitted: null }))).toBeNull();
+    });
+
+    it('should count the cases taken and name the submitted results in order', () => {
+      expect(
+        getResultsSubmittedVM(
+          buildState({
+            batchSubmitted: { bulkId: 'bulk-1', takenCount: 2, notTakenHearingIds: [] },
+            submittedResults: [
+              { shortCode: 'WDN', label: 'Withdrawn' },
+              { shortCode: 'TEXT', label: 'Text' }
+            ]
+          })
+        )
+      ).toEqual({ takenCount: 2, resultLabels: ['Withdrawn', 'Text'], notTakenCount: 0 });
+    });
+
+    it('should count the cases another submission was already sharing', () => {
+      expect(
+        getResultsSubmittedVM(
+          buildState({
+            batchSubmitted: { bulkId: 'bulk-1', takenCount: 1, notTakenHearingIds: ['h2', 'h3'] },
+            submittedResults: [{ shortCode: 'WDN', label: 'Withdrawn' }]
+          })
+        )?.notTakenCount
+      ).toBe(2);
     });
   });
 });

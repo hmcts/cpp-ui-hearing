@@ -134,7 +134,50 @@ describe('bulkResultingReducer: attendance and submission', () => {
       expect(state.bulkId).toBeNull();
       // the last search is kept so it can be run again
       expect(state.filterOptions).toBe(before.filterOptions);
-      expect(state.hearings).toBe(before.hearings);
+    });
+
+    it('should take the submitted cases out of the kept search and count them in flight', () => {
+      const batchSubmitted: BatchSubmitted = {
+        bulkId: 'bulk-1',
+        takenCount: 1,
+        notTakenHearingIds: ['h2']
+      };
+      const h3 = { id: 'h3' } as BulkResultingHearing;
+      const before = preparedState({
+        submitStatus: 'submitting',
+        hearings: [{ id: 'h1' } as BulkResultingHearing, h3],
+        hearingsById: {
+          h1: { id: 'h1' } as BulkResultingHearing,
+          h2: { id: 'h2' } as BulkResultingHearing,
+          h3
+        },
+        displayedCount: 2,
+        totalMatched: 3,
+        inFlightCount: 4
+      });
+      const state = bulkResultingReducer(
+        before,
+        BulkResultingActions.submitBulkBatchSuccess({ batchSubmitted })
+      );
+      // h2 was selected on another page; h1 and h2 are both in flight now, so neither is offered
+      expect(state.hearings).toEqual([h3]);
+      expect(state.hearingsById).toEqual({ h3 });
+      expect(state.displayedCount).toBe(1);
+      expect(state.totalMatched).toBe(1);
+      expect(state.inFlightCount).toBe(5);
+    });
+
+    it('should not count below zero when the kept counts are already lower', () => {
+      const state = bulkResultingReducer(
+        preparedState({ submitStatus: 'submitting', displayedCount: 1, totalMatched: 1 }),
+        BulkResultingActions.submitBulkBatchSuccess({
+          batchSubmitted: { bulkId: 'bulk-1', takenCount: 2, notTakenHearingIds: [] }
+        })
+      );
+      expect(state.hearings).toEqual([]);
+      expect(state.displayedCount).toBe(0);
+      expect(state.totalMatched).toBe(0);
+      expect(state.inFlightCount).toBe(2);
     });
 
     it('should keep the accepted batch when the search is refreshed afterwards', () => {
@@ -319,6 +362,67 @@ describe('bulkResultingReducer: attendance and submission', () => {
       expect(state.bulkId).toBeNull();
       expect(state.submitStatus).toBe('idle');
       expect(state.batchSubmitted).toBeNull();
+    });
+  });
+
+  describe('resultMoreCases', () => {
+    const batchSubmitted: BatchSubmitted = {
+      bulkId: 'bulk-1',
+      takenCount: 2,
+      notTakenHearingIds: []
+    };
+
+    // the state Results submitted shows, reached through the accepted batch
+    const submittedState = () =>
+      bulkResultingReducer(
+        preparedState({
+          filterOptions: {
+            ...initialState.filterOptions,
+            courtCentre: { id: 'court-1' } as OrganisationUnit,
+            hearingDate: '2024-08-13',
+            courtRoomId: 'room-1',
+            pageNumber: 3
+          },
+          hearings: [
+            { id: 'h1' } as BulkResultingHearing,
+            { id: 'h2' } as BulkResultingHearing,
+            { id: 'h4' } as BulkResultingHearing
+          ],
+          hearingsById: {
+            h1: { id: 'h1' } as BulkResultingHearing,
+            h2: { id: 'h2' } as BulkResultingHearing,
+            h4: { id: 'h4' } as BulkResultingHearing
+          },
+          displayedCount: 3,
+          totalMatched: 3,
+          attendanceType: AttendanceTypeEnum.BY_VIDEO,
+          submitStatus: 'submitting'
+        }),
+        BulkResultingActions.submitBulkBatchSuccess({ batchSubmitted })
+      );
+
+    it('should clear the selection, results, attendance and the accepted batch', () => {
+      const state = bulkResultingReducer(submittedState(), BulkResultingActions.resultMoreCases());
+      expect(state.selectedHearingIds).toEqual([]);
+      expect(state.results).toEqual([]);
+      expect(state.attendanceType).toBe(AttendanceTypeEnum.NOT_PRESENT);
+      expect(state.bulkId).toBeNull();
+      expect(state.submitStatus).toBe('idle');
+      expect(state.submitError).toBeNull();
+      expect(state.batchSubmitted).toBeNull();
+      expect(state.submittedResults).toEqual([]);
+    });
+
+    it('should keep the last search filters from the first page, so the search can run again', () => {
+      const before = submittedState();
+      const state = bulkResultingReducer(before, BulkResultingActions.resultMoreCases());
+      expect(state.filterOptions).toEqual({ ...before.filterOptions, pageNumber: 1 });
+      expect(state.hasSearched).toBe(before.hasSearched);
+      // the submitted cases were taken out when the batch was accepted
+      expect(state.hearings).toEqual([{ id: 'h4' }]);
+      expect(Object.keys(state.hearingsById)).toEqual(['h4']);
+      expect(state.inFlightCount).toBe(2);
+      expect(state.maxBatchSize).toBe(before.maxBatchSize);
     });
   });
 });
