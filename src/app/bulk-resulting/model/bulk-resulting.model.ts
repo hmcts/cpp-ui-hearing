@@ -3,7 +3,8 @@ import { ParsedResult } from '../../results/results.interfaces';
 
 export type BulkResultingSessionType = 'ANY' | 'AM' | 'PM' | 'AD';
 
-export const MAX_BULK_RESULTING_SELECTION = 100;
+// Selection cap used until GET /bulkresulting/config answers, or when it cannot be read
+export const DEFAULT_MAX_BATCH_SIZE = 100;
 
 // Rota business types the bulk resulting service accepts as a search filter. Reference
 // data does not yet flag them, so the codes are listed here.
@@ -64,6 +65,7 @@ export interface BulkResultingVM {
   totalPages: number;
   inFlightCount: number;
   selectedHearingIds: string[];
+  maxBatchSize: number;
   hasSearched: boolean;
   searchErrorMessage: string | null;
 }
@@ -77,6 +79,7 @@ export interface BulkResultingState {
   displayedCount: number;
   inFlightCount: number;
   selectedHearingIds: string[];
+  maxBatchSize: number;
   parsedActionResult: ParsedResult | null;
   parseActionError: string | null;
   hasSearched: boolean;
@@ -138,6 +141,11 @@ export interface BulkResultingApiOffence {
   offenceId: string;
   offenceCode?: string;
   offenceTitle?: string;
+}
+
+// GET /bulkresulting/config response, contract 0.2.0 (BulkResultingConfig)
+export interface BulkResultingConfig {
+  maxBatchSize: number;
 }
 
 // RFC 9457 problem details returned by the bulk resulting service

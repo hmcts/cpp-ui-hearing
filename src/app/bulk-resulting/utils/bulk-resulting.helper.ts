@@ -8,8 +8,7 @@ import {
   BulkResultingHearingsResponse,
   BulkResultingProblem,
   BulkResultingSearchError,
-  BulkResultingSearchResult,
-  MAX_BULK_RESULTING_SELECTION
+  BulkResultingSearchResult
 } from '../model';
 
 const ORGANISATION_SUFFIX = ' (C)';
@@ -136,10 +135,15 @@ export function toHearingsById(
   }, {});
 }
 
+/**
+ * Adds or removes hearings from the selection. Hearings are added in the order given, and
+ * only while the selection is under maxSelection; the rest are left unselected.
+ */
 export function updateHearingsSelection(
   selectedHearingIds: string[],
   hearingIds: string[],
-  selected: boolean
+  selected: boolean,
+  maxSelection: number
 ): string[] {
   const updatedSelection = new Set(selectedHearingIds);
 
@@ -149,7 +153,7 @@ export function updateHearingsSelection(
   }
 
   for (const hearingId of hearingIds) {
-    if (updatedSelection.size >= MAX_BULK_RESULTING_SELECTION) {
+    if (updatedSelection.size >= maxSelection) {
       break;
     }
     updatedSelection.add(hearingId);

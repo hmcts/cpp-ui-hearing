@@ -63,6 +63,8 @@ export class BulkResultingContainer implements OnInit {
   }
 
   ngOnInit(): void {
+    this.store.dispatch(BulkResultingActions.loadBulkResultingConfig());
+
     // coming back to the screen refreshes the last search, so cases resulted since then
     // drop out and the in-flight count is current; the selection is kept
     combineLatest([this.store.pipe(select(getHasSearched)), this.filterOptions$])

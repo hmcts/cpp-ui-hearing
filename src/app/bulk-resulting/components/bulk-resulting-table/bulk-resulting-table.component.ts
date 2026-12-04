@@ -1,9 +1,10 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { FormsModule } from '@angular/forms';
+import { FormsModule, NgModel } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {
   PdkCheckBox,
+  PdkCheckboxComponent,
   PdkCore,
   PdkLinkDirective,
   PdkPaginationComponent,
@@ -18,7 +19,7 @@ import {
 import {
   BulkResultingCourtRoomSection,
   BulkResultingHearing,
-  MAX_BULK_RESULTING_SELECTION
+  DEFAULT_MAX_BATCH_SIZE
 } from '../../model';
 import { toSectionHeading } from '../../utils/bulk-resulting.helper';
 
@@ -62,6 +63,7 @@ export class BulkResultingTableComponent {
   @Input() sections: BulkResultingCourtRoomSection[] = [];
   @Input() selectedHearingIds: string[] = [];
   @Input() allSelected = false;
+  @Input() maxSelection = DEFAULT_MAX_BATCH_SIZE;
   @Input() currentPage = 1;
   @Input() pageSize = 100;
   @Input() totalPages = 0;
@@ -89,7 +91,7 @@ export class BulkResultingTableComponent {
   }
 
   get selectionLimitReached(): boolean {
-    return this.selectedHearingIds.length >= MAX_BULK_RESULTING_SELECTION;
+    return this.selectedHearingIds.length >= this.maxSelection;
   }
 
   isHearingSelected(hearingId: string): boolean {
@@ -116,10 +118,42 @@ export class BulkResultingTableComponent {
     this.toggleHearing.emit({ hearingId, selected });
   }
 
-  onToggleSection(section: BulkResultingCourtRoomSection, selected: boolean): void {
-    this.toggleSection.emit({
-      hearingIds: section.hearings.map(hearing => hearing.id),
-      selected
-    });
+  onToggleAll(selected: boolean, box: NgModel): void {
+    const hearingIds = this.sections.reduce<string[]>(
+      (all, section) => all.concat(section.hearings.map(hearing => hearing.id)),
+      []
+    );
+    const takesEveryHearing = this.takesEveryHearing(hearingIds);
+    this.toggleAll.emit(selected);
+    if (selected && !takesEveryHearing) {
+      this.showUnticked(box);
+    }
+  }
+
+  onToggleSection(section: BulkResultingCourtRoomSection, selected: boolean, box: NgModel): void {
+    const hearingIds = section.hearings.map(hearing => hearing.id);
+    const takesEveryHearing = this.takesEveryHearing(hearingIds);
+    this.toggleSection.emit({ hearingIds, selected });
+    if (selected && !takesEveryHearing) {
+      this.showUnticked(box);
+    }
+  }
+
+  // whether selecting these hearings stays within the cap, so all of them are selected
+  private takesEveryHearing(hearingIds: string[]): boolean {
+    const unselected = hearingIds.filter(hearingId => !this.isHearingSelected(hearingId)).length;
+    return unselected <= this.maxSelection - this.selectedHearingIds.length;
+  }
+
+  /**
+   * The cap stopped a select-all from taking every hearing, so the box the user ticked
+   * must show unticked again (AC1A, AC1B). Its bound value is still false, so neither
+   * ngModel nor the pdk checkbox would repaint it on their own.
+   */
+  private showUnticked(box: NgModel): void {
+    box.viewModel = false;
+    box.control.setValue(false, { emitViewToModelChange: false });
+    const checkbox = box.valueAccessor as PdkCheckboxComponent;
+    checkbox.controlRef().nativeElement.checked = false;
   }
 }

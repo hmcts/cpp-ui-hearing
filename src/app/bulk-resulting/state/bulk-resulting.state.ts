@@ -1,5 +1,5 @@
 import { AppState } from '../../core/reducers';
-import { BulkResultingState } from '../model';
+import { BulkResultingState, DEFAULT_MAX_BATCH_SIZE } from '../model';
 
 export const BULK_RESULTING_FEATURE_KEY = 'bulkResulting';
 
@@ -20,6 +20,7 @@ export const initialState: BulkResultingState = {
   displayedCount: 0,
   inFlightCount: 0,
   selectedHearingIds: [],
+  maxBatchSize: DEFAULT_MAX_BATCH_SIZE,
   parsedActionResult: null,
   parseActionError: null,
   hasSearched: false,

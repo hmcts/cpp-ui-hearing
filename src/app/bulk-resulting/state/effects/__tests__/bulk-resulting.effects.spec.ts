@@ -13,11 +13,11 @@ import { ResolvedParsedResult } from '../../../../results/results.interfaces';
 describe('BulkResultingEffects', () => {
   let actions$: Observable<Action>;
   let effects: BulkResultingEffects;
-  let bulkResultingService: { getHearings: jest.Mock };
+  let bulkResultingService: { getHearings: jest.Mock; getConfig: jest.Mock };
   let notepadParserService: { fetchParsedResultDefinition: jest.Mock };
 
   beforeEach(() => {
-    bulkResultingService = { getHearings: jest.fn() };
+    bulkResultingService = { getHearings: jest.fn(), getConfig: jest.fn() };
     notepadParserService = { fetchParsedResultDefinition: jest.fn() };
     TestBed.configureTestingModule({
       providers: [
@@ -119,6 +119,43 @@ describe('BulkResultingEffects', () => {
 
     expect(emitted).toEqual([]);
   });
+
+  it('should dispatch loadBulkResultingConfigSuccess with the configured batch size', done => {
+    bulkResultingService.getConfig.mockReturnValue(of({ maxBatchSize: 40 }));
+    actions$ = of(BulkResultingActions.loadBulkResultingConfig());
+
+    effects.loadBulkResultingConfig$.subscribe(action => {
+      expect(action).toEqual(
+        BulkResultingActions.loadBulkResultingConfigSuccess({ maxBatchSize: 40 })
+      );
+      done();
+    });
+  });
+
+  it('should dispatch loadBulkResultingConfigFailure when the config cannot be read', done => {
+    bulkResultingService.getConfig.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 503 }))
+    );
+    actions$ = of(BulkResultingActions.loadBulkResultingConfig());
+
+    effects.loadBulkResultingConfig$.subscribe(action => {
+      expect(action).toEqual(BulkResultingActions.loadBulkResultingConfigFailure());
+      done();
+    });
+  });
+
+  it.each([{}, { maxBatchSize: 0 }, { maxBatchSize: 2.5 }, null])(
+    'should dispatch loadBulkResultingConfigFailure when the batch size is not usable: %p',
+    config => {
+      bulkResultingService.getConfig.mockReturnValue(of(config));
+      actions$ = of(BulkResultingActions.loadBulkResultingConfig());
+      const emitted: Action[] = [];
+
+      effects.loadBulkResultingConfig$.subscribe(action => emitted.push(action));
+
+      expect(emitted).toEqual([BulkResultingActions.loadBulkResultingConfigFailure()]);
+    }
+  );
 
   it('should dispatch parseActionCodeSuccess with the parsed result returned by the service', done => {
     const parsedResult = { resultDefinitionId: '1', label: 'NBWT' } as ResolvedParsedResult;

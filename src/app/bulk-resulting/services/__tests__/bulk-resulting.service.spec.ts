@@ -99,4 +99,16 @@ describe('BulkResultingService', () => {
       done();
     });
   });
+
+  it('should read the batch size from /bulkresulting/config', done => {
+    query.mockReturnValue(of({ maxBatchSize: 80 }));
+
+    service.getConfig().subscribe(config => {
+      const [{ url, requestType }] = query.mock.calls[0];
+      expect(url).toBe('/bulkresulting/config');
+      expect(requestType).toBe('application/json');
+      expect(config).toEqual({ maxBatchSize: 80 });
+      done();
+    });
+  });
 });

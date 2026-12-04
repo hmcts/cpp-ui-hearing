@@ -125,4 +125,195 @@ describe('BulkResultingTableComponent', () => {
     expect(links[0].nativeElement.textContent.trim()).toBe('Result individually');
     expect(links[0].nativeElement.getAttribute('href')).toBe('/manage/failed-hearing');
   });
+
+  describe('selection', () => {
+    const roomOne = [hearing({ id: 'a' }), hearing({ id: 'b' }), hearing({ id: 'c' })];
+    const roomTwo = [
+      hearing({ id: 'd', courtRoomId: 'room-2', courtRoomName: 'Courtroom 2' }),
+      hearing({ id: 'e', courtRoomId: 'room-2', courtRoomName: 'Courtroom 2' })
+    ];
+
+    const renderSelection = async (
+      selectedHearingIds: string[],
+      maxSelection: number,
+      allSelected = false
+    ) => {
+      render([...roomOne, ...roomTwo]);
+      await update(selectedHearingIds, maxSelection, allSelected);
+    };
+
+    const update = async (
+      selectedHearingIds: string[],
+      maxSelection: number,
+      allSelected = false
+    ) => {
+      fixture.componentRef.setInput('selectedHearingIds', selectedHearingIds);
+      fixture.componentRef.setInput('maxSelection', maxSelection);
+      fixture.componentRef.setInput('allSelected', allSelected);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+
+    const boxes = (selector: string): HTMLInputElement[] =>
+      fixture.debugElement
+        .queryAll(By.css(`${selector} input[type="checkbox"]`))
+        .map(element => element.nativeElement);
+    const rowBoxes = () => boxes('[data-test-id="bulkResultingHearingRow"]');
+    const sectionBoxes = () => boxes('[data-test-id="sectionHeaderRow"]');
+    const headerBox = () => boxes('thead')[0];
+
+    it('should leave every box enabled below the cap', async () => {
+      await renderSelection(['a'], 3);
+
+      expect(rowBoxes().map(box => box.disabled)).toEqual([false, false, false, false, false]);
+      expect(sectionBoxes().map(box => box.disabled)).toEqual([false, false]);
+      expect(headerBox().disabled).toBe(false);
+    });
+
+    it('should disable every unselected box at the cap and leave the selected ones enabled', async () => {
+      await renderSelection(['a', 'b', 'd'], 3);
+
+      expect(rowBoxes().map(box => box.disabled)).toEqual([false, false, true, false, true]);
+      expect(rowBoxes().map(box => box.checked)).toEqual([true, true, false, true, false]);
+    });
+
+    it('should count selections from other pages towards the cap', async () => {
+      await renderSelection(['other-page-1', 'other-page-2'], 2);
+
+      expect(rowBoxes().every(box => box.disabled)).toBe(true);
+      expect(headerBox().disabled).toBe(true);
+    });
+
+    it('should tick a section box only when every hearing under it is selected', async () => {
+      await renderSelection(['a', 'b', 'd', 'e'], 100);
+
+      expect(sectionBoxes().map(box => box.checked)).toEqual([false, true]);
+    });
+
+    it('should leave a fully selected section enabled at the cap so it can be deselected', async () => {
+      await renderSelection(['d', 'e'], 2);
+
+      expect(sectionBoxes().map(box => box.disabled)).toEqual([true, false]);
+    });
+
+    it('should tick the header box only when every hearing on the page is selected', async () => {
+      await renderSelection(['a', 'b', 'c', 'd'], 100, false);
+      expect(headerBox().checked).toBe(false);
+
+      await update(['a', 'b', 'c', 'd', 'e'], 100, true);
+      expect(headerBox().checked).toBe(true);
+    });
+
+    const recordEmissions = () => {
+      const emitted = { hearing: [] as unknown[], section: [] as unknown[], all: [] as boolean[] };
+      fixture.componentInstance.toggleHearing.subscribe(event => emitted.hearing.push(event));
+      fixture.componentInstance.toggleSection.subscribe(event => emitted.section.push(event));
+      fixture.componentInstance.toggleAll.subscribe(selected => emitted.all.push(selected));
+      return emitted;
+    };
+
+    it('should emit only that hearing when its row box is ticked', async () => {
+      await renderSelection([], 100);
+      const emitted = recordEmissions();
+
+      rowBoxes()[1].click();
+
+      expect(emitted.hearing).toEqual([{ hearingId: 'b', selected: true }]);
+      expect(emitted.section).toEqual([]);
+      expect(emitted.all).toEqual([]);
+    });
+
+    it('should emit a deselection of only that hearing when a ticked row box is unticked', async () => {
+      await renderSelection(['b'], 100);
+      const emitted = recordEmissions();
+
+      rowBoxes()[1].click();
+
+      expect(emitted.hearing).toEqual([{ hearingId: 'b', selected: false }]);
+      expect(emitted.section).toEqual([]);
+      expect(emitted.all).toEqual([]);
+    });
+
+    it('should emit a deselection when the ticked header box is unticked', async () => {
+      await renderSelection(['a', 'b', 'c', 'd', 'e'], 100, true);
+      const emitted = recordEmissions();
+
+      headerBox().click();
+
+      expect(emitted.all).toEqual([false]);
+      expect(emitted.hearing).toEqual([]);
+      expect(emitted.section).toEqual([]);
+    });
+
+    it('should emit the hearings of a section in display order when its box is ticked', async () => {
+      await renderSelection([], 100);
+      const emitted: unknown[] = [];
+      fixture.componentInstance.toggleSection.subscribe(event => emitted.push(event));
+
+      sectionBoxes()[0].click();
+
+      expect(emitted).toEqual([{ hearingIds: ['a', 'b', 'c'], selected: true }]);
+    });
+
+    it('should emit a deselection when a ticked section box is unticked', async () => {
+      await renderSelection(['d', 'e'], 100);
+      const emitted: unknown[] = [];
+      fixture.componentInstance.toggleSection.subscribe(event => emitted.push(event));
+
+      sectionBoxes()[1].click();
+
+      expect(emitted).toEqual([{ hearingIds: ['d', 'e'], selected: false }]);
+    });
+
+    it('should show a section box unticked when the cap stops it selecting every hearing', async () => {
+      await renderSelection(['d'], 3);
+      const emitted: unknown[] = [];
+      fixture.componentInstance.toggleSection.subscribe(event => emitted.push(event));
+
+      sectionBoxes()[0].click();
+      await update(['d', 'a', 'b'], 3);
+
+      expect(emitted).toEqual([{ hearingIds: ['a', 'b', 'c'], selected: true }]);
+      expect(sectionBoxes()[0].checked).toBe(false);
+
+      // a case freed elsewhere lets the last one in; the box then ticks
+      await update(['a', 'b', 'c'], 3);
+      expect(sectionBoxes()[0].checked).toBe(true);
+    });
+
+    it('should keep a section box ticked when every hearing under it fits under the cap', async () => {
+      await renderSelection([], 3);
+
+      sectionBoxes()[0].click();
+      await update(['a', 'b', 'c'], 3);
+
+      expect(sectionBoxes()[0].checked).toBe(true);
+    });
+
+    it('should show the header box unticked when the cap stops it selecting every hearing', async () => {
+      await renderSelection([], 2);
+      const emitted: boolean[] = [];
+      fixture.componentInstance.toggleAll.subscribe(selected => emitted.push(selected));
+
+      headerBox().click();
+      await update(['a', 'b'], 2, false);
+
+      expect(emitted).toEqual([true]);
+      expect(headerBox().checked).toBe(false);
+      expect(headerBox().disabled).toBe(true);
+    });
+
+    it('should keep the header box ticked when every hearing on the page fits under the cap', async () => {
+      await renderSelection([], 100);
+      const emitted: boolean[] = [];
+      fixture.componentInstance.toggleAll.subscribe(selected => emitted.push(selected));
+
+      headerBox().click();
+      await update(['a', 'b', 'c', 'd', 'e'], 100, true);
+
+      expect(emitted).toEqual([true]);
+      expect(headerBox().checked).toBe(true);
+    });
+  });
 });

@@ -5,8 +5,9 @@
         <pdk-checkbox
           name="selectAllHearings"
           checkboxType="small"
+          #selectAllBox="ngModel"
           [ngModel]="allSelected"
-          (ngModelChange)="toggleAll.emit($event)"
+          (ngModelChange)="onToggleAll($event, selectAllBox)"
           [ngModelOptions]="{ standalone: true }"
           [disabled]="isSelectAllDisabled"
         >
@@ -25,8 +26,9 @@
         <pdk-checkbox
           name="selectSection"
           checkboxType="small"
+          #sectionBox="ngModel"
           [ngModel]="isSectionSelected(section)"
-          (ngModelChange)="onToggleSection(section, $event)"
+          (ngModelChange)="onToggleSection(section, $event, sectionBox)"
           [ngModelOptions]="{ standalone: true }"
           [disabled]="isSectionDisabled(section)"
         >

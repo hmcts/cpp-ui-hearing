@@ -32,6 +32,7 @@ class MockBulkResultingTableComponent {
   @Input() sections: BulkResultingCourtRoomSection[] = [];
   @Input() selectedHearingIds: string[] = [];
   @Input() allSelected: boolean | null;
+  @Input() maxSelection = 100;
   @Input() currentPage = 1;
   @Input() pageSize = 10;
   @Input() totalPages = 0;
@@ -262,8 +263,150 @@ describe('BulkResultingContainer', () => {
   it('should not search when the screen is entered for the first time', waitForAsync(() => {
     setup(buildState({ hasSearched: false }));
 
-    expect(dispatch).not.toHaveBeenCalled();
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    expect(dispatch).toHaveBeenCalledWith(BulkResultingActions.loadBulkResultingConfig());
   }));
+
+  it('should load the configured batch size when the screen is entered', waitForAsync(() => {
+    setup(buildState({}));
+
+    expect(dispatch).toHaveBeenCalledWith(BulkResultingActions.loadBulkResultingConfig());
+  }));
+
+  describe('selection', () => {
+    const roomTwoHearing = {
+      ...hearing,
+      id: '2',
+      courtRoomId: 'room-2',
+      courtRoomName: 'Courtroom 2'
+    } as BulkResultingHearing;
+    const secondRoomOneHearing = { ...hearing, id: '3' } as BulkResultingHearing;
+
+    const resultButton = (): HTMLButtonElement =>
+      fixture.debugElement.query(By.css('button[aria-label="Result selected cases"]'))
+        .nativeElement;
+    const table = () =>
+      fixture.debugElement.query(By.directive(MockBulkResultingTableComponent)).componentInstance;
+
+    it('should disable "Result selected cases" until a case is selected', waitForAsync(() => {
+      setup(buildState({ hasSearched: true, hearings: [hearing], selectedHearingIds: [] }));
+      expect(resultButton().disabled).toBe(true);
+      expect(query('selectedCount').nativeElement.textContent.trim()).toBe('0 selected');
+    }));
+
+    it('should enable "Result selected cases" when one case is selected', waitForAsync(() => {
+      setup(buildState({ hasSearched: true, hearings: [hearing], selectedHearingIds: ['1'] }));
+      expect(resultButton().disabled).toBe(false);
+      expect(query('selectedCount').nativeElement.textContent.trim()).toBe('1 selected');
+    }));
+
+    it('should count the cases selected on every page', waitForAsync(() => {
+      setup(
+        buildState({
+          hasSearched: true,
+          hearings: [hearing],
+          selectedHearingIds: ['1', 'other-page-1', 'other-page-2']
+        })
+      );
+      expect(query('selectedCount').nativeElement.textContent.trim()).toBe('3 selected');
+      expect(table().selectedHearingIds).toEqual(['1', 'other-page-1', 'other-page-2']);
+    }));
+
+    it('should give the table the configured cap and show it in the limit message', waitForAsync(() => {
+      setup(
+        buildState({
+          hasSearched: true,
+          hearings: [hearing],
+          maxBatchSize: 40
+        } as Partial<BulkResultingState>)
+      );
+      expect(table().maxSelection).toBe(40);
+      expect(query('selectionLimitMessage').nativeElement.textContent).toContain(
+        'You can select up to 40 cases at a time.'
+      );
+      expect(query('selectionLimitReachedMessage')).toBeNull();
+    }));
+
+    it('should use a cap of 100 until the configured batch size has loaded', waitForAsync(() => {
+      setup(buildState({ hasSearched: true, hearings: [hearing] }));
+      expect(table().maxSelection).toBe(100);
+    }));
+
+    it('should say the maximum is reached when the selection is at the cap', waitForAsync(() => {
+      setup(
+        buildState({
+          hasSearched: true,
+          hearings: [hearing],
+          selectedHearingIds: ['1', 'other-page'],
+          maxBatchSize: 2
+        })
+      );
+      expect(query('selectionLimitReachedMessage').nativeElement.textContent).toContain(
+        'You have selected the maximum of 2 cases.'
+      );
+    }));
+
+    it('should announce the selected count and the limit message in a status region', waitForAsync(() => {
+      setup(
+        buildState({
+          hasSearched: true,
+          hearings: [hearing],
+          selectedHearingIds: ['1', 'other-page'],
+          maxBatchSize: 2
+        })
+      );
+      const status: HTMLElement = query('selectionStatus').nativeElement;
+      expect(status.getAttribute('role')).toBe('status');
+      expect(status.getAttribute('aria-live')).toBe('polite');
+      expect(status.contains(query('selectedCount').nativeElement)).toBe(true);
+      expect(status.contains(query('selectionLimitReachedMessage').nativeElement)).toBe(true);
+    }));
+
+    it('should select every case on the page in display order from the header box', waitForAsync(() => {
+      setup(
+        buildState({
+          hasSearched: true,
+          hearings: [hearing, roomTwoHearing, secondRoomOneHearing]
+        })
+      );
+
+      table().toggleAll.emit(true);
+
+      expect(dispatch).toHaveBeenCalledWith(
+        BulkResultingActions.setHearingsSelection({ hearingIds: ['1', '2', '3'], selected: true })
+      );
+    }));
+
+    it('should deselect only the cases on the page from the header box', waitForAsync(() => {
+      setup(
+        buildState({
+          hasSearched: true,
+          hearings: [hearing, roomTwoHearing],
+          selectedHearingIds: ['1', '2', 'other-page']
+        })
+      );
+
+      table().toggleAll.emit(false);
+
+      expect(dispatch).toHaveBeenCalledWith(
+        BulkResultingActions.setHearingsSelection({ hearingIds: ['1', '2'], selected: false })
+      );
+    }));
+
+    it('should pass a section toggle and a single case toggle to the store', waitForAsync(() => {
+      setup(buildState({ hasSearched: true, hearings: [hearing, roomTwoHearing] }));
+
+      table().toggleSection.emit({ hearingIds: ['2'], selected: true });
+      table().toggleHearing.emit({ hearingId: '1', selected: false });
+
+      expect(dispatch).toHaveBeenCalledWith(
+        BulkResultingActions.setHearingsSelection({ hearingIds: ['2'], selected: true })
+      );
+      expect(dispatch).toHaveBeenCalledWith(
+        BulkResultingActions.setHearingsSelection({ hearingIds: ['1'], selected: false })
+      );
+    }));
+  });
 
   it('should show the service unavailable message for a 5xx', waitForAsync(() => {
     setup(buildState({ searchError: { status: 503 } }));

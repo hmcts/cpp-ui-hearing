@@ -4,6 +4,7 @@ import { CppHttp } from '@cpp/core';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import {
+  BulkResultingConfig,
   BulkResultingFilters,
   BulkResultingHearingsResponse,
   BulkResultingSearchResult
@@ -39,5 +40,12 @@ export class BulkResultingService {
         params
       })
       .pipe(map(toSearchResult));
+  }
+
+  getConfig(): Observable<BulkResultingConfig> {
+    return this.api.query<BulkResultingConfig>({
+      url: '/bulkresulting/config',
+      requestType: 'application/json'
+    });
   }
 }

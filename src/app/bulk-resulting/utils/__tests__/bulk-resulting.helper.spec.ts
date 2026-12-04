@@ -8,7 +8,8 @@ import {
   toSearchError,
   toSearchErrorMessage,
   toSearchResult,
-  toSectionHeading
+  toSectionHeading,
+  updateHearingsSelection
 } from '../bulk-resulting.helper';
 import {
   BulkResultingApiHearing,
@@ -334,6 +335,26 @@ describe('bulk resulting helper', () => {
         toSearchErrorMessage({ status: 503 })
       ]);
       expect(messages.size).toBe(4);
+    });
+  });
+
+  describe('updateHearingsSelection', () => {
+    it('should add hearings in the order given until the cap is reached', () => {
+      expect(updateHearingsSelection(['x'], ['a', 'b', 'c'], true, 3)).toEqual(['x', 'a', 'b']);
+    });
+
+    it('should add nothing when the selection is already at the cap', () => {
+      expect(updateHearingsSelection(['x', 'y'], ['a'], true, 2)).toEqual(['x', 'y']);
+    });
+
+    it('should remove only the hearings given, whatever the cap', () => {
+      expect(updateHearingsSelection(['x', 'a', 'y'], ['a', 'z'], false, 1)).toEqual(['x', 'y']);
+    });
+
+    it('should not change the array it is given', () => {
+      const selected = ['x'];
+      updateHearingsSelection(selected, ['a'], true, 5);
+      expect(selected).toEqual(['x']);
     });
   });
 });

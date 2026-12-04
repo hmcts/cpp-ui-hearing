@@ -62,13 +62,37 @@ export const bulkResultingReducer = createReducer(
   ),
   on(
     BulkResultingActions.resetBulkResulting,
-    // the user's cases are still being shared, so the banner stays
-    (state): BulkResultingState => ({ ...initialState, inFlightCount: state.inFlightCount })
+    // the user's cases are still being shared, so the banner stays; the cap is the service's
+    (state): BulkResultingState => ({
+      ...initialState,
+      inFlightCount: state.inFlightCount,
+      maxBatchSize: state.maxBatchSize
+    })
   ),
-  on(BulkResultingActions.setHearingsSelection, (state, { hearingIds, selected }) => ({
-    ...state,
-    selectedHearingIds: updateHearingsSelection(state.selectedHearingIds, hearingIds, selected)
-  })),
+  on(
+    BulkResultingActions.loadBulkResultingConfigSuccess,
+    // a lower cap can arrive after cases were selected; the service refuses a batch above it
+    (state, { maxBatchSize }): BulkResultingState => ({
+      ...state,
+      maxBatchSize,
+      selectedHearingIds:
+        state.selectedHearingIds.length > maxBatchSize
+          ? state.selectedHearingIds.slice(0, maxBatchSize)
+          : state.selectedHearingIds
+    })
+  ),
+  on(
+    BulkResultingActions.setHearingsSelection,
+    (state, { hearingIds, selected }): BulkResultingState => ({
+      ...state,
+      selectedHearingIds: updateHearingsSelection(
+        state.selectedHearingIds,
+        hearingIds,
+        selected,
+        state.maxBatchSize
+      )
+    })
+  ),
   on(
     BulkResultingActions.parseActionCode,
     (state): BulkResultingState => ({

@@ -7,6 +7,7 @@ import {
   getParseActionError,
   getParsedActionPrompts,
   getInFlightCount,
+  getMaxBatchSize,
   getSearchErrorMessage
 } from '../bulk-resulting.selectors';
 import { SEARCH_ERROR_MESSAGES } from '../../../utils/bulk-resulting.helper';
@@ -38,6 +39,7 @@ describe('bulkResultingSelectors', () => {
       displayedCount: 1,
       inFlightCount: 3,
       selectedHearingIds: ['1'],
+      maxBatchSize: 50,
       parsedActionResult: parsedResult,
       parseActionError: 'parse failed',
       hasSearched: true,
@@ -78,6 +80,22 @@ describe('bulkResultingSelectors', () => {
     } as unknown as BulkResultingFeatureState;
 
     expect(getSelectedHearings(multiPageState)).toEqual([hearing, otherPageHearing]);
+  });
+
+  it('should get the configured batch size', () => {
+    expect(getMaxBatchSize(state)).toBe(50);
+  });
+
+  it('should fall back to a batch size of 100 when there is no bulk resulting state', () => {
+    expect(getMaxBatchSize({} as BulkResultingFeatureState)).toBe(100);
+  });
+
+  it('should give the view model the selection and the cap, counting every page', () => {
+    const vm = getBulkResultingVM({
+      bulkResulting: { ...state.bulkResulting, selectedHearingIds: ['1', 'other-page'] }
+    } as unknown as BulkResultingFeatureState);
+    expect(vm.selectedHearingIds).toEqual(['1', 'other-page']);
+    expect(vm.maxBatchSize).toBe(50);
   });
 
   it('should get hasSearched', () => {
@@ -132,6 +150,7 @@ describe('bulkResultingSelectors', () => {
     expect(vm.inFlightCount).toBe(0);
     expect(vm.hasSearched).toBe(false);
     expect(vm.searchErrorMessage).toBeNull();
+    expect(vm.maxBatchSize).toBe(100);
   });
 
   it('should get the parsed action result', () => {

@@ -4,7 +4,7 @@ import { initialState } from '../../bulk-resulting.state';
 import {
   BulkResultingHearing,
   BulkResultingSearchResult,
-  MAX_BULK_RESULTING_SELECTION
+  DEFAULT_MAX_BATCH_SIZE
 } from '../../../model';
 import { ResolvedParsedResult } from '../../../../results/results.interfaces';
 
@@ -269,28 +269,124 @@ describe('bulkResultingReducer', () => {
     expect(state.selectedHearingIds).toEqual([]);
   });
 
-  it('should not select more than the maximum allowed number of hearings', () => {
-    const hearingIds = Array.from({ length: MAX_BULK_RESULTING_SELECTION + 10 }, (_, i) => `${i}`);
+  it('should cap the selection at 100 until the configured batch size has loaded', () => {
+    const hearingIds = Array.from({ length: DEFAULT_MAX_BATCH_SIZE + 10 }, (_, i) => `${i}`);
     const state = bulkResultingReducer(
       initialState,
       BulkResultingActions.setHearingsSelection({ hearingIds, selected: true })
     );
-    expect(state.selectedHearingIds).toHaveLength(MAX_BULK_RESULTING_SELECTION);
-    expect(state.selectedHearingIds).toEqual(hearingIds.slice(0, MAX_BULK_RESULTING_SELECTION));
+    expect(initialState.maxBatchSize).toBe(100);
+    expect(state.selectedHearingIds).toEqual(hearingIds.slice(0, DEFAULT_MAX_BATCH_SIZE));
   });
 
-  it('should still allow deselecting hearings once the maximum has been reached', () => {
-    const hearingIds = Array.from({ length: MAX_BULK_RESULTING_SELECTION }, (_, i) => `${i}`);
-    const fullState = bulkResultingReducer(
+  it('should store the configured batch size', () => {
+    const state = bulkResultingReducer(
       initialState,
-      BulkResultingActions.setHearingsSelection({ hearingIds, selected: true })
+      BulkResultingActions.loadBulkResultingConfigSuccess({ maxBatchSize: 3 })
+    );
+    expect(state.maxBatchSize).toBe(3);
+  });
+
+  it('should trim the selection to a lower configured batch size that arrives after selecting', () => {
+    const selectedState = bulkResultingReducer(
+      initialState,
+      BulkResultingActions.setHearingsSelection({ hearingIds: ['a', 'b', 'c'], selected: true })
     );
     const state = bulkResultingReducer(
-      fullState,
-      BulkResultingActions.setHearingsSelection({ hearingIds: ['0'], selected: false })
+      selectedState,
+      BulkResultingActions.loadBulkResultingConfigSuccess({ maxBatchSize: 2 })
     );
-    expect(state.selectedHearingIds).toHaveLength(MAX_BULK_RESULTING_SELECTION - 1);
-    expect(state.selectedHearingIds).not.toContain('0');
+    expect(state.maxBatchSize).toBe(2);
+    expect(state.selectedHearingIds).toEqual(['a', 'b']);
+  });
+
+  it('should keep the same selection when it is within the configured batch size', () => {
+    const selectedState = bulkResultingReducer(
+      initialState,
+      BulkResultingActions.setHearingsSelection({ hearingIds: ['a', 'b'], selected: true })
+    );
+    const state = bulkResultingReducer(
+      selectedState,
+      BulkResultingActions.loadBulkResultingConfigSuccess({ maxBatchSize: 2 })
+    );
+    expect(state.selectedHearingIds).toBe(selectedState.selectedHearingIds);
+  });
+
+  it('should keep the default batch size when the config cannot be read', () => {
+    const state = bulkResultingReducer(
+      initialState,
+      BulkResultingActions.loadBulkResultingConfigFailure()
+    );
+    expect(state.maxBatchSize).toBe(DEFAULT_MAX_BATCH_SIZE);
+  });
+
+  describe('with a configured batch size of 3', () => {
+    const cappedState = bulkResultingReducer(
+      initialState,
+      BulkResultingActions.loadBulkResultingConfigSuccess({ maxBatchSize: 3 })
+    );
+    const select = (state: typeof initialState, hearingIds: string[], selected = true) =>
+      bulkResultingReducer(
+        state,
+        BulkResultingActions.setHearingsSelection({ hearingIds, selected })
+      );
+
+    it('should select the first hearings in the order given, up to the cap', () => {
+      const state = select(cappedState, ['c', 'a', 'd', 'b']);
+      expect(state.selectedHearingIds).toEqual(['c', 'a', 'd']);
+    });
+
+    it('should count hearings already selected on other pages towards the cap', () => {
+      const page1 = select(cappedState, ['p1-a', 'p1-b']);
+      const state = select(page1, ['p2-a', 'p2-b', 'p2-c']);
+      expect(state.selectedHearingIds).toEqual(['p1-a', 'p1-b', 'p2-a']);
+    });
+
+    it('should not select another hearing once the cap is reached', () => {
+      const full = select(cappedState, ['a', 'b', 'c']);
+      const state = select(full, ['d']);
+      expect(state.selectedHearingIds).toEqual(['a', 'b', 'c']);
+    });
+
+    it('should allow a hearing to be deselected at the cap and another selected in its place', () => {
+      const full = select(cappedState, ['a', 'b', 'c']);
+      const freed = select(full, ['b'], false);
+      const state = select(freed, ['d']);
+      expect(freed.selectedHearingIds).toEqual(['a', 'c']);
+      expect(state.selectedHearingIds).toEqual(['a', 'c', 'd']);
+    });
+
+    it('should not count a hearing that is already selected twice', () => {
+      const some = select(cappedState, ['a', 'b']);
+      const state = select(some, ['a', 'b', 'c', 'd']);
+      expect(state.selectedHearingIds).toEqual(['a', 'b', 'c']);
+    });
+
+    it('should keep the selection made on other pages when a page change loads', () => {
+      const page1 = select(
+        bulkResultingReducer(
+          cappedState,
+          BulkResultingActions.searchBulkResultingSuccess({
+            result: result([{ id: 'p1' } as BulkResultingHearing])
+          })
+        ),
+        ['p1']
+      );
+      const state = bulkResultingReducer(
+        page1,
+        BulkResultingActions.searchBulkResultingSuccess({
+          result: result([{ id: 'p2' } as BulkResultingHearing]),
+          resetSelection: false
+        })
+      );
+      expect(state.selectedHearingIds).toEqual(['p1']);
+      expect(Object.keys(state.hearingsById)).toEqual(['p1', 'p2']);
+    });
+
+    it('should keep the configured batch size when the filters are reset', () => {
+      const state = bulkResultingReducer(cappedState, BulkResultingActions.resetBulkResulting());
+      expect(state.maxBatchSize).toBe(3);
+    });
   });
 
   it('should store the parsed result on parseActionCodeSuccess', () => {

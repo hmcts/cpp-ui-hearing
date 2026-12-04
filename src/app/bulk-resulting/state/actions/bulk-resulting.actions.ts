@@ -33,6 +33,15 @@ export const setHearingsSelection = createAction(
   props<{ hearingIds: string[]; selected: boolean }>()
 );
 
+export const loadBulkResultingConfig = createAction('[Bulk Resulting] Load Config');
+
+export const loadBulkResultingConfigSuccess = createAction(
+  '[Bulk Resulting] Load Config Success',
+  props<{ maxBatchSize: number }>()
+);
+
+export const loadBulkResultingConfigFailure = createAction('[Bulk Resulting] Load Config Failure');
+
 export const parseActionCode = createAction(
   '[Bulk Resulting] Parse Action Code',
   props<{ actionCode: BulkResultingActionCode }>()

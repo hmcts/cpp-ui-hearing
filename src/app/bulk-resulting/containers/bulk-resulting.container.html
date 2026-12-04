@@ -47,18 +47,29 @@
       </button>
 
       <p class="text-right" data-test-id="selectionLimitMessage">
-        Up to 100 cases are shown on each page. You can select up to 100 cases at a time.
+        Up to 100 cases are shown on each page. You can select up to {{ vm.maxBatchSize }} cases at
+        a time.
       </p>
     </div>
 
-    <pdk-tag color="blue" pdk-margin-bottom="4"
-      >{{ vm.selectedHearingIds.length }} selected</pdk-tag
-    >
+    <div role="status" aria-live="polite" data-test-id="selectionStatus">
+      <pdk-tag color="blue" pdk-margin-bottom="4" data-test-id="selectedCount"
+        >{{ vm.selectedHearingIds.length }} selected</pdk-tag
+      >
+
+      @if (vm.selectedHearingIds.length >= vm.maxBatchSize) {
+      <p pdk-margin-bottom="4" data-test-id="selectionLimitReachedMessage">
+        You have selected the maximum of {{ vm.maxBatchSize }} cases. Deselect a case to select a
+        different one.
+      </p>
+      }
+    </div>
 
     <bulk-resulting-table
       [sections]="vm.sections"
       [selectedHearingIds]="vm.selectedHearingIds"
       [allSelected]="allSelected$ | async"
+      [maxSelection]="vm.maxBatchSize"
       [currentPage]="filterOptions.pageNumber ?? 1"
       [pageSize]="filterOptions.pageSize ?? 100"
       [totalPages]="vm.totalPages"

@@ -1,7 +1,7 @@
 import { createSelector } from '@ngrx/store';
 import { DraftResultPrompt, PromptChoice } from '../../../results/results.interfaces';
 import { BulkResultingFeatureState } from '../bulk-resulting.state';
-import { BulkResultingHearing, BulkResultingVM } from '../../model';
+import { BulkResultingHearing, BulkResultingVM, DEFAULT_MAX_BATCH_SIZE } from '../../model';
 import { groupHearingsIntoSections, toSearchErrorMessage } from '../../utils/bulk-resulting.helper';
 
 export const getBulkResultingState = (state: BulkResultingFeatureState) => state.bulkResulting;
@@ -16,6 +16,25 @@ export const getHearings = createSelector(getBulkResultingState, state => state?
 export const getSelectedHearingIds = createSelector(
   getBulkResultingState,
   state => state?.selectedHearingIds ?? []
+);
+
+export const getMaxBatchSize = createSelector(
+  getBulkResultingState,
+  state => state?.maxBatchSize ?? DEFAULT_MAX_BATCH_SIZE
+);
+
+interface BulkResultingSelection {
+  selectedHearingIds: string[];
+  maxBatchSize: number;
+}
+
+const getSelection = createSelector(
+  getSelectedHearingIds,
+  getMaxBatchSize,
+  (selectedHearingIds, maxBatchSize): BulkResultingSelection => ({
+    selectedHearingIds,
+    maxBatchSize
+  })
 );
 
 export const getHearingsById = createSelector(
@@ -99,7 +118,7 @@ export const getSections = createSelector(getHearings, groupHearingsIntoSections
 
 export const getBulkResultingVM = createSelector(
   getSections,
-  getSelectedHearingIds,
+  getSelection,
   getHasSearched,
   getTotalPages,
   getTotalMatched,
@@ -108,7 +127,7 @@ export const getBulkResultingVM = createSelector(
   getSearchErrorMessage,
   (
     sections,
-    selectedHearingIds,
+    { selectedHearingIds, maxBatchSize },
     hasSearched,
     totalPages,
     totalMatched,
@@ -122,6 +141,7 @@ export const getBulkResultingVM = createSelector(
     totalPages,
     inFlightCount,
     selectedHearingIds,
+    maxBatchSize,
     hasSearched,
     searchErrorMessage
   })

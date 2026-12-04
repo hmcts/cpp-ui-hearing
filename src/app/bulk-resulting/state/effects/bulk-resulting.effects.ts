@@ -8,6 +8,9 @@ import { BulkResultingActions } from '../actions';
 import { BulkResultingService } from '../../services/bulk-resulting.service';
 import { toSearchError } from '../../utils/bulk-resulting.helper';
 
+const isValidBatchSize = (maxBatchSize: unknown): maxBatchSize is number =>
+  Number.isInteger(maxBatchSize) && (maxBatchSize as number) >= 1;
+
 @Injectable()
 export class BulkResultingEffects {
   private readonly _cppDateUtil = getCPPDate();
@@ -34,6 +37,25 @@ export class BulkResultingEffects {
           ),
           // a reset while the search is in flight discards its answer
           takeUntil(this.actions$.pipe(ofType(BulkResultingActions.resetBulkResulting)))
+        )
+      )
+    )
+  );
+
+  // the service's batch size caps the selection; the default cap stays when it cannot be read
+  loadBulkResultingConfig$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(BulkResultingActions.loadBulkResultingConfig),
+      switchMap(() =>
+        this.bulkResultingService.getConfig().pipe(
+          map(config =>
+            isValidBatchSize(config?.maxBatchSize)
+              ? BulkResultingActions.loadBulkResultingConfigSuccess({
+                  maxBatchSize: config.maxBatchSize
+                })
+              : BulkResultingActions.loadBulkResultingConfigFailure()
+          ),
+          catchError(() => of(BulkResultingActions.loadBulkResultingConfigFailure()))
         )
       )
     )
