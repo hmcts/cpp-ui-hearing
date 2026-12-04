@@ -38,7 +38,10 @@ export interface BulkResultingHearing {
   hearingDate: string;
   courtRoomId: string;
   courtRoomName?: string;
+  // the rota business type code, e.g. ENF
   businessType?: string;
+  // what the Business type column shows: the code's description from reference data
+  businessTypeDescription?: string;
   hearingType?: string;
   failedToShare: boolean;
   defendantName: string;
@@ -64,6 +67,11 @@ export interface BulkResultingSearchResult {
   totalMatched: number;
   displayedCount: number;
   inFlightCount: number;
+}
+
+export interface BulkResultingSearchRequest {
+  filterOptions: BulkResultingFilters;
+  resetSelection?: boolean;
 }
 
 export interface BulkResultingSearchError {
@@ -105,6 +113,9 @@ export interface BulkResultingState {
   // nothing can be selected, paged or resulted until it answers
   replacingSearch: boolean;
   searchError: BulkResultingSearchError | null;
+  // the search asked for and not yet answered, so it can be asked again when an accepted
+  // batch makes its answer out of date
+  pendingSearch: BulkResultingSearchRequest | null;
   // the attendance recorded for every selected case (CRA-398)
   attendanceType: AttendanceTypeEnum;
   // made on reaching the warning screen, kept for a resend and cleared by any change to the
@@ -140,7 +151,8 @@ export interface BulkResultingHearingGroup {
 export interface BulkResultingApiHearing {
   hearingId: string;
   hearingType?: string;
-  // Not in contract 0.2.0 yet; shown as "-" until the service sends it
+  // the rota business type code (ENF, ENF_AUTO), added to the contract after 0.2.0; the
+  // description is shown, and "-" until the service sends it
   businessType?: string;
   failedToShare: boolean;
   defendantName?: string;

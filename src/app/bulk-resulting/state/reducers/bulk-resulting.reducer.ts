@@ -27,10 +27,11 @@ const baseReducer = createReducer(
             filterOptions,
             hasSearched: false,
             replacingSearch: true,
-            searchError: null
+            searchError: null,
+            pendingSearch: { filterOptions, resetSelection }
           }
         : // a page change only moves to the new page once it has loaded
-          { ...state, searchError: null }
+          { ...state, searchError: null, pendingSearch: { filterOptions, resetSelection } }
   ),
   on(
     BulkResultingActions.searchBulkResultingSuccess,
@@ -51,7 +52,8 @@ const baseReducer = createReducer(
           : { ...state.hearingsById, ...toHearingsById(result.hearings) },
         hasSearched: true,
         replacingSearch: false,
-        searchError: null
+        searchError: null,
+        pendingSearch: null
       };
     }
   ),
@@ -60,14 +62,15 @@ const baseReducer = createReducer(
     (state, { error, resetSelection }): BulkResultingState => {
       if (!(resetSelection ?? true) && !state.replacingSearch) {
         // a failed page change leaves the page on screen so the user can try again
-        return { ...state, searchError: error };
+        return { ...state, searchError: error, pendingSearch: null };
       }
       return {
         ...state,
         ...withoutSearch(),
         hasSearched: false,
         replacingSearch: false,
-        searchError: error
+        searchError: error,
+        pendingSearch: null
       };
     }
   ),
@@ -245,18 +248,21 @@ const baseReducer = createReducer(
       if (!pendingBatch) {
         return { ...state, inFlightCount: state.inFlightCount + batchSubmitted.takenCount };
       }
+      const submittedHearingIds = pendingBatch.submission.hearingIds ?? [];
       const answered: BulkResultingState = {
         ...state,
-        ...withoutSubmittedHearings(
-          state,
-          pendingBatch.submission.hearingIds ?? [],
-          batchSubmitted.takenCount
-        ),
+        ...withoutSubmittedHearings(state, submittedHearingIds, batchSubmitted.takenCount),
         pendingBatch: null
       };
       if (!isJourneyOf(state, pendingBatch)) {
-        // the user has started a new search since, so what they have chosen there stays
-        return answered;
+        // the user has started a new search since, so what they have chosen there stays,
+        // except the cases this batch took: that search can have answered before the service
+        // took them, and they have now left it, so they cannot be resulted again
+        const submittedIds = new Set(submittedHearingIds);
+        const selectedHearingIds = state.selectedHearingIds.filter(id => !submittedIds.has(id));
+        return selectedHearingIds.length === state.selectedHearingIds.length
+          ? answered
+          : clearSubmission({ ...answered, selectedHearingIds });
       }
       // the batch is the service's now, so the journey is cleared: going back cannot send it
       // again, and the next search starts with nothing selected, from the first page (the

@@ -23,6 +23,7 @@ import {
   BulkResultingFeatureState,
   getBulkAttendanceType,
   getBulkResults,
+  getIsJourneySubmitting,
   getSelectedHearingIds
 } from '../state';
 
@@ -36,6 +37,8 @@ interface CheckYourSelectionVM {
   selectedCasesNoun: string;
   results: (BulkResultEntry & { hasPrompts: boolean })[];
   attendanceType: AttendanceTypeEnum;
+  // what is shown was sent and is unanswered, so it cannot be changed or sent again
+  isSubmitting: boolean;
 }
 
 /**
@@ -72,16 +75,18 @@ export class CheckYourSelectionContainer {
     this.vm$ = combineLatest([
       this.store.pipe(select(getSelectedHearingIds)),
       this.store.pipe(select(getBulkResults)),
-      this.store.pipe(select(getBulkAttendanceType))
+      this.store.pipe(select(getBulkAttendanceType)),
+      this.store.pipe(select(getIsJourneySubmitting))
     ]).pipe(
-      map(([selectedHearingIds, results, attendanceType]) => ({
+      map(([selectedHearingIds, results, attendanceType, isSubmitting]) => ({
         selectedCount: selectedHearingIds.length,
         selectedCasesNoun: selectedHearingIds.length === 1 ? 'case' : 'cases',
         results: results.map(result => ({
           ...result,
           hasPrompts: (result.parsedResult?.promptChoices ?? []).length > 0
         })),
-        attendanceType
+        attendanceType,
+        isSubmitting
       }))
     );
 
@@ -97,7 +102,10 @@ export class CheckYourSelectionContainer {
       });
   }
 
-  onAttendanceTypeChange(attendanceType: AttendanceTypeEnum): void {
+  onAttendanceTypeChange(attendanceType: AttendanceTypeEnum, isSubmitting = false): void {
+    if (isSubmitting) {
+      return;
+    }
     this.store.dispatch(BulkResultingActions.setBulkAttendanceType({ attendanceType }));
   }
 
@@ -105,7 +113,10 @@ export class CheckYourSelectionContainer {
     this.router.navigate(RESULTS_SCREEN_PATH, { relativeTo: this.route });
   }
 
-  onSaveAndShare(): void {
+  onSaveAndShare(isSubmitting = false): void {
+    if (isSubmitting) {
+      return;
+    }
     this.router.navigate(SHARE_RESULTS_WARNING_PATH, { relativeTo: this.route });
   }
 }

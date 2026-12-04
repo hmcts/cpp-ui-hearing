@@ -9,7 +9,14 @@ import { BulkResultingEffects } from '../bulk-resulting.effects';
 import { BulkResultingActions } from '../../actions';
 import { BulkResultingService } from '../../../services/bulk-resulting.service';
 import { NotepadParserService } from '../../../../results/core/services/notepad-parser.service';
-import { BatchSubmission, BatchSubmitted } from '../../../model';
+import {
+  BatchSubmission,
+  BatchSubmitted,
+  BulkResultingFilters,
+  BulkResultingHearing,
+  BulkResultingSearchResult,
+  BulkResultingState
+} from '../../../model';
 
 describe('BulkResultingEffects: submission', () => {
   let actions$: Observable<Action>;
@@ -172,6 +179,93 @@ describe('BulkResultingEffects: submission', () => {
     effects.navigateOnBatchSubmitted$.subscribe();
 
     expect(navigate).toHaveBeenCalledWith(['/bulk-resulting/submitted']);
+  });
+
+  describe('refreshing the search once a batch is accepted', () => {
+    const filterOptions = {
+      courtCentre: { id: 'court-1' },
+      hearingDate: '2024-08-12',
+      pageNumber: 1
+    } as BulkResultingFilters;
+
+    const refresh = (bulkResulting: Partial<BulkResultingState>): Action[] => {
+      TestBed.inject(MockStore).setState({ bulkResulting });
+      actions$ = of(BulkResultingActions.submitBulkBatchSuccess({ batchSubmitted }));
+      const emitted: Action[] = [];
+      effects.refreshSearchOnBatchSubmitted$.subscribe(action => emitted.push(action));
+      return emitted;
+    };
+
+    it('should ask an unanswered search again, so its earlier answer is dropped', () => {
+      expect(
+        refresh({
+          batchSubmitted: null,
+          filterOptions,
+          pendingSearch: { filterOptions, resetSelection: true }
+        })
+      ).toEqual([
+        BulkResultingActions.searchBulkResulting({ filterOptions, resetSelection: true })
+      ]);
+    });
+
+    it('should refresh a search the user had moved on to, keeping its selection', () => {
+      expect(
+        refresh({ batchSubmitted: null, filterOptions, hasSearched: true, pendingSearch: null })
+      ).toEqual([
+        BulkResultingActions.searchBulkResulting({ filterOptions, resetSelection: false })
+      ]);
+    });
+
+    it('should not search for an accepted journey, whose search runs again on going back', () => {
+      expect(
+        refresh({ batchSubmitted, filterOptions, hasSearched: true, pendingSearch: null })
+      ).toEqual([]);
+    });
+
+    it('should not search when there is no search on screen', () => {
+      expect(
+        refresh({ batchSubmitted: null, filterOptions, hasSearched: false, pendingSearch: null })
+      ).toEqual([]);
+    });
+  });
+
+  it('should drop the answer of a search asked before the batch was accepted', () => {
+    const staleAnswer = new Subject<BulkResultingSearchResult>();
+    const freshAnswer = new Subject<BulkResultingSearchResult>();
+    const getHearings = jest.fn().mockReturnValueOnce(staleAnswer).mockReturnValueOnce(freshAnswer);
+    Object.assign(TestBed.inject(BulkResultingService), { getHearings });
+    const search = BulkResultingActions.searchBulkResulting({
+      filterOptions: {
+        courtCentre: { id: 'court-1' },
+        hearingDate: '2024-08-12'
+      } as BulkResultingFilters,
+      resetSelection: true
+    });
+    const searchActions = new Subject<Action>();
+    actions$ = searchActions;
+    const emitted: Action[] = [];
+    effects.searchBulkResulting$.subscribe(action => emitted.push(action));
+
+    searchActions.next(search);
+    // asked again by refreshSearchOnBatchSubmitted$ when the 202 came
+    searchActions.next(search);
+    const answer = (hearingIds: string[]): BulkResultingSearchResult => ({
+      hearings: hearingIds.map(id => ({ id } as BulkResultingHearing)),
+      totalPages: 1,
+      totalMatched: hearingIds.length,
+      displayedCount: hearingIds.length,
+      inFlightCount: 0
+    });
+    staleAnswer.next(answer(['h1', 'h5']));
+    freshAnswer.next(answer(['h5']));
+
+    expect(emitted).toEqual([
+      BulkResultingActions.searchBulkResultingSuccess({
+        result: answer(['h5']),
+        filterOptions: search.filterOptions,
+        resetSelection: true
+      })
+    ]);
   });
 
   it('should stay on the warning screen after a refusal', () => {

@@ -67,10 +67,12 @@ describe('BulkResultingTableComponent', () => {
     expect(fixture.nativeElement.textContent).not.toContain('First hearing');
   });
 
-  it('should show the business type when there is one', () => {
-    render([hearing({ businessType: 'ENF' })]);
+  it('should show the business type description, not its code', () => {
+    render([
+      hearing({ businessType: 'ENF', businessTypeDescription: 'Enforcement - ad hoc (manual)' })
+    ]);
 
-    expect(rowCells(0)[0]).toBe('ENF');
+    expect(rowCells(0)[0]).toBe('Enforcement - ad hoc (manual)');
   });
 
   it('should show the row values and "-" for the date of birth of an organisation', () => {
@@ -169,6 +171,16 @@ describe('BulkResultingTableComponent', () => {
       expect(rowBoxes().map(box => box.disabled)).toEqual([false, false, false, false, false]);
       expect(sectionBoxes().map(box => box.disabled)).toEqual([false, false]);
       expect(headerBox().disabled).toBe(false);
+    });
+
+    it('should disable every box, selected or not, while the selection is being shared', async () => {
+      render([...roomOne, ...roomTwo]);
+      fixture.componentRef.setInput('selectionLocked', true);
+      await update(['a', 'b'], 100);
+
+      expect(rowBoxes().every(box => box.disabled)).toBe(true);
+      expect(sectionBoxes().every(box => box.disabled)).toBe(true);
+      expect(headerBox().disabled).toBe(true);
     });
 
     it('should disable every unselected box at the cap and leave the selected ones enabled', async () => {

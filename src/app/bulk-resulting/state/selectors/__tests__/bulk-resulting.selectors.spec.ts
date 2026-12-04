@@ -53,6 +53,46 @@ describe('bulkResultingSelectors', () => {
     expect(after.sections).toBe(before.sections);
   });
 
+  describe('business type', () => {
+    const enfHearing = { ...hearing, businessType: 'ENF' } as BulkResultingHearing;
+    const withBusinessTypes = (
+      rotaBusinessTypes: { typeCode: string; typeDescription: string }[] | undefined
+    ) =>
+      ({
+        ...state,
+        bulkResulting: {
+          ...state.bulkResulting,
+          hearings: [enfHearing, { ...hearing, id: '2' }],
+          hearingsById: { '1': enfHearing, '2': { ...hearing, id: '2' } },
+          selectedHearingIds: ['1', '2']
+        },
+        referenceData: { rotaBusinessTypes }
+      } as unknown as BulkResultingFeatureState);
+
+    it('should give the description of the business type code in both tables', () => {
+      const withEnf = withBusinessTypes([
+        { typeCode: 'ENF', typeDescription: 'Enforcement - ad hoc (manual)' }
+      ]);
+
+      const sectionHearings = getBulkResultingVM(withEnf).sections[0].hearings;
+      expect(sectionHearings.map(h => h.businessTypeDescription)).toEqual([
+        'Enforcement - ad hoc (manual)',
+        undefined
+      ]);
+      expect(sectionHearings[0].businessType).toBe('ENF');
+      expect(getSelectedHearings(withEnf).map(h => h.businessTypeDescription)).toEqual([
+        'Enforcement - ad hoc (manual)',
+        undefined
+      ]);
+    });
+
+    it('should give the code when reference data has no description for it', () => {
+      expect(
+        getSelectedHearings(withBusinessTypes(undefined)).map(h => h.businessTypeDescription)
+      ).toEqual(['ENF', undefined]);
+    });
+  });
+
   it('should get selectedHearingIds', () => {
     expect(getSelectedHearingIds(state)).toEqual(['1']);
   });

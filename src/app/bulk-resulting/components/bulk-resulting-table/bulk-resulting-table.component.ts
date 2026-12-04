@@ -69,6 +69,9 @@ export class BulkResultingTableComponent {
   @Input() currentPage = 1;
   @Input() pageSize = 100;
   @Input() totalPages = 0;
+  // the cases on screen are being shared, so the selection cannot be changed until the
+  // service answers
+  @Input() selectionLocked = false;
 
   @Output() toggleHearing = new EventEmitter<HearingSelectionEvent>();
   @Output() toggleSection = new EventEmitter<SectionSelectionEvent>();
@@ -76,7 +79,7 @@ export class BulkResultingTableComponent {
   @Output() pageChange = new EventEmitter<number>();
 
   readonly columnConfig: BulkResultingColumn[] = [
-    { key: 'businessType', label: 'Business type' },
+    { key: 'businessTypeDescription', label: 'Business type' },
     { key: 'defendantName', label: 'Defendant name' },
     { key: 'dateOfBirth', label: 'Date of birth' },
     { key: 'accountNumber', label: 'Account number' },
@@ -101,7 +104,9 @@ export class BulkResultingTableComponent {
   }
 
   isHearingDisabled(hearingId: string): boolean {
-    return this.selectionLimitReached && !this.isHearingSelected(hearingId);
+    return (
+      this.selectionLocked || (this.selectionLimitReached && !this.isHearingSelected(hearingId))
+    );
   }
 
   isSectionSelected(section: BulkResultingCourtRoomSection): boolean {
@@ -121,11 +126,11 @@ export class BulkResultingTableComponent {
   }
 
   isSectionDisabled(section: BulkResultingCourtRoomSection): boolean {
-    return this.selectionLimitReached && !this.isSectionSelected(section);
+    return this.selectionLocked || (this.selectionLimitReached && !this.isSectionSelected(section));
   }
 
   get isSelectAllDisabled(): boolean {
-    return this.selectionLimitReached && !this.allSelected;
+    return this.selectionLocked || (this.selectionLimitReached && !this.allSelected);
   }
 
   onToggleHearing(hearingId: string, selected: boolean): void {

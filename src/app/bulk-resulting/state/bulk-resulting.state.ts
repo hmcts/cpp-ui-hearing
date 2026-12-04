@@ -28,6 +28,7 @@ export const initialState: BulkResultingState = {
   hasSearched: false,
   replacingSearch: false,
   searchError: null,
+  pendingSearch: null,
   attendanceType: DEFAULT_BULK_ATTENDANCE_TYPE,
   bulkId: null,
   submitStatus: 'idle',

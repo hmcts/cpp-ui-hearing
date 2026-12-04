@@ -6,7 +6,10 @@
 
     <h1 pdk-typography="heading-large">Check your selection</h1>
 
-    @if (vm$ | async; as vm) {
+    @if (vm$ | async; as vm) { @if (vm.isSubmitting) {
+    <p role="status" data-test-id="submittingMessage">Sharing the results</p>
+    }
+
     <p pdk-typography="body" data-test-id="selectedCasesMessage">
       These results will be applied to {{ vm.selectedCount }} selected {{ vm.selectedCasesNoun }}
     </p>
@@ -47,7 +50,8 @@
         data-test-id="bulkAttendanceType"
         [options]="attendanceOptions"
         [ngModel]="vm.attendanceType"
-        (ngModelChange)="onAttendanceTypeChange($event)"
+        [disabled]="vm.isSubmitting"
+        (ngModelChange)="onAttendanceTypeChange($event, vm.isSubmitting)"
       >
       </pdk-radio-group>
     </pdk-form-field>
@@ -57,7 +61,8 @@
       type="button"
       pdk-margin-top="4"
       data-test-id="saveAndShareButton"
-      (click)="onSaveAndShare()"
+      [disabled]="vm.isSubmitting"
+      (click)="onSaveAndShare(vm.isSubmitting)"
     >
       Save and share
     </button>

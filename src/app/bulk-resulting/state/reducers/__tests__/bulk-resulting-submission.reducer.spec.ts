@@ -368,6 +368,82 @@ describe('bulkResultingReducer: attendance and submission', () => {
       expect(state.pendingBatch).toBeNull();
     });
 
+    // the new search answered before the service took the batch, so it still has h2 in it
+    const newFilters = (sent: BulkResultingState) => ({
+      ...sent.filterOptions,
+      hearingDate: '2024-08-12'
+    });
+    const searchAnswer = (hearings: BulkResultingHearing[]) => ({
+      hearings,
+      totalPages: 1,
+      totalMatched: hearings.length,
+      displayedCount: hearings.length,
+      inFlightCount: 1
+    });
+    const h2 = { id: 'h2' } as BulkResultingHearing;
+    const h5 = { id: 'h5' } as BulkResultingHearing;
+
+    it('should take a case the 202 took out of the new search and its selection (search, then 202)', () => {
+      const sent = sentState({ inFlightCount: 1 });
+      const filterOptions = newFilters(sent);
+      const before = [
+        BulkResultingActions.searchBulkResulting({ filterOptions, resetSelection: true }),
+        BulkResultingActions.searchBulkResultingSuccess({
+          result: searchAnswer([h2, h5]),
+          filterOptions,
+          resetSelection: true
+        }),
+        BulkResultingActions.setHearingsSelection({ hearingIds: ['h2', 'h5'], selected: true }),
+        BulkResultingActions.prepareBulkSubmission({ bulkId: 'bulk-2' })
+      ].reduce((state, action) => bulkResultingReducer(state, action), sent);
+      expect(before.selectedHearingIds).toEqual(['h2', 'h5']);
+      expect(before.bulkId).toBe('bulk-2');
+
+      const state = bulkResultingReducer(
+        before,
+        BulkResultingActions.submitBulkBatchSuccess({ batchSubmitted })
+      );
+
+      expect(state.selectedHearingIds).toEqual(['h5']);
+      expect(state.hearings).toEqual([h5]);
+      expect(state.hearingsById).toEqual({ h5 });
+      expect(state.totalMatched).toBe(0);
+      // what would be sent has changed, so the next send has a new bulkId
+      expect(state.bulkId).toBeNull();
+      expect(state.batchSubmitted).toBeNull();
+      expect(state.pendingBatch).toBeNull();
+    });
+
+    it('should keep the search unanswered at the 202 to be asked again, so its answer cannot bring back a case the 202 took (202, then search)', () => {
+      const sent = sentState({ inFlightCount: 1 });
+      const filterOptions = newFilters(sent);
+      const searching = bulkResultingReducer(
+        sent,
+        BulkResultingActions.searchBulkResulting({ filterOptions, resetSelection: true })
+      );
+
+      const accepted = bulkResultingReducer(
+        searching,
+        BulkResultingActions.submitBulkBatchSuccess({ batchSubmitted })
+      );
+      expect(accepted.pendingSearch).toEqual({ filterOptions, resetSelection: true });
+      expect(accepted.selectedHearingIds).toEqual([]);
+      expect(accepted.replacingSearch).toBe(true);
+
+      // asked again after the 202 (see refreshSearchOnBatchSubmitted$), the service leaves h2 out
+      const state = [
+        BulkResultingActions.searchBulkResulting({ filterOptions, resetSelection: true }),
+        BulkResultingActions.searchBulkResultingSuccess({
+          result: searchAnswer([h5]),
+          filterOptions,
+          resetSelection: true
+        })
+      ].reduce((current, action) => bulkResultingReducer(current, action), accepted);
+      expect(state.hearings).toEqual([h5]);
+      expect(state.hearingsById).toEqual({ h5 });
+      expect(state.pendingSearch).toBeNull();
+    });
+
     it('should not show a late refusal against the new search', () => {
       const state = bulkResultingReducer(
         movedOnState(),

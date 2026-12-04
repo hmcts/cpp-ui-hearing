@@ -198,6 +198,26 @@ describe('ResultSelectedHearingsContainer', () => {
     );
   }));
 
+  it('should show the business type description from reference data, not its code', waitForAsync(() => {
+    setup({
+      ...buildState({
+        hearings: [
+          { ...hearing, businessType: 'ENF' },
+          { ...hearing, id: '2', businessType: 'UNKNOWN' }
+        ],
+        selectedHearingIds: ['1', '2']
+      }),
+      referenceData: {
+        rotaBusinessTypes: [{ typeCode: 'ENF', typeDescription: 'Enforcement - ad hoc (manual)' }]
+      }
+    } as unknown as BulkResultingFeatureState);
+
+    const businessTypes = fixture.debugElement
+      .queryAll(By.css('[data-test-id="resultSelectedHearingRow"]'))
+      .map(row => row.query(By.css('td')).nativeElement.textContent.trim());
+    expect(businessTypes).toEqual(['Enforcement - ad hoc (manual)', 'UNKNOWN']);
+  }));
+
   it('should move back a page when the cases on the last page are removed', waitForAsync(() => {
     const hearings = Array.from({ length: 11 }, (_, i) => ({ ...hearing, id: `${i + 1}` }));
     setup(buildState({ hearings, selectedHearingIds: hearings.map(h => h.id) }));
@@ -395,6 +415,46 @@ describe('ResultSelectedHearingsContainer', () => {
         BulkResultingActions.editBulkResult({ resultId: 'r1' }),
         BulkResultingActions.deleteBulkResult({ resultId: 'r1' })
       ]);
+    }));
+
+    it('should lock the cases and results while they are being shared', waitForAsync(() => {
+      const withPrompts: BulkResultEntry = {
+        ...resultEntry('r1', 'saved'),
+        parsedResult: { promptChoices: [{}] } as unknown as BulkResultEntry['parsedResult'],
+        resultPrompts: [{ promptRef: 'p', label: 'Reason', value: 'v' } as DraftResultPrompt]
+      };
+      setup(
+        selectedState({
+          results: [withPrompts],
+          submitStatus: 'submitting',
+          pendingBatch: {
+            submission: { bulkId: 'bulk-1', hearingIds: ['1'] },
+            results: []
+          } as unknown as BulkResultingState['pendingBatch']
+        })
+      );
+      const dispatchSpy = jest.spyOn(TestBed.inject(MockStore), 'dispatch');
+      const byTestId = (testId: string) =>
+        fixture.debugElement.query(By.css(`[data-test-id="${testId}"]`));
+
+      expect(byTestId('submittingMessage').nativeElement.getAttribute('role')).toBe('status');
+      expect(byTestId('submittingMessage').nativeElement.textContent.trim()).toBe(
+        'Sharing the results'
+      );
+      expect(byTestId('removeHearingLink')).toBeNull();
+      expect(byTestId('changeBulkResultLink')).toBeNull();
+      expect(byTestId('deleteBulkResultButton').nativeElement.disabled).toBe(true);
+      expect(byTestId('addAnotherResultButton').nativeElement.disabled).toBe(true);
+      expect(continueButton().disabled).toBe(true);
+
+      byTestId('deleteBulkResultButton').nativeElement.click();
+      byTestId('addAnotherResultButton').nativeElement.click();
+      continueButton().click();
+      fixture.detectChanges();
+
+      expect(dispatchSpy).not.toHaveBeenCalled();
+      expect(navigate).not.toHaveBeenCalled();
+      expect(fixture.debugElement.query(By.css('bulk-result-select'))).toBeNull();
     }));
 
     it('should show the prompt errors of each result and drop them once saved or deleted', waitForAsync(() => {

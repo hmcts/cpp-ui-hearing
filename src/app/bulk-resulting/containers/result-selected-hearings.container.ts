@@ -52,6 +52,7 @@ import {
   getBulkResultDefinitionsStatus,
   getBulkResults,
   getCanContinueWithResults,
+  getIsJourneySubmitting,
   getSearchedHearingDate,
   getSelectedHearingIds,
   getSelectedHearings,
@@ -87,6 +88,8 @@ interface ResultInformationVM {
   resultDefinitionsStatus: BulkResultDefinitionsStatus;
   canContinue: boolean;
   hearingDate: string | null;
+  // the results were sent and are unanswered, so they cannot be changed
+  isSubmitting: boolean;
 }
 
 @Component({
@@ -116,10 +119,12 @@ export class ResultSelectedHearingsContainer implements OnInit, AfterViewChecked
   readonly pageSize = PAGE_SIZE;
   readonly vm$: Observable<ResultSelectedHearingsVM>;
   readonly resultsVM$: Observable<ResultInformationVM>;
+  // the cases and results were sent and are unanswered, so they cannot be changed
+  readonly isJourneySubmitting$: Observable<boolean>;
 
   // the same columns as the search screen
   readonly columnConfig: BulkResultingColumn[] = [
-    { key: 'businessType', label: 'Business type' },
+    { key: 'businessTypeDescription', label: 'Business type' },
     { key: 'defendantName', label: 'Defendant name' },
     { key: 'dateOfBirth', label: 'Date of birth' },
     { key: 'accountNumber', label: 'Account number' },
@@ -175,20 +180,33 @@ export class ResultSelectedHearingsContainer implements OnInit, AfterViewChecked
       })
     );
 
+    this.isJourneySubmitting$ = this.store.pipe(select(getIsJourneySubmitting));
+
     this.resultsVM$ = combineLatest([
       this.store.pipe(select(getBulkResults)),
       this.store.pipe(select(getBulkResultDefinitions)),
       this.store.pipe(select(getBulkResultDefinitionsStatus)),
       this.store.pipe(select(getCanContinueWithResults)),
-      this.store.pipe(select(getSearchedHearingDate))
+      this.store.pipe(select(getSearchedHearingDate)),
+      this.isJourneySubmitting$
     ]).pipe(
-      map(([results, resultDefinitions, resultDefinitionsStatus, canContinue, hearingDate]) => ({
-        results,
-        resultDefinitions,
-        resultDefinitionsStatus,
-        canContinue,
-        hearingDate
-      }))
+      map(
+        ([
+          results,
+          resultDefinitions,
+          resultDefinitionsStatus,
+          canContinue,
+          hearingDate,
+          isSubmitting
+        ]) => ({
+          results,
+          resultDefinitions,
+          resultDefinitionsStatus,
+          canContinue,
+          hearingDate,
+          isSubmitting
+        })
+      )
     );
   }
 
@@ -307,7 +325,10 @@ export class ResultSelectedHearingsContainer implements OnInit, AfterViewChecked
     );
   }
 
-  onAddAnotherResult(): void {
+  onAddAnotherResult(isSubmitting = false): void {
+    if (isSubmitting) {
+      return;
+    }
     this.addingResult = true;
     this.focusResultSelect = true;
   }

@@ -66,6 +66,25 @@ export function toSearchResult(response: BulkResultingHearingsResponse): BulkRes
 }
 
 /**
+ * Adds the description of each hearing's business type code for the Business type column;
+ * a code reference data does not know is shown as it is.
+ */
+export function withBusinessTypeDescriptions(
+  hearings: BulkResultingHearing[],
+  businessTypeDescriptions: Record<string, string>
+): BulkResultingHearing[] {
+  return hearings.map(hearing =>
+    hearing.businessType
+      ? {
+          ...hearing,
+          businessTypeDescription:
+            businessTypeDescriptions[hearing.businessType] ?? hearing.businessType
+        }
+      : hearing
+  );
+}
+
+/**
  * Groups hearings into table sections in the order given, without re-sorting. The
  * leading failed-to-share rows share one section; the other rows start a new section
  * whenever the courtroom changes.

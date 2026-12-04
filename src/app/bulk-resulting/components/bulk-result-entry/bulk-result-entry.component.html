@@ -26,6 +26,7 @@
     [highlighted]="false"
   >
   </cpp-result-prompts-summary>
+  @if (!locked) {
   <p pdk-margin-top="2">
     <a
       pdk-link
@@ -35,7 +36,7 @@
       >Change result details<span pdk-visually-hidden> for {{ result.label }}</span></a
     >
   </p>
-  } @else {
+  } } @else {
   <p data-test-id="bulkResultNoDetails">This result has no details to enter.</p>
   } } }
 
@@ -44,7 +45,8 @@
     type="button"
     pdk-margin-top="2"
     data-test-id="deleteBulkResultButton"
-    (click)="deleteResult.emit()"
+    [disabled]="locked"
+    (click)="onDeleteResult()"
   >
     Delete result<span pdk-visually-hidden> {{ result.label }}</span>
   </button>

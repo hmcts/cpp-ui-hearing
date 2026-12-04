@@ -11,7 +11,9 @@
 
     <h1 pdk-typography="heading-large">Result multiple cases</h1>
 
-    @if (vm$ | async; as vm) {
+    @if (isJourneySubmitting$ | async) {
+    <p role="status" data-test-id="submittingMessage">Sharing the results</p>
+    } @if (vm$ | async; as vm) {
     <h2 #selectedHearingsHeading pdk-typography="heading-medium" tabindex="-1">
       Selected hearings
     </h2>
@@ -51,6 +53,7 @@
           </td>
           }
           <td pdk-table-cell>
+            @if ((isJourneySubmitting$ | async) === false) {
             <a
               #removeLink
               pdk-link
@@ -60,6 +63,7 @@
               (click)="onRemoveHearing(hearing.id)"
               >Remove<span pdk-visually-hidden> {{ hearing.defendantName }}</span></a
             >
+            }
           </td>
         </tr>
         } }
@@ -85,13 +89,14 @@
       [result]="result"
       [orderedDate]="resultsVM.hearingDate"
       [autoFocus]="result.id === focusResultId"
+      [locked]="resultsVM.isSubmitting"
       (savePrompts)="onSaveResultPrompts(result.id, $event)"
       (editPrompts)="onEditResult(result.id)"
       (deleteResult)="onDeleteResult(result.id)"
       (errors)="onResultErrors(result.id, $event)"
     >
     </bulk-result-entry>
-    } @if (resultsVM.results.length === 0 || addingResult) {
+    } @if (!resultsVM.isSubmitting && (resultsVM.results.length === 0 || addingResult)) {
     <bulk-result-select
       [resultDefinitions]="resultsVM.resultDefinitions"
       [status]="resultsVM.resultDefinitionsStatus"
@@ -105,7 +110,8 @@
       type="button"
       pdk-margin-top="4"
       data-test-id="addAnotherResultButton"
-      (click)="onAddAnotherResult()"
+      [disabled]="resultsVM.isSubmitting"
+      (click)="onAddAnotherResult(resultsVM.isSubmitting)"
     >
       Add another result
     </button>
@@ -116,8 +122,8 @@
         pdk-button
         type="button"
         data-test-id="continueButton"
-        [disabled]="!resultsVM.canContinue"
-        (click)="onContinue(resultsVM.canContinue)"
+        [disabled]="!resultsVM.canContinue || resultsVM.isSubmitting"
+        (click)="onContinue(resultsVM.canContinue && !resultsVM.isSubmitting)"
       >
         Continue
       </button>

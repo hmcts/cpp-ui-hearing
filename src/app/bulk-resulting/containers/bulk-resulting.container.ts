@@ -26,7 +26,8 @@ import {
   getAllHearingsSelected,
   getBulkResultingFilters,
   getBulkResultingVM,
-  getHasSearched
+  getHasSearched,
+  getIsJourneySubmitting
 } from '../state';
 
 @Component({
@@ -50,6 +51,8 @@ export class BulkResultingContainer implements OnInit {
   readonly filterOptions$: Observable<BulkResultingFilters>;
   readonly bulkResultingVM$: Observable<BulkResultingVM>;
   readonly allSelected$: Observable<boolean>;
+  // the selection is being shared, so it cannot be changed until the service answers
+  readonly isJourneySubmitting$: Observable<boolean>;
   validationErrors: ValidationError[] = [];
 
   constructor(
@@ -60,6 +63,7 @@ export class BulkResultingContainer implements OnInit {
     this.filterOptions$ = this.store.pipe(select(getBulkResultingFilters));
     this.bulkResultingVM$ = this.store.pipe(select(getBulkResultingVM));
     this.allSelected$ = this.store.pipe(select(getAllHearingsSelected));
+    this.isJourneySubmitting$ = this.store.pipe(select(getIsJourneySubmitting));
   }
 
   ngOnInit(): void {

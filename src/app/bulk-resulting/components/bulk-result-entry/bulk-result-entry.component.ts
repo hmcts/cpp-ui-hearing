@@ -37,6 +37,8 @@ export class BulkResultEntryComponent implements OnChanges, AfterViewInit, After
   @Input() orderedDate: string | null = null;
   // a result just chosen takes the focus, as the Select result field that had it is removed
   @Input() autoFocus = false;
+  // the result was sent and is unanswered, so it cannot be changed or deleted
+  @Input() locked = false;
 
   @Output() savePrompts = new EventEmitter<DraftResultPrompt[]>();
   @Output() editPrompts = new EventEmitter<void>();
@@ -86,6 +88,12 @@ export class BulkResultEntryComponent implements OnChanges, AfterViewInit, After
       field.focus();
     } else {
       this.focusHeading();
+    }
+  }
+
+  onDeleteResult(): void {
+    if (!this.locked) {
+      this.deleteResult.emit();
     }
   }
 

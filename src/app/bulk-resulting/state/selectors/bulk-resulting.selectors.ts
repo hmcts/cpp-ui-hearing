@@ -14,7 +14,11 @@ import {
   DEFAULT_MAX_BATCH_SIZE,
   TemplateResultLine
 } from '../../model';
-import { groupHearingsIntoSections, toSearchErrorMessage } from '../../utils/bulk-resulting.helper';
+import {
+  groupHearingsIntoSections,
+  toSearchErrorMessage,
+  withBusinessTypeDescriptions
+} from '../../utils/bulk-resulting.helper';
 import { toTemplateResultLines } from '../../utils/bulk-result-template.helper';
 import { toBatchSubmission, toSubmitErrorMessage } from '../../utils/bulk-result-submission.helper';
 
@@ -29,6 +33,19 @@ export const getBulkResultingFilters = createSelector(
 );
 
 export const getHearings = createSelector(getBulkResultingState, state => state?.hearings ?? []);
+
+// the rota business types loaded by RotaBusinessTypesGuard, as code -> description
+export const getBusinessTypeDescriptions = createSelector(
+  (state: BulkResultingFeatureState) => state?.referenceData?.rotaBusinessTypes,
+  (rotaBusinessTypes): Record<string, string> =>
+    (rotaBusinessTypes ?? []).reduce<Record<string, string>>(
+      (descriptions, { typeCode, typeDescription }) => ({
+        ...descriptions,
+        [typeCode]: typeDescription
+      }),
+      {}
+    )
+);
 
 export const getSelectedHearingIds = createSelector(
   getBulkResultingState,
@@ -96,10 +113,14 @@ export const getSearchErrorMessage = createSelector(getSearchError, toSearchErro
 export const getSelectedHearings = createSelector(
   getHearingsById,
   getSelectedHearingIds,
-  (hearingsById, selectedHearingIds) =>
-    selectedHearingIds
-      .map(hearingId => hearingsById[hearingId])
-      .filter((hearing): hearing is BulkResultingHearing => !!hearing)
+  getBusinessTypeDescriptions,
+  (hearingsById, selectedHearingIds, businessTypeDescriptions) =>
+    withBusinessTypeDescriptions(
+      selectedHearingIds
+        .map(hearingId => hearingsById[hearingId])
+        .filter((hearing): hearing is BulkResultingHearing => !!hearing),
+      businessTypeDescriptions
+    )
 );
 
 export const getAllHearingsSelected = createSelector(
@@ -152,7 +173,12 @@ export const getCanContinueWithResults = createSelector(
 );
 
 // kept apart from the VM so the sections keep their identity when only the selection changes
-export const getSections = createSelector(getHearings, groupHearingsIntoSections);
+export const getSections = createSelector(
+  getHearings,
+  getBusinessTypeDescriptions,
+  (hearings, businessTypeDescriptions) =>
+    groupHearingsIntoSections(withBusinessTypeDescriptions(hearings, businessTypeDescriptions))
+);
 
 export const getBulkResultingVM = createSelector(
   getSections,
@@ -205,6 +231,16 @@ export const getSubmitStatus = createSelector(
 export const getIsSubmitting = createSelector(
   getBulkResultingState,
   state => state?.submitStatus === 'submitting' || !!state?.pendingBatch
+);
+
+/**
+ * The batch for the journey on screen is sent and unanswered, so its cases, results and
+ * attendance cannot be changed (the reducer ignores any change) until the service answers.
+ * A batch left behind by a new search does not lock the new journey.
+ */
+export const getIsJourneySubmitting = createSelector(
+  getBulkResultingState,
+  state => state?.submitStatus === 'submitting'
 );
 
 export const getSubmitError = createSelector(

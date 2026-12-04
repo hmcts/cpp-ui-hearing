@@ -26,19 +26,31 @@
     <pdk-alert type="warning" icon="true" data-test-id="searchErrorMessage">
       {{ vm.searchErrorMessage }}
     </pdk-alert>
-    } @if (vm.isSearching) {
-    <p pdk-margin-top="4" pdk-margin-bottom="4" role="status" data-test-id="searchingMessage">
-      Searching for hearings
-    </p>
-    } @else if (vm.hasSearched) { @if (vm.totalMatched === 0) {
-    <p pdk-margin-top="4" pdk-margin-bottom="4" data-test-id="noHearingsFoundMessage">
-      No hearings found for selected filters.
-    </p>
-    } @else { @if (filterOptions$ | async; as filterOptions) {
-    <p pdk-margin-top="4" pdk-margin-bottom="4" data-test-id="hearingsSummaryMessage">
-      Showing {{ vm.totalNumber }} of {{ vm.totalMatched }} hearings on {{ filterOptions.hearingDate
-      | date: 'dd/MM/yy' }} at {{ filterOptions.courtCentre?.oucodeL3Name }}
-    </p>
+    }
+
+    <!-- always on the page, so the search running and its outcome are both announced -->
+    <div role="status" aria-live="polite" data-test-id="searchStatus">
+      @if (vm.isSearching) {
+      <p pdk-margin-top="4" pdk-margin-bottom="4" data-test-id="searchingMessage">
+        Searching for hearings
+      </p>
+      } @else if (vm.hasSearched) { @if (vm.totalMatched === 0) {
+      <p pdk-margin-top="4" pdk-margin-bottom="4" data-test-id="noHearingsFoundMessage">
+        No hearings found for selected filters.
+      </p>
+      } @else { @if (filterOptions$ | async; as filterOptions) {
+      <p pdk-margin-top="4" pdk-margin-bottom="4" data-test-id="hearingsSummaryMessage">
+        Showing {{ vm.totalNumber }} of {{ vm.totalMatched }} hearings on {{
+        filterOptions.hearingDate | date: 'dd/MM/yy' }} at {{
+        filterOptions.courtCentre?.oucodeL3Name }}
+      </p>
+      } } }
+    </div>
+
+    @if (!vm.isSearching && vm.hasSearched && vm.totalMatched > 0) { @if (filterOptions$ | async; as
+    filterOptions) { @if (isJourneySubmitting$ | async) {
+    <p role="status" data-test-id="submittingMessage">Sharing the results</p>
+    }
 
     <div class="flex-display flex-justify-between" pdk-margin-bottom="2">
       <button
@@ -77,12 +89,13 @@
       [currentPage]="filterOptions.pageNumber ?? 1"
       [pageSize]="filterOptions.pageSize ?? 100"
       [totalPages]="vm.totalPages"
+      [selectionLocked]="(isJourneySubmitting$ | async) ?? false"
       (toggleHearing)="onToggleHearing($event)"
       (toggleSection)="onToggleSection($event)"
       (toggleAll)="onToggleAll($event)"
       (pageChange)="onPageChange($event)"
     >
     </bulk-resulting-table>
-    } } } }
+    } } }
   </pdk-grid>
 </pdk-grid>

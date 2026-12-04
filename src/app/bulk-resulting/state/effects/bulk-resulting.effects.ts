@@ -26,6 +26,7 @@ import {
 import {
   BULK_RESULT_HEARING_JURISDICTION,
   BulkResultingFilters,
+  BulkResultingSearchRequest,
   BulkResultingSearchResult
 } from '../../model';
 import { ParsedResult } from '../../../results/results.interfaces';
@@ -35,7 +36,7 @@ import {
   BULK_RESULTING_SUBMITTED_PATH
 } from '../../bulk-resulting.paths';
 import { BulkResultingFeatureState } from '../bulk-resulting.state';
-import { getBatchSubmitted } from '../selectors';
+import { getBatchSubmitted, getBulkResultingState } from '../selectors';
 
 /**
  * The service answers a page past the last with no hearings but the real totals (cases
@@ -180,6 +181,37 @@ export class BulkResultingEffects {
           )
         )
       )
+    )
+  );
+
+  /**
+   * A search asked for before the service took a batch can answer with the cases it took,
+   * so it is asked again and its earlier answer is dropped (switchMap). A search on screen
+   * for a journey the user had moved on from is refreshed as well, so its counts are the
+   * service's. An accepted journey is cleared, and its search runs again when the user
+   * goes back to it.
+   */
+  refreshSearchOnBatchSubmitted$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(BulkResultingActions.submitBulkBatchSuccess),
+      concatLatestFrom(() => this.store.select(getBulkResultingState)),
+      map(([{ batchSubmitted }, state]) => {
+        if (state?.pendingSearch) {
+          return state.pendingSearch;
+        }
+        const movedOn = state?.batchSubmitted !== batchSubmitted;
+        const filterOptions = state?.filterOptions;
+        return movedOn &&
+          state?.hasSearched &&
+          filterOptions?.courtCentre &&
+          filterOptions.hearingDate
+          ? { filterOptions, resetSelection: false }
+          : null;
+      }),
+      filter(
+        (searchRequest): searchRequest is BulkResultingSearchRequest => searchRequest !== null
+      ),
+      map(searchRequest => BulkResultingActions.searchBulkResulting(searchRequest))
     )
   );
 

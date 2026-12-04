@@ -51,6 +51,7 @@ class MockBulkResultingTableComponent {
   @Input() currentPage = 1;
   @Input() pageSize = 10;
   @Input() totalPages = 0;
+  @Input() selectionLocked = false;
   @Output() toggleHearing = new EventEmitter<HearingSelectionEvent>();
   @Output() toggleSection = new EventEmitter<SectionSelectionEvent>();
   @Output() toggleAll = new EventEmitter<boolean>();
@@ -168,9 +169,88 @@ describe('BulkResultingContainer', () => {
   it('should say the search is running, and show neither earlier results nor pagination', waitForAsync(() => {
     setup(buildState({ hasSearched: false, replacingSearch: true }));
 
-    expect(query('searchingMessage').nativeElement.getAttribute('role')).toBe('status');
+    expect(query('searchingMessage')).toBeTruthy();
+    expect(query('searchStatus').nativeElement.getAttribute('role')).toBe('status');
     expect(query('noHearingsFoundMessage')).toBeNull();
     expect(fixture.debugElement.query(By.directive(MockBulkResultingTableComponent))).toBeNull();
+  }));
+
+  it('should announce the search running and its outcome in one status region that stays on the page', waitForAsync(() => {
+    setup(buildState({ hasSearched: false }));
+    const mockStore = TestBed.inject(MockStore);
+    const statusRegion = query('searchStatus').nativeElement as HTMLElement;
+    const textInStatus = (testId: string) =>
+      statusRegion.querySelector(`[data-test-id="${testId}"]`)?.textContent?.trim();
+
+    expect(statusRegion.getAttribute('role')).toBe('status');
+    expect(statusRegion.getAttribute('aria-live')).toBe('polite');
+    expect(statusRegion.textContent?.trim()).toBe('');
+
+    mockStore.setState(buildState({ hasSearched: false, replacingSearch: true }));
+    fixture.detectChanges();
+    expect(textInStatus('searchingMessage')).toBe('Searching for hearings');
+
+    mockStore.setState(buildState({ hasSearched: true, hearings: [] }));
+    fixture.detectChanges();
+    expect(textInStatus('noHearingsFoundMessage')).toBe('No hearings found for selected filters.');
+
+    mockStore.setState(
+      buildState({
+        hasSearched: true,
+        hearings: [hearing],
+        displayedCount: 1,
+        totalMatched: 1,
+        filterOptions: {
+          courtSession: 'ANY',
+          hearingDate: '2024-08-13',
+          courtCentre: { oucodeL3Name: 'Lavender Hill' } as OrganisationUnit
+        }
+      })
+    );
+    fixture.detectChanges();
+    expect(textInStatus('hearingsSummaryMessage')).toContain(
+      'Showing 1 of 1 hearings on 13/08/24 at Lavender Hill'
+    );
+    // the same element throughout, so only its text changes
+    expect(query('searchStatus').nativeElement).toBe(statusRegion);
+  }));
+
+  it('should lock the selection and say the results are being shared while the batch is unanswered', waitForAsync(() => {
+    setup(
+      buildState({
+        hasSearched: true,
+        hearings: [hearing],
+        selectedHearingIds: ['1'],
+        submitStatus: 'submitting',
+        pendingBatch: {
+          submission: { bulkId: 'bulk-1', hearingIds: ['1'] },
+          results: []
+        } as unknown as BulkResultingState['pendingBatch']
+      })
+    );
+
+    const table = fixture.debugElement.query(By.directive(MockBulkResultingTableComponent));
+    expect(table.componentInstance.selectionLocked).toBe(true);
+    expect(query('submittingMessage').nativeElement.getAttribute('role')).toBe('status');
+    expect(query('submittingMessage').nativeElement.textContent.trim()).toBe('Sharing the results');
+  }));
+
+  it('should not lock the selection of a new search while an earlier batch is unanswered', waitForAsync(() => {
+    setup(
+      buildState({
+        hasSearched: true,
+        hearings: [hearing],
+        submitStatus: 'idle',
+        pendingBatch: {
+          submission: { bulkId: 'bulk-1', hearingIds: ['9'] },
+          results: []
+        } as unknown as BulkResultingState['pendingBatch']
+      })
+    );
+
+    const table = fixture.debugElement.query(By.directive(MockBulkResultingTableComponent));
+    expect(table.componentInstance.selectionLocked).toBe(false);
+    expect(query('submittingMessage')).toBeNull();
   }));
 
   it('should not ask for another page while a search for new filters is unanswered', waitForAsync(() => {

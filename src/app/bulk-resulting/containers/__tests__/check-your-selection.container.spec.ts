@@ -158,6 +158,37 @@ describe('CheckYourSelectionContainer', () => {
     expect(store.dispatch).not.toHaveBeenCalled();
   });
 
+  it('should lock the attendance and Save and share while the results are being shared', async () => {
+    setup({
+      attendanceType: AttendanceTypeEnum.BY_VIDEO,
+      submitStatus: 'submitting',
+      pendingBatch: {
+        submission: { bulkId: 'bulk-1', hearingIds: ['h1', 'h2', 'h3'] },
+        results: []
+      } as unknown as BulkResultingState['pendingBatch']
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(byTestId('submittingMessage').nativeElement.getAttribute('role')).toBe('status');
+    expect(text('submittingMessage')).toBe('Sharing the results');
+    const radios = fixture.debugElement
+      .queryAll(By.css('input[type="radio"]'))
+      .map(radio => radio.nativeElement as HTMLInputElement);
+    expect(radios.every(radio => radio.disabled)).toBe(true);
+    const button = byTestId('saveAndShareButton').nativeElement as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+
+    component.onAttendanceTypeChange(AttendanceTypeEnum.IN_PERSON, true);
+    button.click();
+
+    expect(store.dispatch).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+    expect(
+      fixture.debugElement.query(By.css('input[type="radio"]:checked')).nativeElement.value
+    ).toBe('BY_VIDEO');
+  });
+
   it('should create', () => {
     setup();
     expect(component).toBeTruthy();
