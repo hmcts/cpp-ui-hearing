@@ -1,0 +1,15 @@
+@use 'govuk-frontend/govuk/base' as govuk;
+
+.bulk-resulting-table {
+  width: 100%;
+  border: 1px solid govuk.govuk-colour('mid-grey') !important;
+  border-collapse: collapse !important;
+
+  th:first-child,
+  td:first-child {
+    padding-left: 16px !important;
+    padding-right: 16px !important;
+    text-align: center;
+    vertical-align: middle;
+  }
+}

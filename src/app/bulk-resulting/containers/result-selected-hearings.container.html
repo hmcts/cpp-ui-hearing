@@ -1,0 +1,96 @@
+<pdk-grid container>
+  <pdk-grid full>
+    <a pdk-link href="javascript:void(0)" (click)="onBack()" data-test-id="backLink"
+      >&lsaquo; Back</a
+    >
+
+    <h1 pdk-typography="heading-large">Result multiple cases</h1>
+
+    @if (vm$ | async; as vm) {
+    <h2 pdk-typography="heading-medium">Selected hearings</h2>
+
+    <table
+      pdk-table
+      class="result-selected-hearings-table"
+      data-test-id="resultSelectedHearingsTable"
+    >
+      <thead data-test-id="result-selected-hearings-table-head" pdk-table-head>
+        <tr pdk-table-row>
+          @for (column of columnConfig; track column.key) {
+          <th pdk-table-header>{{ column.label }}</th>
+          }
+          <th pdk-table-header>Actions</th>
+        </tr>
+      </thead>
+      <tbody pdk-table-body>
+        @for (section of vm.sections; track section.key) {
+        <tr data-test-id="sectionHeaderRow" pdk-table-row>
+          <td pdk-table-cell [attr.colspan]="columnConfig.length + 1" pdk-fill-colour="light-grey">
+            <span pdk-typography="heading-medium" data-test-id="section-header"
+              >{{ section.hearingDate | date: 'dd/MM/yyyy' }}: {{ section.courtRoomName }}</span
+            >
+          </td>
+        </tr>
+        @if (section.judiciary) {
+        <tr data-test-id="sectionJudiciaryRow" pdk-table-row>
+          <td pdk-table-cell [attr.colspan]="columnConfig.length + 1">{{ section.judiciary }}</td>
+        </tr>
+        } @for (hearing of section.hearings; track hearing.id) {
+        <tr pdk-table-row data-test-id="resultSelectedHearingRow">
+          @for (column of columnConfig; track column.key) {
+          <td pdk-table-cell>
+            @if (column.key === 'dateOfBirth') { {{ hearing.dateOfBirth | date: 'dd MMMM yyyy' }} }
+            @else if (column.key === 'urn') {
+            <span pdk-link>{{ hearing.urn }}</span>
+            } @else if (column.key === 'offences') { {{ hearing.offences.join(', ') }} } @else { {{
+            hearing[column.key] }} }
+          </td>
+          }
+          <td pdk-table-cell>
+            <a pdk-link href="javascript:void(0)" (click)="onRemoveHearing(hearing.id)">Remove</a>
+          </td>
+        </tr>
+        } }
+      </tbody>
+    </table>
+
+    @if (vm.totalPages > 1) {
+    <pdk-pagination
+      pdk-margin-top="4"
+      [currentPage]="vm.currentPage"
+      [totalResults]="vm.totalNumber"
+      [pageSize]="pageSize"
+      [maxPages]="7"
+      (pageChange)="onPageChange($event)"
+    >
+    </pdk-pagination>
+    }
+
+    <h2 pdk-typography="heading-medium" pdk-margin-top="6">Result information</h2>
+
+    <pdk-form-field
+      label="Select result"
+      labelType="small"
+      hintText="Start typing to view results you can apply"
+    >
+      <pdk-select
+        [ngModel]="selectedResult"
+        [ngModelOptions]="{ standalone: true }"
+        [options]="resultOptions"
+        placeholder="Select results"
+        justified
+        (ngModelChange)="onSelectResult($event)"
+      >
+      </pdk-select>
+    </pdk-form-field>
+
+    <button pdk-button="secondary" pdk-margin-top="4" (click)="onAddAnotherResult()">
+      Add another result
+    </button>
+
+    <div pdk-margin-top="4">
+      <button pdk-button type="button" (click)="onContinue()">Continue</button>
+    </div>
+    }
+  </pdk-grid>
+</pdk-grid>

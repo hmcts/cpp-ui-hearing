@@ -130,6 +130,14 @@ export const appRoutes: Routes = [
             data: {
               title: 'Remove future hearing | Common platform | GOV.UK'
             }
+          },
+          {
+            path: 'bulk-resulting',
+            loadChildren: () =>
+              import('./bulk-resulting/bulk-resulting.routes').then(m => m.routes),
+            data: {
+              title: 'Bulk Resulting | Common Platform | GOV.UK'
+            }
           }
         ]
       }

@@ -130,6 +130,19 @@
   clear: both;
 }
 
+.flex-display {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.flex-align-center {
+  align-items: center;
+}
+
+.flex-justify-between {
+  justify-content: space-between;
+}
+
 .bold {
   font-weight: 700 !important;
 }

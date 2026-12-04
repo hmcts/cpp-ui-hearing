@@ -1,0 +1,24 @@
+import { AppState } from '../../core/reducers';
+import { BulkResultingState } from '../model';
+
+export const BULK_RESULTING_FEATURE_KEY = 'bulkResulting';
+
+export interface BulkResultingFeatureState extends AppState {
+  bulkResulting: BulkResultingState;
+}
+
+export const initialState: BulkResultingState = {
+  filterOptions: {
+    courtSession: 'ANY',
+    pageNumber: 1,
+    pageSize: 100
+  },
+  hearings: [],
+  hearingsById: {},
+  totalPages: 0,
+  totalMatched: 0,
+  selectedHearingIds: [],
+  parsedActionResult: null,
+  parseActionError: null,
+  hasSearched: false
+};
