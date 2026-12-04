@@ -1,0 +1,9 @@
+<pdk-grid container>
+  <pdk-grid two-thirds>
+    @if (batchSubmitted$ | async; as batchSubmitted) {
+    <pdk-panel type="confirmation" title="Results submitted" data-test-id="resultsSubmittedPanel">
+      Sharing results for {{ batchSubmitted.takenCount }} case(s)
+    </pdk-panel>
+    }
+  </pdk-grid>
+</pdk-grid>

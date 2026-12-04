@@ -1,0 +1,35 @@
+<pdk-grid container>
+  <pdk-grid two-thirds>
+    @if (vm$ | async; as vm) { @if (vm.errors.length) {
+    <pdk-error-summary data-test-id="submitErrorSummary" [errors]="vm.errors"> </pdk-error-summary>
+    }
+
+    <a pdk-link href="javascript:void(0)" (click)="onBack()" data-test-id="backLink"
+      >&lsaquo; Back</a
+    >
+
+    <h1 pdk-typography="heading-large" data-test-id="shareResultsWarningHeading">
+      Do you want to apply and share results to the selected cases?
+    </h1>
+
+    <pdk-warning-text data-test-id="shareResultsWarningText">
+      This will apply and share the results for all the selected cases.
+      <br />
+      Future amendments will have to be done by accessing individual case(s)
+    </pdk-warning-text>
+
+    <button
+      pdk-button
+      type="button"
+      [id]="submitButtonId"
+      data-test-id="continueAndShareResultsButton"
+      [disabled]="vm.isSubmitting"
+      (click)="onContinue(vm.isSubmitting)"
+    >
+      Continue and share results
+    </button>
+    @if (vm.isSubmitting) {
+    <p role="status" data-test-id="submittingMessage">Sharing the results</p>
+    } }
+  </pdk-grid>
+</pdk-grid>

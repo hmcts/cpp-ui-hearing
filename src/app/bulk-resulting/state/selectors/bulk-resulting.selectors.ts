@@ -1,13 +1,23 @@
 import { createSelector } from '@ngrx/store';
+import { ValidationError } from '@cpp/pdk';
 import { BulkResultingFeatureState } from '../bulk-resulting.state';
 import {
+  BatchSubmission,
   BulkResultDefinitionsStatus,
   BulkResultEntry,
   BulkResultingHearing,
   BulkResultingVM,
-  DEFAULT_MAX_BATCH_SIZE
+  BulkSubmitStatus,
+  DEFAULT_BULK_ATTENDANCE_TYPE,
+  DEFAULT_MAX_BATCH_SIZE,
+  TemplateResultLine
 } from '../../model';
 import { groupHearingsIntoSections, toSearchErrorMessage } from '../../utils/bulk-resulting.helper';
+import { toTemplateResultLines } from '../../utils/bulk-result-template.helper';
+import { toBatchSubmission, toSubmitErrorMessage } from '../../utils/bulk-result-submission.helper';
+
+// the element the submit error summary links to
+export const SUBMIT_BUTTON_ID = 'continueAndShareResultsButton';
 
 export const getBulkResultingState = (state: BulkResultingFeatureState) => state.bulkResulting;
 
@@ -166,4 +176,59 @@ export const getBulkResultingVM = createSelector(
     hasSearched,
     searchErrorMessage
   })
+);
+
+export const getBulkAttendanceType = createSelector(
+  getBulkResultingState,
+  state => state?.attendanceType ?? DEFAULT_BULK_ATTENDANCE_TYPE
+);
+
+export const getBulkId = createSelector(getBulkResultingState, state => state?.bulkId ?? null);
+
+export const getSubmitStatus = createSelector(
+  getBulkResultingState,
+  (state): BulkSubmitStatus => state?.submitStatus ?? 'idle'
+);
+
+export const getIsSubmitting = createSelector(getSubmitStatus, status => status === 'submitting');
+
+export const getSubmitError = createSelector(
+  getBulkResultingState,
+  state => state?.submitError ?? null
+);
+
+export const getBatchSubmitted = createSelector(
+  getBulkResultingState,
+  state => state?.batchSubmitted ?? null
+);
+
+// the saved results as the template lines sent with the batch, in the order they were added
+export const getBulkResultTemplate = createSelector(
+  getBulkResults,
+  (results): TemplateResultLine[] => toTemplateResultLines(results)
+);
+
+export const getBatchSubmission = createSelector(
+  getBulkId,
+  getBulkResultingFilters,
+  getSelectedHearingIds,
+  getBulkResultTemplate,
+  getBulkAttendanceType,
+  (bulkId, filterOptions, hearingIds, template, attendanceType): BatchSubmission | null =>
+    toBatchSubmission(bulkId, filterOptions, hearingIds, template, attendanceType)
+);
+
+export const getSubmitErrors = createSelector(
+  getSubmitError,
+  getMaxBatchSize,
+  getHearingsById,
+  getBulkResultTemplate,
+  (error, maxBatchSize, hearingsById, template): ValidationError[] => {
+    const message = toSubmitErrorMessage(error, {
+      maxBatchSize,
+      defendantName: hearingId => hearingsById[hearingId]?.defendantName,
+      template
+    });
+    return message ? [{ id: SUBMIT_BUTTON_ID, message }] : [];
+  }
 );

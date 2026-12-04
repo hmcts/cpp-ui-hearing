@@ -1,5 +1,5 @@
 import { AppState } from '../../core/reducers';
-import { BulkResultingState, DEFAULT_MAX_BATCH_SIZE } from '../model';
+import { BulkResultingState, DEFAULT_BULK_ATTENDANCE_TYPE, DEFAULT_MAX_BATCH_SIZE } from '../model';
 
 export const BULK_RESULTING_FEATURE_KEY = 'bulkResulting';
 
@@ -26,5 +26,11 @@ export const initialState: BulkResultingState = {
   resultDefinitionsDate: null,
   results: [],
   hasSearched: false,
-  searchError: null
+  searchError: null,
+  attendanceType: DEFAULT_BULK_ATTENDANCE_TYPE,
+  bulkId: null,
+  submitStatus: 'idle',
+  submitError: null,
+  batchSubmitted: null,
+  submittedResults: []
 };

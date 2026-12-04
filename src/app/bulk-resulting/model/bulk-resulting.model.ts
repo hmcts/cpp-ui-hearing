@@ -1,9 +1,17 @@
 import { OrganisationUnit } from '@cpp/reference-data';
+import { AttendanceTypeEnum } from '../../core/model/defendants-attendance';
 import {
   BulkResultDefinition,
   BulkResultDefinitionsStatus,
   BulkResultEntry
 } from './bulk-resulting-results.model';
+import {
+  BatchSubmitted,
+  BulkSubmittedResult,
+  BulkSubmitError,
+  BulkSubmitStatus,
+  BulkTemplateProblem
+} from './bulk-resulting-submission.model';
 
 export type BulkResultingSessionType = 'ANY' | 'AM' | 'PM' | 'AD';
 
@@ -91,6 +99,16 @@ export interface BulkResultingState {
   results: BulkResultEntry[];
   hasSearched: boolean;
   searchError: BulkResultingSearchError | null;
+  // the attendance recorded for every selected case (CRA-398)
+  attendanceType: AttendanceTypeEnum;
+  // made on reaching the warning screen, kept for a resend and cleared by any change to the
+  // cases, results or attendance (POST /bulkresulting/batches)
+  bulkId: string | null;
+  submitStatus: BulkSubmitStatus;
+  submitError: BulkSubmitError | null;
+  batchSubmitted: BatchSubmitted | null;
+  // the results of the accepted batch, for Results submitted (CRA-399)
+  submittedResults: BulkSubmittedResult[];
 }
 
 // GET /bulkresulting/hearings response, contract 0.2.0 (HearingSearchResponse)
@@ -162,4 +180,8 @@ export interface BulkResultingProblem {
   status?: number;
   detail?: string;
   code?: string;
+  // POST /bulkresulting/batches: HearingCheckProblem and NoHearingsTakenProblem
+  hearingIds?: string[];
+  // POST /bulkresulting/batches: TemplateRefusalProblem
+  templateProblems?: BulkTemplateProblem[];
 }

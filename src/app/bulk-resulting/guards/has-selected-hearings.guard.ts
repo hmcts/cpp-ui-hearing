@@ -5,8 +5,7 @@ import { Observable } from 'rxjs';
 import { map, take } from 'rxjs/operators';
 import { BulkResultingFeatureState } from '../state/bulk-resulting.state';
 import { getSelectedHearingIds } from '../state/selectors';
-
-export const BULK_RESULTING_SEARCH_PATH = '/bulk-resulting';
+import { BULK_RESULTING_SEARCH_PATH } from '../bulk-resulting.paths';
 
 /**
  * Nothing is kept across a page refresh, so a later step opened without any selected

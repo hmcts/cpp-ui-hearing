@@ -1,0 +1,66 @@
+<pdk-grid container>
+  <pdk-grid two-thirds>
+    <a pdk-link href="javascript:void(0)" (click)="onBack()" data-test-id="backLink"
+      >&lsaquo; Back</a
+    >
+
+    <h1 pdk-typography="heading-large">Check your selection</h1>
+
+    @if (vm$ | async; as vm) {
+    <p pdk-typography="body" data-test-id="selectedCasesMessage">
+      These results will be applied to {{ vm.selectedCount }} selected {{ vm.selectedCasesNoun }}
+    </p>
+
+    <h2 pdk-typography="heading-medium">Result information</h2>
+
+    <dl pdk-summary-list data-test-id="checkResultsSummary">
+      @for (result of vm.results; track result.id) {
+      <div pdk-summary-list-item data-test-id="checkResultRow">
+        <dt pdk-summary-list-key data-test-id="checkResultLabel">
+          {{ result.label }} ({{ result.shortCode }})
+        </dt>
+        <dd pdk-summary-list-value>
+          @if (result.hasPrompts) {
+          <cpp-result-prompts-summary
+            data-test-id="checkResultPrompts"
+            [resultPrompts]="result.resultPrompts"
+            [inline]="false"
+            [highlighted]="false"
+          >
+          </cpp-result-prompts-summary>
+          } @else {
+          <span data-test-id="checkResultNoDetails">No details to enter</span>
+          }
+        </dd>
+      </div>
+      }
+    </dl>
+
+    <pdk-form-field
+      label="Defendant attendance"
+      labelType="medium"
+      hintText="This attendance is recorded for the defendant on every selected case, and replaces any attendance already recorded for the hearing date"
+    >
+      <pdk-radio-group
+        id="bulkAttendanceType"
+        name="bulkAttendanceType"
+        data-test-id="bulkAttendanceType"
+        [options]="attendanceOptions"
+        [ngModel]="vm.attendanceType"
+        (ngModelChange)="onAttendanceTypeChange($event)"
+      >
+      </pdk-radio-group>
+    </pdk-form-field>
+
+    <button
+      pdk-button
+      type="button"
+      pdk-margin-top="4"
+      data-test-id="saveAndShareButton"
+      (click)="onSaveAndShare()"
+    >
+      Save and share
+    </button>
+    }
+  </pdk-grid>
+</pdk-grid>

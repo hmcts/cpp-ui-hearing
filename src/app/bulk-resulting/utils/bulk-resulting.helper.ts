@@ -162,7 +162,7 @@ export function updateHearingsSelection(
   return Array.from(updatedSelection);
 }
 
-function toProblem(body: unknown): BulkResultingProblem | null {
+export function toProblem(body: unknown): BulkResultingProblem | null {
   if (body && typeof body === 'object') {
     return body as BulkResultingProblem;
   }

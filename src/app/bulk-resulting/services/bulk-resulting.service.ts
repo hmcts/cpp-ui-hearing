@@ -1,9 +1,12 @@
 import { Injectable } from '@angular/core';
-import { HttpParams } from '@angular/common/http';
+import { HttpHeaders, HttpParams } from '@angular/common/http';
 import { CppHttp } from '@cpp/core';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
+import { v4 as uuid } from 'uuid';
 import {
+  BatchSubmission,
+  BatchSubmitted,
   BULK_RESULT_DEFINITION_GROUP,
   BulkResultDefinition,
   BulkResultingConfig,
@@ -14,6 +17,8 @@ import {
 } from '../model';
 import { toSearchResult } from '../utils/bulk-resulting.helper';
 import { toBulkResultDefinitions } from '../utils/bulk-result-definitions.helper';
+
+const CLIENT_CORRELATION_ID_HEADER = 'CPPCLIENTCORRELATIONID';
 
 @Injectable({ providedIn: 'root' })
 export class BulkResultingService {
@@ -68,5 +73,20 @@ export class BulkResultingService {
           .set('resultDefinitionGroup', BULK_RESULT_DEFINITION_GROUP)
       })
       .pipe(map(toBulkResultDefinitions));
+  }
+
+  /**
+   * Submits a batch for bulk resulting. The service answers 202 at once and shares the
+   * results in the background. The command answers as text, so the body is parsed here.
+   */
+  submitBatch(submission: BatchSubmission): Observable<BatchSubmitted> {
+    return this.api
+      .command({
+        url: '/bulkresulting/batches',
+        requestType: 'application/json',
+        body: submission,
+        headers: new HttpHeaders().set(CLIENT_CORRELATION_ID_HEADER, uuid())
+      })
+      .pipe(map(response => JSON.parse(response.body) as BatchSubmitted));
   }
 }

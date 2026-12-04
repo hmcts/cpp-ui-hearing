@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
+import { Router } from '@angular/router';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
-import { catchError, map, mergeMap, switchMap, takeUntil } from 'rxjs/operators';
+import { catchError, exhaustMap, map, mergeMap, switchMap, takeUntil, tap } from 'rxjs/operators';
 import { of } from 'rxjs';
 import { NotepadParserService } from '../../../results/core/services/notepad-parser.service';
 import { BulkResultingActions } from '../actions';
@@ -13,6 +14,8 @@ import {
 } from '../../utils/bulk-result-definitions.helper';
 import { BULK_RESULT_HEARING_JURISDICTION } from '../../model';
 import { ParsedResult } from '../../../results/results.interfaces';
+import { toSubmitError } from '../../utils/bulk-result-submission.helper';
+import { BULK_RESULTING_SUBMITTED_PATH } from '../../bulk-resulting.paths';
 
 const isValidBatchSize = (maxBatchSize: unknown): maxBatchSize is number =>
   Number.isInteger(maxBatchSize) && (maxBatchSize as number) >= 1;
@@ -123,9 +126,35 @@ export class BulkResultingEffects {
     )
   );
 
+  // a second send while the first is unanswered is ignored; the button is disabled as well
+  submitBulkBatch$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(BulkResultingActions.submitBulkBatch),
+      exhaustMap(({ submission }) =>
+        this.bulkResultingService.submitBatch(submission).pipe(
+          map(batchSubmitted => BulkResultingActions.submitBulkBatchSuccess({ batchSubmitted })),
+          catchError((error: unknown) =>
+            of(BulkResultingActions.submitBulkBatchFailure({ error: toSubmitError(error) }))
+          )
+        )
+      )
+    )
+  );
+
+  // the results are shared in the background, so the user moves on straight away (CRA-399)
+  navigateOnBatchSubmitted$ = createEffect(
+    () =>
+      this.actions$.pipe(
+        ofType(BulkResultingActions.submitBulkBatchSuccess),
+        tap(() => this.router.navigate([BULK_RESULTING_SUBMITTED_PATH]))
+      ),
+    { dispatch: false }
+  );
+
   constructor(
     private actions$: Actions,
     private bulkResultingService: BulkResultingService,
-    private notepadParserService: NotepadParserService
+    private notepadParserService: NotepadParserService,
+    private router: Router
   ) {}
 }

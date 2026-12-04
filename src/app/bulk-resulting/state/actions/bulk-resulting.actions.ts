@@ -1,11 +1,15 @@
 import { createAction, props } from '@ngrx/store';
+import { AttendanceTypeEnum } from '../../../core/model/defendants-attendance';
 import { DraftResultPrompt } from '../../../results/results.interfaces';
 import {
+  BatchSubmission,
+  BatchSubmitted,
   BulkParsedResult,
   BulkResultDefinition,
   BulkResultingFilters,
   BulkResultingSearchError,
-  BulkResultingSearchResult
+  BulkResultingSearchResult,
+  BulkSubmitError
 } from '../../model';
 
 export const searchBulkResulting = createAction(
@@ -86,4 +90,30 @@ export const editBulkResult = createAction(
 export const deleteBulkResult = createAction(
   '[Bulk Resulting] Delete Result',
   props<{ resultId: string }>()
+);
+
+export const setBulkAttendanceType = createAction(
+  '[Bulk Resulting] Set Attendance Type',
+  props<{ attendanceType: AttendanceTypeEnum }>()
+);
+
+// gives the submission a bulkId unless it already has one, and clears an earlier refusal
+export const prepareBulkSubmission = createAction(
+  '[Bulk Resulting] Prepare Submission',
+  props<{ bulkId: string }>()
+);
+
+export const submitBulkBatch = createAction(
+  '[Bulk Resulting] Submit Batch',
+  props<{ submission: BatchSubmission }>()
+);
+
+export const submitBulkBatchSuccess = createAction(
+  '[Bulk Resulting] Submit Batch Success',
+  props<{ batchSubmitted: BatchSubmitted }>()
+);
+
+export const submitBulkBatchFailure = createAction(
+  '[Bulk Resulting] Submit Batch Failure',
+  props<{ error: BulkSubmitError }>()
 );
