@@ -1,5 +1,9 @@
 import { OrganisationUnit } from '@cpp/reference-data';
-import { ParsedResult } from '../../results/results.interfaces';
+import {
+  BulkResultDefinition,
+  BulkResultDefinitionsStatus,
+  BulkResultEntry
+} from './bulk-resulting-results.model';
 
 export type BulkResultingSessionType = 'ANY' | 'AM' | 'PM' | 'AD';
 
@@ -80,8 +84,11 @@ export interface BulkResultingState {
   inFlightCount: number;
   selectedHearingIds: string[];
   maxBatchSize: number;
-  parsedActionResult: ParsedResult | null;
-  parseActionError: string | null;
+  resultDefinitions: BulkResultDefinition[];
+  resultDefinitionsStatus: BulkResultDefinitionsStatus;
+  // the hearing date the result definitions were read for
+  resultDefinitionsDate: string | null;
+  results: BulkResultEntry[];
   hasSearched: boolean;
   searchError: BulkResultingSearchError | null;
 }

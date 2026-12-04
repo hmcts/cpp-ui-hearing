@@ -1,20 +1,23 @@
 import { Injectable } from '@angular/core';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
-import { catchError, map, switchMap, takeUntil } from 'rxjs/operators';
+import { catchError, map, mergeMap, switchMap, takeUntil } from 'rxjs/operators';
 import { of } from 'rxjs';
-import { getCPPDate } from '../../../core';
 import { NotepadParserService } from '../../../results/core/services/notepad-parser.service';
 import { BulkResultingActions } from '../actions';
 import { BulkResultingService } from '../../services/bulk-resulting.service';
 import { toSearchError } from '../../utils/bulk-resulting.helper';
+import {
+  BULK_RESULT_ERROR_MESSAGES,
+  toParsedResultError
+} from '../../utils/bulk-result-definitions.helper';
+import { BULK_RESULT_HEARING_JURISDICTION } from '../../model';
+import { ParsedResult } from '../../../results/results.interfaces';
 
 const isValidBatchSize = (maxBatchSize: unknown): maxBatchSize is number =>
   Number.isInteger(maxBatchSize) && (maxBatchSize as number) >= 1;
 
 @Injectable()
 export class BulkResultingEffects {
-  private readonly _cppDateUtil = getCPPDate();
-
   searchBulkResulting$ = createEffect(() =>
     this.actions$.pipe(
       ofType(BulkResultingActions.searchBulkResulting),
@@ -61,21 +64,58 @@ export class BulkResultingEffects {
     )
   );
 
-  parseActionCode$ = createEffect(() =>
+  loadBulkResultDefinitions$ = createEffect(() =>
     this.actions$.pipe(
-      ofType(BulkResultingActions.parseActionCode),
-      switchMap(({ actionCode }) => {
-        const orderedDate = this._cppDateUtil.format(new Date(), this._cppDateUtil.US_DATE_FORMAT);
+      ofType(BulkResultingActions.loadBulkResultDefinitions),
+      switchMap(({ hearingDate }) =>
+        this.bulkResultingService.getResultDefinitions(hearingDate).pipe(
+          map(resultDefinitions =>
+            BulkResultingActions.loadBulkResultDefinitionsSuccess({ resultDefinitions })
+          ),
+          catchError(() => of(BulkResultingActions.loadBulkResultDefinitionsFailure()))
+        )
+      )
+    )
+  );
 
-        return this.notepadParserService
-          .fetchParsedResultDefinition({ orderedDate, shortCode: actionCode })
+  // each result is parsed on its own, so adding one does not cancel another still loading
+  addBulkResult$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(BulkResultingActions.addBulkResult),
+      mergeMap(({ resultId, resultDefinition, orderedDate }) =>
+        this.notepadParserService
+          .fetchParsedResultDefinition(
+            { orderedDate, shortCode: resultDefinition.shortCode },
+            BULK_RESULT_HEARING_JURISDICTION
+          )
           .pipe(
-            map(parsedResult => BulkResultingActions.parseActionCodeSuccess({ parsedResult })),
-            catchError((error: Error) =>
-              of(BulkResultingActions.parseActionCodeFailure({ error: error.message }))
+            map((parsedResult: ParsedResult) => {
+              // the parser reads the short code as free text, so it can resolve another result
+              if (
+                !parsedResult ||
+                !('resultDefinitionId' in parsedResult) ||
+                parsedResult.resultDefinitionId !== resultDefinition.id
+              ) {
+                return BulkResultingActions.parseBulkResultFailure({
+                  resultId,
+                  errorMessage: BULK_RESULT_ERROR_MESSAGES.NOT_FOUND
+                });
+              }
+              const errorMessage = toParsedResultError(parsedResult);
+              return errorMessage
+                ? BulkResultingActions.parseBulkResultFailure({ resultId, errorMessage })
+                : BulkResultingActions.parseBulkResultSuccess({ resultId, parsedResult });
+            }),
+            catchError(() =>
+              of(
+                BulkResultingActions.parseBulkResultFailure({
+                  resultId,
+                  errorMessage: BULK_RESULT_ERROR_MESSAGES.UNAVAILABLE
+                })
+              )
             )
-          );
-      })
+          )
+      )
     )
   );
 

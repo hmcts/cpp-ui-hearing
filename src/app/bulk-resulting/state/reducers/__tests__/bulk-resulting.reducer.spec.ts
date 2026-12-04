@@ -2,11 +2,17 @@ import { bulkResultingReducer } from '../bulk-resulting.reducer';
 import { BulkResultingActions } from '../../actions';
 import { initialState } from '../../bulk-resulting.state';
 import {
+  BulkResultDefinition,
   BulkResultingHearing,
   BulkResultingSearchResult,
+  BulkResultingState,
   DEFAULT_MAX_BATCH_SIZE
 } from '../../../model';
-import { ResolvedParsedResult } from '../../../../results/results.interfaces';
+import {
+  DraftResultPrompt,
+  PromptChoice,
+  ResolvedParsedResult
+} from '../../../../results/results.interfaces';
 
 const hearing = { id: '1' } as BulkResultingHearing;
 
@@ -388,34 +394,221 @@ describe('bulkResultingReducer', () => {
       expect(state.maxBatchSize).toBe(3);
     });
   });
+});
 
-  it('should store the parsed result on parseActionCodeSuccess', () => {
-    const parsedResult = { resultDefinitionId: '1', label: 'NBWT' } as ResolvedParsedResult;
-    const state = bulkResultingReducer(
-      initialState,
-      BulkResultingActions.parseActionCodeSuccess({ parsedResult })
+describe('bulkResultingReducer results', () => {
+  const nbwt: BulkResultDefinition = { id: 'def-nbwt', shortCode: 'NBWT', label: 'Warrant' };
+  const textResult: BulkResultDefinition = { id: 'def-text', shortCode: 'TEXT', label: 'Text' };
+  const promptChoice = { promptRef: 'courthouse', type: 'FIXL' } as PromptChoice;
+  const parsedNbwt = {
+    resultDefinitionId: 'def-nbwt',
+    shortCode: 'NBWT',
+    label: 'Warrant not backed for bail',
+    promptChoices: [promptChoice],
+    resolvedResultPrompts: []
+  } as unknown as ResolvedParsedResult;
+  const prompts = [{ promptRef: 'courthouse', value: 'Court' } as DraftResultPrompt];
+
+  const add = (state: BulkResultingState, resultId: string, resultDefinition = nbwt) =>
+    bulkResultingReducer(
+      state,
+      BulkResultingActions.addBulkResult({
+        resultId,
+        resultDefinition,
+        orderedDate: '2024-08-13'
+      })
     );
-    expect(state.parsedActionResult).toEqual(parsedResult);
+
+  const addParsed = (state: BulkResultingState, resultId: string) =>
+    bulkResultingReducer(
+      add(state, resultId),
+      BulkResultingActions.parseBulkResultSuccess({ resultId, parsedResult: parsedNbwt })
+    );
+
+  it('should start with no results and no result definitions', () => {
+    expect(initialState.results).toEqual([]);
+    expect(initialState.resultDefinitions).toEqual([]);
+    expect(initialState.resultDefinitionsStatus).toBe('idle');
   });
 
-  it('should store the error on parseActionCodeFailure', () => {
-    const state = bulkResultingReducer(
+  it('should store the result definitions once loaded', () => {
+    const loading = bulkResultingReducer(
       initialState,
-      BulkResultingActions.parseActionCodeFailure({ error: 'parse failed' })
+      BulkResultingActions.loadBulkResultDefinitions({ hearingDate: '2024-08-13' })
     );
-    expect(state.parseActionError).toBe('parse failed');
+    expect(loading.resultDefinitionsStatus).toBe('loading');
+    expect(loading.resultDefinitionsDate).toBe('2024-08-13');
+
+    const loaded = bulkResultingReducer(
+      loading,
+      BulkResultingActions.loadBulkResultDefinitionsSuccess({ resultDefinitions: [nbwt] })
+    );
+    expect(loaded.resultDefinitions).toEqual([nbwt]);
+    expect(loaded.resultDefinitionsStatus).toBe('loaded');
   });
 
-  it('should reset parsedActionResult and parseActionError on parseActionCode', () => {
-    const erroredState = bulkResultingReducer(
+  it('should mark the result definitions as failed when they cannot be read', () => {
+    const state = bulkResultingReducer(
       initialState,
-      BulkResultingActions.parseActionCodeFailure({ error: 'parse failed' })
+      BulkResultingActions.loadBulkResultDefinitionsFailure()
+    );
+    expect(state.resultDefinitions).toEqual([]);
+    expect(state.resultDefinitionsStatus).toBe('failed');
+  });
+
+  it('should add a result as loading while its prompts are read', () => {
+    const state = add(initialState, 'r1');
+    expect(state.results).toEqual([
+      {
+        id: 'r1',
+        shortCode: 'NBWT',
+        label: 'Warrant',
+        status: 'loading',
+        parsedResult: null,
+        resultPrompts: [],
+        errorMessage: null
+      }
+    ]);
+  });
+
+  it('should keep several results in the order they were added', () => {
+    const state = add(add(initialState, 'r1'), 'r2', textResult);
+    expect(state.results.map(r => r.id)).toEqual(['r1', 'r2']);
+  });
+
+  it('should leave a parsed result with prompts unsaved until its details are saved', () => {
+    const state = addParsed(initialState, 'r1');
+    expect(state.results[0]).toEqual(
+      expect.objectContaining({
+        status: 'unsaved',
+        parsedResult: parsedNbwt,
+        label: 'Warrant not backed for bail',
+        resultPrompts: []
+      })
+    );
+  });
+
+  it('should treat a parsed result without prompts as saved', () => {
+    const state = bulkResultingReducer(
+      add(initialState, 'r1'),
+      BulkResultingActions.parseBulkResultSuccess({
+        resultId: 'r1',
+        parsedResult: { ...parsedNbwt, promptChoices: [] }
+      })
+    );
+    expect(state.results[0].status).toBe('saved');
+  });
+
+  it('should mark a result as failed with the reason', () => {
+    const state = bulkResultingReducer(
+      add(initialState, 'r1'),
+      BulkResultingActions.parseBulkResultFailure({ resultId: 'r1', errorMessage: 'cannot use' })
+    );
+    expect(state.results[0]).toEqual(
+      expect.objectContaining({ status: 'failed', errorMessage: 'cannot use', parsedResult: null })
+    );
+  });
+
+  it('should ignore the parse answer for a result deleted while it was loading', () => {
+    const deleted = bulkResultingReducer(
+      add(initialState, 'r1'),
+      BulkResultingActions.deleteBulkResult({ resultId: 'r1' })
     );
     const state = bulkResultingReducer(
-      erroredState,
-      BulkResultingActions.parseActionCode({ actionCode: 'NBWT' })
+      deleted,
+      BulkResultingActions.parseBulkResultSuccess({ resultId: 'r1', parsedResult: parsedNbwt })
     );
-    expect(state.parsedActionResult).toBeNull();
-    expect(state.parseActionError).toBeNull();
+    expect(state.results).toEqual([]);
+    expect(state).toBe(deleted);
+  });
+
+  it('should save the prompt values of a result', () => {
+    const state = bulkResultingReducer(
+      addParsed(initialState, 'r1'),
+      BulkResultingActions.saveBulkResultPrompts({ resultId: 'r1', resultPrompts: prompts })
+    );
+    expect(state.results[0]).toEqual(
+      expect.objectContaining({ status: 'saved', resultPrompts: prompts })
+    );
+  });
+
+  it('should not save prompt values for a result that has not been parsed', () => {
+    const state = bulkResultingReducer(
+      add(initialState, 'r1'),
+      BulkResultingActions.saveBulkResultPrompts({ resultId: 'r1', resultPrompts: prompts })
+    );
+    expect(state.results[0].status).toBe('loading');
+  });
+
+  it('should reopen a saved result for change, keeping its values', () => {
+    const saved = bulkResultingReducer(
+      addParsed(initialState, 'r1'),
+      BulkResultingActions.saveBulkResultPrompts({ resultId: 'r1', resultPrompts: prompts })
+    );
+    const state = bulkResultingReducer(
+      saved,
+      BulkResultingActions.editBulkResult({ resultId: 'r1' })
+    );
+    expect(state.results[0]).toEqual(
+      expect.objectContaining({ status: 'unsaved', resultPrompts: prompts })
+    );
+  });
+
+  it('should delete only the result asked for (CRA-397 AC3)', () => {
+    const state = bulkResultingReducer(
+      add(add(initialState, 'r1'), 'r2', textResult),
+      BulkResultingActions.deleteBulkResult({ resultId: 'r1' })
+    );
+    expect(state.results.map(r => r.id)).toEqual(['r2']);
+  });
+
+  it('should keep the results when a case is removed from the selection (CRA-397 AC2)', () => {
+    const selected = bulkResultingReducer(
+      addParsed(initialState, 'r1'),
+      BulkResultingActions.setHearingsSelection({ hearingIds: ['1', '2'], selected: true })
+    );
+    const state = bulkResultingReducer(
+      selected,
+      BulkResultingActions.setHearingsSelection({ hearingIds: ['1'], selected: false })
+    );
+    expect(state.selectedHearingIds).toEqual(['2']);
+    expect(state.results).toEqual(selected.results);
+  });
+
+  it('should keep the results when the search screen refreshes the last search', () => {
+    const state = bulkResultingReducer(
+      addParsed(initialState, 'r1'),
+      BulkResultingActions.searchBulkResultingSuccess({
+        result: result([hearing]),
+        resetSelection: false
+      })
+    );
+    expect(state.results).toHaveLength(1);
+  });
+
+  it('should clear the results and result definitions on a new search', () => {
+    const loaded = bulkResultingReducer(
+      bulkResultingReducer(
+        addParsed(initialState, 'r1'),
+        BulkResultingActions.loadBulkResultDefinitions({ hearingDate: '2024-08-13' })
+      ),
+      BulkResultingActions.loadBulkResultDefinitionsSuccess({ resultDefinitions: [nbwt] })
+    );
+    const state = bulkResultingReducer(
+      loaded,
+      BulkResultingActions.searchBulkResultingSuccess({ result: result([hearing]) })
+    );
+    expect(state.results).toEqual([]);
+    expect(state.resultDefinitions).toEqual([]);
+    expect(state.resultDefinitionsStatus).toBe('idle');
+    expect(state.resultDefinitionsDate).toBeNull();
+  });
+
+  it('should clear the results on reset', () => {
+    const state = bulkResultingReducer(
+      addParsed(initialState, 'r1'),
+      BulkResultingActions.resetBulkResulting()
+    );
+    expect(state.results).toEqual([]);
   });
 });

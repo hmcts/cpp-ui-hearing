@@ -3,21 +3,19 @@ import {
   getSelectedHearings,
   getBulkResultingVM,
   getHasSearched,
-  getParsedActionResult,
-  getParseActionError,
-  getParsedActionPrompts,
+  getBulkResultDefinitions,
+  getBulkResultDefinitionsStatus,
+  getBulkResults,
+  getCanContinueWithResults,
+  getSearchedHearingDate,
   getInFlightCount,
   getMaxBatchSize,
-  getSearchErrorMessage
+  getSearchErrorMessage,
+  getShouldLoadBulkResultDefinitions
 } from '../bulk-resulting.selectors';
 import { SEARCH_ERROR_MESSAGES } from '../../../utils/bulk-resulting.helper';
 import { BulkResultingFeatureState } from '../../bulk-resulting.state';
-import { BulkResultingHearing } from '../../../model';
-import {
-  DraftResultPrompt,
-  PromptChoice,
-  ResolvedParsedResult
-} from '../../../../results/results.interfaces';
+import { BulkResultEntry, BulkResultingHearing } from '../../../model';
 
 describe('bulkResultingSelectors', () => {
   const hearing = {
@@ -27,8 +25,6 @@ describe('bulkResultingSelectors', () => {
     courtRoomName: 'Courtroom 1',
     failedToShare: false
   } as BulkResultingHearing;
-
-  const parsedResult = { resultDefinitionId: '1', label: 'NBWT' } as ResolvedParsedResult;
 
   const state = {
     bulkResulting: {
@@ -40,8 +36,7 @@ describe('bulkResultingSelectors', () => {
       inFlightCount: 3,
       selectedHearingIds: ['1'],
       maxBatchSize: 50,
-      parsedActionResult: parsedResult,
-      parseActionError: 'parse failed',
+      results: [],
       hasSearched: true,
       searchError: null
     }
@@ -153,48 +148,92 @@ describe('bulkResultingSelectors', () => {
     expect(vm.maxBatchSize).toBe(100);
   });
 
-  it('should get the parsed action result', () => {
-    expect(getParsedActionResult(state)).toEqual(parsedResult);
-  });
+  describe('results', () => {
+    const entry = (id: string, status: BulkResultEntry['status']): BulkResultEntry => ({
+      id,
+      shortCode: 'NBWT',
+      label: 'Warrant',
+      status,
+      parsedResult: null,
+      resultPrompts: [],
+      errorMessage: null
+    });
+    const withResults = (results: BulkResultEntry[]) =>
+      ({
+        bulkResulting: { ...state.bulkResulting, results }
+      } as unknown as BulkResultingFeatureState);
 
-  it('should get the parse action error', () => {
-    expect(getParseActionError(state)).toBe('parse failed');
-  });
+    it('should get the searched hearing date', () => {
+      const dated = {
+        bulkResulting: { ...state.bulkResulting, filterOptions: { hearingDate: '2024-08-13' } }
+      } as unknown as BulkResultingFeatureState;
+      expect(getSearchedHearingDate(dated)).toBe('2024-08-13');
+      expect(getSearchedHearingDate(state)).toBeNull();
+    });
 
-  it('should get the promptChoices and resultPrompts from a resolved parsed result', () => {
-    const promptChoices = [{ promptRef: 'ref-1', type: 'TXT' }] as PromptChoice[];
-    const resolvedResultPrompts = [
-      { promptRef: 'ref-1', value: 'some value' }
-    ] as DraftResultPrompt[];
-    const resolvedState = {
-      bulkResulting: {
-        ...state.bulkResulting,
-        parsedActionResult: {
-          resultDefinitionId: '1',
-          label: 'NBWT',
-          promptChoices,
-          resolvedResultPrompts
+    it('should get the result definitions and their status', () => {
+      const resultDefinitions = [{ id: 'd1', shortCode: 'NBWT', label: 'Warrant' }];
+      const loaded = {
+        bulkResulting: {
+          ...state.bulkResulting,
+          resultDefinitions,
+          resultDefinitionsStatus: 'loaded'
         }
-      }
-    } as unknown as BulkResultingFeatureState;
-
-    expect(getParsedActionPrompts(resolvedState)).toEqual({
-      promptChoices,
-      resultPrompts: resolvedResultPrompts
+      } as unknown as BulkResultingFeatureState;
+      expect(getBulkResultDefinitions(loaded)).toEqual(resultDefinitions);
+      expect(getBulkResultDefinitionsStatus(loaded)).toBe('loaded');
+      expect(getBulkResultDefinitionsStatus({} as BulkResultingFeatureState)).toBe('idle');
     });
-  });
 
-  it('should return empty promptChoices and resultPrompts when the parsed result is unresolved', () => {
-    const unresolvedState = {
-      bulkResulting: {
-        ...state.bulkResulting,
-        parsedActionResult: { originalText: 'NBWT', unresolvedParts: [] }
+    it.each([
+      ['idle', null, true],
+      ['loading', '2024-08-13', false],
+      ['loaded', '2024-08-13', false],
+      ['failed', '2024-08-13', true],
+      ['loaded', '2024-08-12', true],
+      ['loading', '2024-08-12', true]
+    ])(
+      'should read the result definitions when %p for %p: %p',
+      (resultDefinitionsStatus, resultDefinitionsDate, expected) => {
+        const withDefinitions = {
+          bulkResulting: {
+            ...state.bulkResulting,
+            filterOptions: { hearingDate: '2024-08-13' },
+            resultDefinitionsStatus,
+            resultDefinitionsDate
+          }
+        } as unknown as BulkResultingFeatureState;
+        expect(getShouldLoadBulkResultDefinitions(withDefinitions)).toBe(expected);
       }
-    } as unknown as BulkResultingFeatureState;
+    );
 
-    expect(getParsedActionPrompts(unresolvedState)).toEqual({
-      promptChoices: [],
-      resultPrompts: []
+    it('should not read the result definitions without a hearing date', () => {
+      expect(getShouldLoadBulkResultDefinitions(state)).toBe(false);
     });
+
+    it('should get the results', () => {
+      const results = [entry('r1', 'saved')];
+      expect(getBulkResults(withResults(results))).toEqual(results);
+      expect(getBulkResults({} as BulkResultingFeatureState)).toEqual([]);
+    });
+
+    it('should not allow Continue before a result is entered', () => {
+      expect(getCanContinueWithResults(withResults([]))).toBe(false);
+    });
+
+    it('should allow Continue once every result is saved', () => {
+      expect(
+        getCanContinueWithResults(withResults([entry('r1', 'saved'), entry('r2', 'saved')]))
+      ).toBe(true);
+    });
+
+    it.each(['unsaved', 'loading', 'failed'] as const)(
+      'should not allow Continue while a result is %s',
+      status => {
+        expect(
+          getCanContinueWithResults(withResults([entry('r1', 'saved'), entry('r2', status)]))
+        ).toBe(false);
+      }
+    );
   });
 });

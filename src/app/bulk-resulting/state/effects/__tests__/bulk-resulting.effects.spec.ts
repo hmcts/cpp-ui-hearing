@@ -9,15 +9,24 @@ import { BulkResultingService } from '../../../services/bulk-resulting.service';
 import { NotepadParserService } from '../../../../results/core/services/notepad-parser.service';
 import { BulkResultingHearing, BulkResultingSearchResult } from '../../../model';
 import { ResolvedParsedResult } from '../../../../results/results.interfaces';
+import { BULK_RESULT_ERROR_MESSAGES } from '../../../utils/bulk-result-definitions.helper';
 
 describe('BulkResultingEffects', () => {
   let actions$: Observable<Action>;
   let effects: BulkResultingEffects;
-  let bulkResultingService: { getHearings: jest.Mock; getConfig: jest.Mock };
+  let bulkResultingService: {
+    getHearings: jest.Mock;
+    getConfig: jest.Mock;
+    getResultDefinitions: jest.Mock;
+  };
   let notepadParserService: { fetchParsedResultDefinition: jest.Mock };
 
   beforeEach(() => {
-    bulkResultingService = { getHearings: jest.fn(), getConfig: jest.fn() };
+    bulkResultingService = {
+      getHearings: jest.fn(),
+      getConfig: jest.fn(),
+      getResultDefinitions: jest.fn()
+    };
     notepadParserService = { fetchParsedResultDefinition: jest.fn() };
     TestBed.configureTestingModule({
       providers: [
@@ -157,28 +166,149 @@ describe('BulkResultingEffects', () => {
     }
   );
 
-  it('should dispatch parseActionCodeSuccess with the parsed result returned by the service', done => {
-    const parsedResult = { resultDefinitionId: '1', label: 'NBWT' } as ResolvedParsedResult;
-    notepadParserService.fetchParsedResultDefinition.mockReturnValue(of(parsedResult));
-    actions$ = of(BulkResultingActions.parseActionCode({ actionCode: 'NBWT' }));
+  describe('result definitions', () => {
+    const resultDefinitions = [{ id: 'd1', shortCode: 'NBWT', label: 'Warrant' }];
 
-    effects.parseActionCode$.subscribe(action => {
-      expect(action).toEqual(BulkResultingActions.parseActionCodeSuccess({ parsedResult }));
-      done();
+    it('should read the result definitions for the hearing date', () => {
+      bulkResultingService.getResultDefinitions.mockReturnValue(of(resultDefinitions));
+      actions$ = of(BulkResultingActions.loadBulkResultDefinitions({ hearingDate: '2024-08-13' }));
+      const emitted: Action[] = [];
+
+      effects.loadBulkResultDefinitions$.subscribe(action => emitted.push(action));
+
+      expect(bulkResultingService.getResultDefinitions).toHaveBeenCalledWith('2024-08-13');
+      expect(emitted).toEqual([
+        BulkResultingActions.loadBulkResultDefinitionsSuccess({ resultDefinitions })
+      ]);
+    });
+
+    it('should report a failure when the result definitions cannot be read', () => {
+      bulkResultingService.getResultDefinitions.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 500 }))
+      );
+      actions$ = of(BulkResultingActions.loadBulkResultDefinitions({ hearingDate: '2024-08-13' }));
+      const emitted: Action[] = [];
+
+      effects.loadBulkResultDefinitions$.subscribe(action => emitted.push(action));
+
+      expect(emitted).toEqual([BulkResultingActions.loadBulkResultDefinitionsFailure()]);
     });
   });
 
-  it('should dispatch parseActionCodeFailure when the service errors', done => {
-    notepadParserService.fetchParsedResultDefinition.mockReturnValue(
-      throwError(() => new Error('parse failed'))
-    );
-    actions$ = of(BulkResultingActions.parseActionCode({ actionCode: 'NBWT' }));
+  describe('adding a result', () => {
+    const resultDefinition = { id: 'd1', shortCode: 'NBWT', label: 'Warrant' };
+    const addAction = BulkResultingActions.addBulkResult({
+      resultId: 'r1',
+      resultDefinition,
+      orderedDate: '2024-08-13'
+    });
+    const parsedResult = {
+      resultDefinitionId: 'd1',
+      shortCode: 'NBWT',
+      label: 'Warrant',
+      promptChoices: [],
+      resolvedResultPrompts: []
+    } as unknown as ResolvedParsedResult;
 
-    effects.parseActionCode$.subscribe(action => {
-      expect(action).toEqual(
-        BulkResultingActions.parseActionCodeFailure({ error: 'parse failed' })
+    const run = () => {
+      const emitted: Action[] = [];
+      effects.addBulkResult$.subscribe(action => emitted.push(action));
+      return emitted;
+    };
+
+    it('should parse the result for the hearing date in the magistrates jurisdiction', () => {
+      notepadParserService.fetchParsedResultDefinition.mockReturnValue(of(parsedResult));
+      actions$ = of(addAction);
+
+      expect(run()).toEqual([
+        BulkResultingActions.parseBulkResultSuccess({ resultId: 'r1', parsedResult })
+      ]);
+      expect(notepadParserService.fetchParsedResultDefinition).toHaveBeenCalledWith(
+        { orderedDate: '2024-08-13', shortCode: 'NBWT' },
+        'MAGISTRATES'
       );
-      done();
+    });
+
+    it('should refuse a result that needs a mandatory child result', () => {
+      notepadParserService.fetchParsedResultDefinition.mockReturnValue(
+        of({
+          ...parsedResult,
+          childResultDefinitions: [{ code: 'c', shortCode: 'NHMC', ruleType: 'mandatory' }]
+        })
+      );
+      actions$ = of(addAction);
+
+      expect(run()).toEqual([
+        BulkResultingActions.parseBulkResultFailure({
+          resultId: 'r1',
+          errorMessage: BULK_RESULT_ERROR_MESSAGES.NEEDS_CHILD_RESULT
+        })
+      ]);
+    });
+
+    it('should refuse a short code that reference data does not resolve', () => {
+      notepadParserService.fetchParsedResultDefinition.mockReturnValue(
+        of({ originalText: 'NBWT', unresolvedParts: [] })
+      );
+      actions$ = of(addAction);
+
+      expect(run()).toEqual([
+        BulkResultingActions.parseBulkResultFailure({
+          resultId: 'r1',
+          errorMessage: BULK_RESULT_ERROR_MESSAGES.NOT_FOUND
+        })
+      ]);
+    });
+
+    it('should refuse a result the parser resolves to another result definition', () => {
+      notepadParserService.fetchParsedResultDefinition.mockReturnValue(
+        of({ ...parsedResult, resultDefinitionId: 'other', label: 'Another result' })
+      );
+      actions$ = of(addAction);
+
+      expect(run()).toEqual([
+        BulkResultingActions.parseBulkResultFailure({
+          resultId: 'r1',
+          errorMessage: BULK_RESULT_ERROR_MESSAGES.NOT_FOUND
+        })
+      ]);
+    });
+
+    it('should report the service as unavailable when the parse fails', () => {
+      notepadParserService.fetchParsedResultDefinition.mockReturnValue(
+        throwError(() => new Error('parse failed'))
+      );
+      actions$ = of(addAction);
+
+      expect(run()).toEqual([
+        BulkResultingActions.parseBulkResultFailure({
+          resultId: 'r1',
+          errorMessage: BULK_RESULT_ERROR_MESSAGES.UNAVAILABLE
+        })
+      ]);
+    });
+
+    it('should parse each result added without cancelling one still loading', () => {
+      const first = new Subject<ResolvedParsedResult>();
+      const second = new Subject<ResolvedParsedResult>();
+      notepadParserService.fetchParsedResultDefinition
+        .mockReturnValueOnce(first)
+        .mockReturnValueOnce(second);
+      const secondAdd = BulkResultingActions.addBulkResult({
+        resultId: 'r2',
+        resultDefinition: { id: 'd2', shortCode: 'TEXT', label: 'Text' },
+        orderedDate: '2024-08-13'
+      });
+      actions$ = of(addAction, secondAdd);
+      const emitted = run();
+
+      second.next({ ...parsedResult, resultDefinitionId: 'd2', shortCode: 'TEXT' });
+      first.next(parsedResult);
+
+      expect(emitted.map(action => (action as unknown as { resultId: string }).resultId)).toEqual([
+        'r2',
+        'r1'
+      ]);
     });
   });
 });

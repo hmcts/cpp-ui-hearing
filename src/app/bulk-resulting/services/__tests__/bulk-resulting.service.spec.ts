@@ -111,4 +111,50 @@ describe('BulkResultingService', () => {
       done();
     });
   });
+
+  it('should read the bulk results for the hearing date from reference data, filtered by group', done => {
+    query.mockReturnValue(
+      of({
+        resultDefinitions: [
+          {
+            id: '1',
+            shortCode: 'WDN',
+            label: 'Warrant withdrawn',
+            resultDefinitionGroup: 'Enforcement, BulkResulting'
+          },
+          {
+            id: '2',
+            shortCode: 'AECB',
+            label: 'Adjournment',
+            resultDefinitionGroup: 'Enforcement,BulkResulting'
+          },
+          {
+            id: '3',
+            shortCode: 'AEC',
+            label: 'Adjournment (enforcement case)',
+            resultDefinitionGroup: 'Enforcement'
+          },
+          {
+            id: '4',
+            shortCode: 'ACNOTE',
+            label: 'Accounts note',
+            resultDefinitionGroup: 'bulkresulting'
+          }
+        ]
+      })
+    );
+
+    service.getResultDefinitions('2024-08-13').subscribe(resultDefinitions => {
+      const [{ url, requestType, params }] = query.mock.calls[0];
+      expect(url).toBe('/referencedata-query-api/query/api/rest/referencedata/result-definitions');
+      expect(requestType).toBe('application/vnd.referencedata.query-result-definitions+json');
+      expect((params as HttpParams).get('on')).toBe('2024-08-13');
+      expect((params as HttpParams).get('resultDefinitionGroup')).toBe('BulkResulting');
+      expect(resultDefinitions).toEqual([
+        { id: '4', shortCode: 'ACNOTE', label: 'Accounts note' },
+        { id: '1', shortCode: 'WDN', label: 'Warrant withdrawn' }
+      ]);
+      done();
+    });
+  });
 });

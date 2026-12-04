@@ -4,12 +4,16 @@ import { CppHttp } from '@cpp/core';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import {
+  BULK_RESULT_DEFINITION_GROUP,
+  BulkResultDefinition,
   BulkResultingConfig,
   BulkResultingFilters,
   BulkResultingHearingsResponse,
-  BulkResultingSearchResult
+  BulkResultingSearchResult,
+  ReferenceDataResultDefinitionsResponse
 } from '../model';
 import { toSearchResult } from '../utils/bulk-resulting.helper';
+import { toBulkResultDefinitions } from '../utils/bulk-result-definitions.helper';
 
 @Injectable({ providedIn: 'root' })
 export class BulkResultingService {
@@ -47,5 +51,22 @@ export class BulkResultingService {
       url: '/bulkresulting/config',
       requestType: 'application/json'
     });
+  }
+
+  /**
+   * The results that can be applied in bulk on the hearing date. Reference data filters on
+   * the result definition group; the same rule is applied here, so a reference data
+   * release without the filter does not offer every result. AECB is left out (CRA-416).
+   */
+  getResultDefinitions(hearingDate: string): Observable<BulkResultDefinition[]> {
+    return this.api
+      .query<ReferenceDataResultDefinitionsResponse>({
+        url: '/referencedata-query-api/query/api/rest/referencedata/result-definitions',
+        requestType: 'application/vnd.referencedata.query-result-definitions+json',
+        params: new HttpParams()
+          .set('on', hearingDate)
+          .set('resultDefinitionGroup', BULK_RESULT_DEFINITION_GROUP)
+      })
+      .pipe(map(toBulkResultDefinitions));
   }
 }

@@ -1,5 +1,10 @@
 <pdk-grid container>
   <pdk-grid full>
+    @if (validationErrors.length) {
+    <pdk-error-summary data-test-id="resultErrorSummary" [errors]="validationErrors">
+    </pdk-error-summary>
+    }
+
     <a pdk-link href="javascript:void(0)" (click)="onBack()" data-test-id="backLink"
       >&lsaquo; Back</a
     >
@@ -36,14 +41,21 @@
           @for (column of columnConfig; track column.key) {
           <td pdk-table-cell>
             @if (column.key === 'dateOfBirth') { @if (hearing.dateOfBirth) { {{ hearing.dateOfBirth
-            | date: 'dd MMMM yyyy' }} } @else { - } } @else if (column.key === 'urn') {
+            | date: 'dd MMMM yyyy' }} } @else { - } } @else if (column.key === 'urn') { @if
+            (hearing.urn) {
             <span pdk-link>{{ hearing.urn }}</span>
-            } @else if (column.key === 'offences') { {{ hearing.offences.join(', ') }} } @else { {{
-            hearing[column.key] || '-' }} }
+            } @else { - } } @else if (column.key === 'offences') { {{ hearing.offences.length ?
+            hearing.offences.join(', ') : '-' }} } @else { {{ hearing[column.key] || '-' }} }
           </td>
           }
           <td pdk-table-cell>
-            <a pdk-link href="javascript:void(0)" (click)="onRemoveHearing(hearing.id)">Remove</a>
+            <a
+              pdk-link
+              href="javascript:void(0)"
+              data-test-id="removeHearingLink"
+              (click)="onRemoveHearing(hearing.id)"
+              >Remove<span pdk-visually-hidden> {{ hearing.defendantName }}</span></a
+            >
           </td>
         </tr>
         } }
@@ -60,32 +72,50 @@
       (pageChange)="onPageChange($event)"
     >
     </pdk-pagination>
-    }
+    } }
 
     <h2 pdk-typography="heading-medium" pdk-margin-top="6">Result information</h2>
 
-    <pdk-form-field
-      label="Select result"
-      labelType="small"
-      hintText="Start typing to view results you can apply"
+    @if (resultsVM$ | async; as resultsVM) { @for (result of resultsVM.results; track result.id) {
+    <bulk-result-entry
+      [result]="result"
+      [orderedDate]="resultsVM.hearingDate"
+      [autoFocus]="result.id === focusResultId"
+      (savePrompts)="onSaveResultPrompts(result.id, $event)"
+      (editPrompts)="onEditResult(result.id)"
+      (deleteResult)="onDeleteResult(result.id)"
+      (errors)="onResultErrors(result.id, $event)"
     >
-      <pdk-select
-        [ngModel]="selectedResult"
-        [ngModelOptions]="{ standalone: true }"
-        [options]="resultOptions"
-        placeholder="Select results"
-        justified
-        (ngModelChange)="onSelectResult($event)"
-      >
-      </pdk-select>
-    </pdk-form-field>
-
-    <button pdk-button="secondary" pdk-margin-top="4" (click)="onAddAnotherResult()">
+    </bulk-result-entry>
+    } @if (resultsVM.results.length === 0 || addingResult) {
+    <bulk-result-select
+      [resultDefinitions]="resultsVM.resultDefinitions"
+      [status]="resultsVM.resultDefinitionsStatus"
+      (resultSelected)="onSelectResult($event, resultsVM.hearingDate)"
+    >
+    </bulk-result-select>
+    } @else {
+    <button
+      pdk-button="secondary"
+      type="button"
+      pdk-margin-top="4"
+      data-test-id="addAnotherResultButton"
+      (click)="onAddAnotherResult()"
+    >
       Add another result
     </button>
+    }
 
     <div pdk-margin-top="4">
-      <button pdk-button type="button" (click)="onContinue()">Continue</button>
+      <button
+        pdk-button
+        type="button"
+        data-test-id="continueButton"
+        [disabled]="!resultsVM.canContinue"
+        (click)="onContinue(resultsVM.canContinue)"
+      >
+        Continue
+      </button>
     </div>
     }
   </pdk-grid>

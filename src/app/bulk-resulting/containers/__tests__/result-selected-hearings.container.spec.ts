@@ -1,9 +1,15 @@
 import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
-import { ResultSelectedHearingsContainer } from '../result-selected-hearings.container';
+import {
+  CHECK_YOUR_SELECTION_PATH,
+  ResultSelectedHearingsContainer
+} from '../result-selected-hearings.container';
 import { BulkResultingActions, BulkResultingFeatureState } from '../../state';
-import { BulkResultingHearing, BulkResultingState } from '../../model';
+import { SetSelectedHearingDateAction } from '../../../core/actions';
+import { BulkResultEntry, BulkResultingHearing, BulkResultingState } from '../../model';
+import { DraftResultPrompt } from '../../../results/results.interfaces';
 
 const hearing = {
   id: '1',
@@ -27,7 +33,7 @@ describe('ResultSelectedHearingsContainer', () => {
     const hearings = overrides.hearings ?? [];
     return {
       bulkResulting: {
-        filterOptions: { courtSession: 'ANY' },
+        filterOptions: { courtSession: 'ANY', hearingDate: '2024-08-13' },
         hearings,
         hearingsById: hearings.reduce<Record<string, BulkResultingHearing>>((byId, h) => {
           byId[h.id] = h;
@@ -35,6 +41,9 @@ describe('ResultSelectedHearingsContainer', () => {
         }, {}),
         selectedHearingIds: [],
         hasSearched: false,
+        resultDefinitions: [],
+        resultDefinitionsStatus: 'idle',
+        results: [],
         ...overrides
       }
     } as unknown as BulkResultingFeatureState;
@@ -60,8 +69,9 @@ describe('ResultSelectedHearingsContainer', () => {
   };
 
   it('should create', waitForAsync(() => {
-    setup(buildState({}));
+    setup(buildState({ hearings: [hearing], selectedHearingIds: ['1'] }));
     expect(component).toBeTruthy();
+    expect(navigate).not.toHaveBeenCalled();
   }));
 
   it('should show only the hearings that are selected, grouped into sections', waitForAsync(() => {
@@ -116,7 +126,9 @@ describe('ResultSelectedHearingsContainer', () => {
   }));
 
   it('should dispatch setHearingsSelection with selected false when removing a hearing', waitForAsync(() => {
-    setup(buildState({ hearings: [hearing], selectedHearingIds: ['1'] }));
+    setup(
+      buildState({ hearings: [hearing, { ...hearing, id: '2' }], selectedHearingIds: ['1', '2'] })
+    );
     const store = TestBed.inject(MockStore);
     const dispatchSpy = jest.spyOn(store, 'dispatch');
 
@@ -125,13 +137,279 @@ describe('ResultSelectedHearingsContainer', () => {
     expect(dispatchSpy).toHaveBeenCalledWith(
       BulkResultingActions.setHearingsSelection({ hearingIds: ['1'], selected: false })
     );
+    // other cases remain, so the user stays on this screen
+    expect(navigate).not.toHaveBeenCalled();
+  }));
+
+  it('should go back to search when the last case is removed (CRA-397 AC2)', waitForAsync(() => {
+    setup(buildState({ hearings: [hearing], selectedHearingIds: ['1'] }));
+    const store = TestBed.inject(MockStore);
+    const dispatchSpy = jest.spyOn(store, 'dispatch');
+
+    component.onRemoveHearing('1');
+    expect(dispatchSpy).toHaveBeenCalledWith(
+      BulkResultingActions.setHearingsSelection({ hearingIds: ['1'], selected: false })
+    );
+    expect(navigate).not.toHaveBeenCalled();
+
+    store.setState(buildState({ hearings: [hearing], selectedHearingIds: [] }));
+
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith(['..'], { relativeTo: expect.anything() });
+  }));
+
+  it('should go back to search when a new search clears the selection after moving on', waitForAsync(() => {
+    setup(buildState({ hearings: [hearing], selectedHearingIds: ['1'] }));
+    const store = TestBed.inject(MockStore);
+
+    store.setState(
+      buildState({
+        filterOptions: { courtSession: 'ANY', hearingDate: '2024-08-12' },
+        hearings: [],
+        selectedHearingIds: []
+      })
+    );
+
+    expect(navigate).toHaveBeenCalledWith(['..'], { relativeTo: expect.anything() });
+  }));
+
+  it('should show a Remove link for each selected case with the search columns', waitForAsync(() => {
+    setup(
+      buildState({
+        hearings: [hearing, { ...hearing, id: '2' }],
+        selectedHearingIds: ['1', '2']
+      })
+    );
+
+    const headers = fixture.debugElement
+      .queryAll(By.css('[data-test-id="resultSelectedHearingsTable"] th'))
+      .map(th => th.nativeElement.textContent.trim());
+    expect(headers).toEqual([
+      'Business type',
+      'Defendant name',
+      'Date of birth',
+      'Account number',
+      'URN',
+      'Offence',
+      'Actions'
+    ]);
+    expect(fixture.debugElement.queryAll(By.css('[data-test-id="removeHearingLink"]')).length).toBe(
+      2
+    );
+  }));
+
+  it('should move back a page when the cases on the last page are removed', waitForAsync(() => {
+    const hearings = Array.from({ length: 11 }, (_, i) => ({ ...hearing, id: `${i + 1}` }));
+    setup(buildState({ hearings, selectedHearingIds: hearings.map(h => h.id) }));
+    const store = TestBed.inject(MockStore);
+    component.onPageChange(2);
+
+    store.setState(
+      buildState({ hearings, selectedHearingIds: hearings.slice(0, 10).map(h => h.id) })
+    );
+
+    let page = 0;
+    component.vm$.subscribe(vm => (page = vm.currentPage));
+    expect(page).toBe(1);
   }));
 
   it('should navigate back when the back link is used', waitForAsync(() => {
-    setup(buildState({}));
+    setup(buildState({ hearings: [hearing], selectedHearingIds: ['1'] }));
 
     component.onBack();
 
     expect(navigate).toHaveBeenCalledWith(['..'], { relativeTo: expect.anything() });
   }));
+
+  describe('result information', () => {
+    const resultEntry = (id: string, status: BulkResultEntry['status']): BulkResultEntry => ({
+      id,
+      shortCode: 'WDN',
+      label: 'Warrant withdrawn',
+      status,
+      parsedResult: null,
+      resultPrompts: [],
+      errorMessage: status === 'failed' ? 'cannot use' : null
+    });
+    const continueButton = () =>
+      fixture.debugElement.query(By.css('[data-test-id="continueButton"]'))
+        .nativeElement as HTMLButtonElement;
+    const selectedState = (overrides: Partial<BulkResultingState> = {}) =>
+      buildState({ hearings: [hearing], selectedHearingIds: ['1'], ...overrides });
+
+    it('should read the results that can be applied for the searched hearing date', waitForAsync(() => {
+      setup(selectedState());
+      const dispatchSpy = jest.spyOn(TestBed.inject(MockStore), 'dispatch');
+
+      component.ngOnInit();
+
+      expect(dispatchSpy).toHaveBeenCalledWith(
+        BulkResultingActions.loadBulkResultDefinitions({ hearingDate: '2024-08-13' })
+      );
+    }));
+
+    it('should not read the result definitions again when they are loaded for the hearing date', waitForAsync(() => {
+      setup(
+        selectedState({ resultDefinitionsStatus: 'loaded', resultDefinitionsDate: '2024-08-13' })
+      );
+      const dispatchSpy = jest.spyOn(TestBed.inject(MockStore), 'dispatch');
+
+      component.ngOnInit();
+
+      expect(dispatchSpy).not.toHaveBeenCalledWith(
+        BulkResultingActions.loadBulkResultDefinitions({ hearingDate: '2024-08-13' })
+      );
+    }));
+
+    it.each([
+      [
+        'they failed to load',
+        { resultDefinitionsStatus: 'failed', resultDefinitionsDate: '2024-08-13' }
+      ],
+      [
+        'they are for another date',
+        { resultDefinitionsStatus: 'loaded', resultDefinitionsDate: '2024-08-12' }
+      ]
+    ] as [string, Partial<BulkResultingState>][])(
+      'should read the result definitions again when %s',
+      (_, overrides) => {
+        setup(selectedState(overrides));
+        const dispatchSpy = jest.spyOn(TestBed.inject(MockStore), 'dispatch');
+
+        component.ngOnInit();
+
+        expect(dispatchSpy).toHaveBeenCalledWith(
+          BulkResultingActions.loadBulkResultDefinitions({ hearingDate: '2024-08-13' })
+        );
+      }
+    );
+
+    it('should check future dates against the hearing date, and give the earlier date back on leaving', waitForAsync(() => {
+      setup({
+        ...selectedState(),
+        hearings: { selectedHearingDate: '2024-01-02' }
+      } as unknown as BulkResultingFeatureState);
+      const store = TestBed.inject(MockStore);
+      const dispatchSpy = jest.spyOn(store, 'dispatch');
+
+      component.ngOnInit();
+      expect(dispatchSpy).toHaveBeenCalledWith(new SetSelectedHearingDateAction('2024-08-13'));
+
+      store.setState({
+        ...selectedState(),
+        hearings: { selectedHearingDate: '2024-08-13' }
+      } as unknown as BulkResultingFeatureState);
+      dispatchSpy.mockClear();
+      fixture.destroy();
+
+      expect(dispatchSpy).toHaveBeenCalledWith(new SetSelectedHearingDateAction('2024-01-02'));
+    }));
+
+    it('should leave the hearing date alone on leaving when another screen has changed it', waitForAsync(() => {
+      setup(selectedState());
+      const store = TestBed.inject(MockStore);
+      store.setState({
+        ...selectedState(),
+        hearings: { selectedHearingDate: '2024-09-01' }
+      } as unknown as BulkResultingFeatureState);
+      const dispatchSpy = jest.spyOn(store, 'dispatch');
+
+      fixture.destroy();
+
+      expect(dispatchSpy).not.toHaveBeenCalled();
+    }));
+
+    it('should show an empty Select result field and a disabled Continue before any result', waitForAsync(() => {
+      setup(selectedState());
+
+      expect(fixture.debugElement.query(By.css('bulk-result-select'))).toBeTruthy();
+      expect(
+        fixture.debugElement.query(By.css('[data-test-id="addAnotherResultButton"]'))
+      ).toBeNull();
+      expect(continueButton().disabled).toBe(true);
+    }));
+
+    it('should add the chosen result for the hearing date and close the Select result field', waitForAsync(() => {
+      setup(selectedState());
+      const dispatchSpy = jest.spyOn(TestBed.inject(MockStore), 'dispatch');
+      component.addingResult = true;
+      const resultDefinition = { id: 'd1', shortCode: 'WDN', label: 'Warrant withdrawn' };
+
+      component.onSelectResult(resultDefinition, '2024-08-13');
+
+      expect(component.addingResult).toBe(false);
+      expect(dispatchSpy).toHaveBeenCalledWith(
+        BulkResultingActions.addBulkResult({
+          resultId: component.focusResultId,
+          resultDefinition,
+          orderedDate: '2024-08-13'
+        })
+      );
+      expect(component.focusResultId).toEqual(expect.any(String));
+    }));
+
+    it('should enable Continue once every result is saved, and go to Check your selection', waitForAsync(() => {
+      setup(selectedState({ results: [resultEntry('r1', 'saved')] }));
+
+      expect(continueButton().disabled).toBe(false);
+      expect(fixture.debugElement.query(By.css('bulk-result-select'))).toBeNull();
+
+      continueButton().click();
+
+      expect(navigate).toHaveBeenCalledWith(CHECK_YOUR_SELECTION_PATH, {
+        relativeTo: expect.anything()
+      });
+    }));
+
+    it('should keep Continue disabled while an added result is not saved', waitForAsync(() => {
+      setup(selectedState({ results: [resultEntry('r1', 'saved'), resultEntry('r2', 'failed')] }));
+
+      expect(continueButton().disabled).toBe(true);
+      component.onContinue(false);
+      expect(navigate).not.toHaveBeenCalled();
+    }));
+
+    it('should open another Select result field with Add another result (CRA-397 AC1)', waitForAsync(() => {
+      setup(selectedState({ results: [resultEntry('r1', 'saved')] }));
+
+      fixture.debugElement
+        .query(By.css('[data-test-id="addAnotherResultButton"]'))
+        .nativeElement.click();
+      fixture.detectChanges();
+
+      expect(fixture.debugElement.query(By.css('bulk-result-select'))).toBeTruthy();
+      expect(fixture.debugElement.queryAll(By.css('bulk-result-entry')).length).toBe(1);
+    }));
+
+    it('should save, change and delete a result through the store', waitForAsync(() => {
+      setup(selectedState({ results: [resultEntry('r1', 'unsaved')] }));
+      const dispatchSpy = jest.spyOn(TestBed.inject(MockStore), 'dispatch');
+      const resultPrompts = [{ promptRef: 'p', value: 'v' } as DraftResultPrompt];
+
+      component.onSaveResultPrompts('r1', resultPrompts);
+      component.onEditResult('r1');
+      component.onDeleteResult('r1');
+
+      expect(dispatchSpy.mock.calls.map(([action]) => action)).toEqual([
+        BulkResultingActions.saveBulkResultPrompts({ resultId: 'r1', resultPrompts }),
+        BulkResultingActions.editBulkResult({ resultId: 'r1' }),
+        BulkResultingActions.deleteBulkResult({ resultId: 'r1' })
+      ]);
+    }));
+
+    it('should show the prompt errors of each result and drop them once saved or deleted', waitForAsync(() => {
+      setup(selectedState());
+      const error = { id: 'courthouse', message: 'Select a courthouse' };
+
+      component.onResultErrors('r1', [error]);
+      component.onResultErrors('r2', [{ ...error, id: 'reason' }]);
+      expect(component.validationErrors.map(e => e.id)).toEqual(['courthouse', 'reason']);
+
+      component.onSaveResultPrompts('r1', []);
+      expect(component.validationErrors.map(e => e.id)).toEqual(['reason']);
+
+      component.onDeleteResult('r2');
+      expect(component.validationErrors).toEqual([]);
+    }));
+  });
 });

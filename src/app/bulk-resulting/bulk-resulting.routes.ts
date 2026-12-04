@@ -28,16 +28,6 @@ export const routes: Routes = [
         }
       },
       {
-        path: 'action',
-        loadComponent: () =>
-          import('./containers/bulk-resulting-action.container').then(
-            c => c.BulkResultingActionContainer
-          ),
-        data: {
-          title: 'Bulk Resulting Action | Common Platform | GOV.UK'
-        }
-      },
-      {
         path: 'result-selected-hearings',
         canActivate: [hasSelectedHearingsGuard],
         loadComponent: () =>

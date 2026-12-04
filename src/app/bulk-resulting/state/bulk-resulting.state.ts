@@ -21,8 +21,10 @@ export const initialState: BulkResultingState = {
   inFlightCount: 0,
   selectedHearingIds: [],
   maxBatchSize: DEFAULT_MAX_BATCH_SIZE,
-  parsedActionResult: null,
-  parseActionError: null,
+  resultDefinitions: [],
+  resultDefinitionsStatus: 'idle',
+  resultDefinitionsDate: null,
+  results: [],
   hasSearched: false,
   searchError: null
 };

@@ -1,0 +1,34 @@
+@switch (status) { @case ('failed') {
+<p pdk-margin-top="2" role="alert" data-test-id="resultDefinitionsFailedMessage">
+  {{ messages.FAILED }}
+</p>
+} @case ('loaded') { @if (resultDefinitions.length === 0) {
+<p pdk-margin-top="2" role="status" data-test-id="noResultDefinitionsMessage">
+  {{ messages.NONE }}
+</p>
+} @else {
+<pdk-form-field
+  label="Select result"
+  labelType="small"
+  hintText="Start typing to view results you can apply"
+>
+  <pdk-autosuggest-lite
+    id="bulkResultSelect"
+    name="bulkResultSelect"
+    data-test-id="bulkResultSelect"
+    [suggestions]="suggestions"
+    suggestionKey="id"
+    [mapSuggestionToTitle]="toTitle"
+    [highlightMatchedText]="true"
+    [ngModel]="null"
+    [ngModelOptions]="{ standalone: true }"
+    (inputText)="onInputText($event)"
+    (ngModelChange)="onSelect($event)"
+  >
+  </pdk-autosuggest-lite>
+</pdk-form-field>
+} } @default {
+<p pdk-margin-top="2" role="status" data-test-id="resultDefinitionsLoadingMessage">
+  {{ messages.LOADING }}
+</p>
+} }

@@ -1,7 +1,7 @@
 import { createAction, props } from '@ngrx/store';
-import { ParsedResult } from '../../../results/results.interfaces';
+import { DraftResultPrompt, ResolvedParsedResult } from '../../../results/results.interfaces';
 import {
-  BulkResultingActionCode,
+  BulkResultDefinition,
   BulkResultingFilters,
   BulkResultingSearchError,
   BulkResultingSearchResult
@@ -42,17 +42,47 @@ export const loadBulkResultingConfigSuccess = createAction(
 
 export const loadBulkResultingConfigFailure = createAction('[Bulk Resulting] Load Config Failure');
 
-export const parseActionCode = createAction(
-  '[Bulk Resulting] Parse Action Code',
-  props<{ actionCode: BulkResultingActionCode }>()
+export const loadBulkResultDefinitions = createAction(
+  '[Bulk Resulting] Load Result Definitions',
+  props<{ hearingDate: string }>()
 );
 
-export const parseActionCodeSuccess = createAction(
-  '[Bulk Resulting] Parse Action Code Success',
-  props<{ parsedResult: ParsedResult }>()
+export const loadBulkResultDefinitionsSuccess = createAction(
+  '[Bulk Resulting] Load Result Definitions Success',
+  props<{ resultDefinitions: BulkResultDefinition[] }>()
 );
 
-export const parseActionCodeFailure = createAction(
-  '[Bulk Resulting] Parse Action Code Failure',
-  props<{ error: string }>()
+export const loadBulkResultDefinitionsFailure = createAction(
+  '[Bulk Resulting] Load Result Definitions Failure'
+);
+
+// adds a result and reads its prompts for the hearing date
+export const addBulkResult = createAction(
+  '[Bulk Resulting] Add Result',
+  props<{ resultId: string; resultDefinition: BulkResultDefinition; orderedDate: string }>()
+);
+
+export const parseBulkResultSuccess = createAction(
+  '[Bulk Resulting] Parse Result Success',
+  props<{ resultId: string; parsedResult: ResolvedParsedResult }>()
+);
+
+export const parseBulkResultFailure = createAction(
+  '[Bulk Resulting] Parse Result Failure',
+  props<{ resultId: string; errorMessage: string }>()
+);
+
+export const saveBulkResultPrompts = createAction(
+  '[Bulk Resulting] Save Result Prompts',
+  props<{ resultId: string; resultPrompts: DraftResultPrompt[] }>()
+);
+
+export const editBulkResult = createAction(
+  '[Bulk Resulting] Edit Result',
+  props<{ resultId: string }>()
+);
+
+export const deleteBulkResult = createAction(
+  '[Bulk Resulting] Delete Result',
+  props<{ resultId: string }>()
 );

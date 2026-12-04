@@ -10,9 +10,15 @@ describe('BulkResultingActions', () => {
     expect(action.selected).toBe(true);
   });
 
-  it('should create parseActionCode action', () => {
-    const action = BulkResultingActions.parseActionCode({ actionCode: 'NBWT' });
-    expect(action.actionCode).toBe('NBWT');
+  it('should create addBulkResult action with the result and the ordered date', () => {
+    const resultDefinition = { id: 'def-1', shortCode: 'NBWT', label: 'Warrant' };
+    const action = BulkResultingActions.addBulkResult({
+      resultId: 'r1',
+      resultDefinition,
+      orderedDate: '2024-08-13'
+    });
+    expect(action.resultDefinition).toEqual(resultDefinition);
+    expect(action.orderedDate).toBe('2024-08-13');
   });
 });
 

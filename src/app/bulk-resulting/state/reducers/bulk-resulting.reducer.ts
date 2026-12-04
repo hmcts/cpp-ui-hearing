@@ -1,5 +1,5 @@
 import { Action, createReducer, on } from '@ngrx/store';
-import { BulkResultingState } from '../../model';
+import { BulkResultEntry, BulkResultingState } from '../../model';
 import { initialState } from '../bulk-resulting.state';
 import { BulkResultingActions } from '../actions';
 import { toHearingsById, updateHearingsSelection } from '../../utils/bulk-resulting.helper';
@@ -32,6 +32,11 @@ export const bulkResultingReducer = createReducer(
         displayedCount: result.displayedCount,
         inFlightCount: result.inFlightCount,
         selectedHearingIds: resetting ? [] : state.selectedHearingIds,
+        // a new search starts a new bulk result; the results were for the earlier hearings
+        results: resetting ? [] : state.results,
+        resultDefinitions: resetting ? [] : state.resultDefinitions,
+        resultDefinitionsStatus: resetting ? 'idle' : state.resultDefinitionsStatus,
+        resultDefinitionsDate: resetting ? null : state.resultDefinitionsDate,
         hearingsById: resetting
           ? toHearingsById(result.hearings)
           : { ...state.hearingsById, ...toHearingsById(result.hearings) },
@@ -54,6 +59,10 @@ export const bulkResultingReducer = createReducer(
         totalMatched: 0,
         displayedCount: 0,
         selectedHearingIds: [],
+        results: [],
+        resultDefinitions: [],
+        resultDefinitionsStatus: 'idle',
+        resultDefinitionsDate: null,
         hearingsById: {},
         hasSearched: false,
         searchError: error
@@ -94,25 +103,108 @@ export const bulkResultingReducer = createReducer(
     })
   ),
   on(
-    BulkResultingActions.parseActionCode,
+    BulkResultingActions.loadBulkResultDefinitions,
+    (state, { hearingDate }): BulkResultingState => ({
+      ...state,
+      resultDefinitions: [],
+      resultDefinitionsStatus: 'loading',
+      resultDefinitionsDate: hearingDate
+    })
+  ),
+  on(
+    BulkResultingActions.loadBulkResultDefinitionsSuccess,
+    (state, { resultDefinitions }): BulkResultingState => ({
+      ...state,
+      resultDefinitions,
+      resultDefinitionsStatus: 'loaded'
+    })
+  ),
+  on(
+    BulkResultingActions.loadBulkResultDefinitionsFailure,
     (state): BulkResultingState => ({
       ...state,
-      parsedActionResult: null,
-      parseActionError: null
+      resultDefinitions: [],
+      resultDefinitionsStatus: 'failed'
     })
   ),
   on(
-    BulkResultingActions.parseActionCodeSuccess,
-    (state, { parsedResult }): BulkResultingState => ({
+    BulkResultingActions.addBulkResult,
+    (state, { resultId, resultDefinition }): BulkResultingState => ({
       ...state,
-      parsedActionResult: parsedResult
+      results: [
+        ...state.results,
+        {
+          id: resultId,
+          shortCode: resultDefinition.shortCode,
+          label: resultDefinition.label,
+          status: 'loading',
+          parsedResult: null,
+          resultPrompts: [],
+          errorMessage: null
+        }
+      ]
     })
   ),
   on(
-    BulkResultingActions.parseActionCodeFailure,
-    (state, { error }): BulkResultingState => ({
+    BulkResultingActions.parseBulkResultSuccess,
+    (state, { resultId, parsedResult }): BulkResultingState =>
+      updateResult(state, resultId, result => ({
+        ...result,
+        label: parsedResult.label ?? result.label,
+        // a result without prompts has nothing to enter, so it is ready as it is
+        status: (parsedResult.promptChoices ?? []).length > 0 ? 'unsaved' : 'saved',
+        parsedResult,
+        resultPrompts: parsedResult.resolvedResultPrompts ?? [],
+        errorMessage: null
+      }))
+  ),
+  on(
+    BulkResultingActions.parseBulkResultFailure,
+    (state, { resultId, errorMessage }): BulkResultingState =>
+      updateResult(state, resultId, result => ({
+        ...result,
+        status: 'failed',
+        parsedResult: null,
+        resultPrompts: [],
+        errorMessage
+      }))
+  ),
+  on(
+    BulkResultingActions.saveBulkResultPrompts,
+    (state, { resultId, resultPrompts }): BulkResultingState =>
+      updateResult(state, resultId, result =>
+        result.parsedResult ? { ...result, status: 'saved', resultPrompts } : result
+      )
+  ),
+  on(
+    BulkResultingActions.editBulkResult,
+    (state, { resultId }): BulkResultingState =>
+      updateResult(state, resultId, result =>
+        result.status === 'saved' && (result.parsedResult?.promptChoices ?? []).length > 0
+          ? { ...result, status: 'unsaved' }
+          : result
+      )
+  ),
+  on(
+    BulkResultingActions.deleteBulkResult,
+    (state, { resultId }): BulkResultingState => ({
       ...state,
-      parseActionError: error
+      results: state.results.filter(result => result.id !== resultId)
     })
   )
 );
+
+// a result deleted while its prompts were loading is left deleted
+function updateResult(
+  state: BulkResultingState,
+  resultId: string,
+  update: (result: BulkResultEntry) => BulkResultEntry
+): BulkResultingState {
+  if (!state.results.some(result => result.id === resultId)) {
+    return state;
+  }
+  return {
+    ...state,
+    results: state.results.map(result => (result.id === resultId ? update(result) : result))
+  };
+}

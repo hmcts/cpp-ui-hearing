@@ -1,7 +1,12 @@
 import { createSelector } from '@ngrx/store';
-import { DraftResultPrompt, PromptChoice } from '../../../results/results.interfaces';
 import { BulkResultingFeatureState } from '../bulk-resulting.state';
-import { BulkResultingHearing, BulkResultingVM, DEFAULT_MAX_BATCH_SIZE } from '../../model';
+import {
+  BulkResultDefinitionsStatus,
+  BulkResultEntry,
+  BulkResultingHearing,
+  BulkResultingVM,
+  DEFAULT_MAX_BATCH_SIZE
+} from '../../model';
 import { groupHearingsIntoSections, toSearchErrorMessage } from '../../utils/bulk-resulting.helper';
 
 export const getBulkResultingState = (state: BulkResultingFeatureState) => state.bulkResulting;
@@ -87,30 +92,46 @@ export const getAllHearingsSelected = createSelector(
     hearings.length > 0 && hearings.every(hearing => selectedHearingIds.includes(hearing.id))
 );
 
-export const getParsedActionResult = createSelector(
-  getBulkResultingState,
-  state => state?.parsedActionResult ?? null
+// every selected hearing is on the searched date, so results are read for that date
+export const getSearchedHearingDate = createSelector(
+  getBulkResultingFilters,
+  filterOptions => filterOptions?.hearingDate ?? null
 );
 
-export const getParseActionError = createSelector(
+export const getBulkResultDefinitions = createSelector(
   getBulkResultingState,
-  state => state?.parseActionError ?? null
+  state => state?.resultDefinitions ?? []
 );
 
-export interface ParsedActionPrompts {
-  promptChoices: PromptChoice[];
-  resultPrompts: DraftResultPrompt[];
-}
+export const getBulkResultDefinitionsStatus = createSelector(
+  getBulkResultingState,
+  (state): BulkResultDefinitionsStatus => state?.resultDefinitionsStatus ?? 'idle'
+);
 
-export const getParsedActionPrompts = createSelector(
-  getParsedActionResult,
-  (parsedResult): ParsedActionPrompts =>
-    parsedResult && 'resultDefinitionId' in parsedResult
-      ? {
-          promptChoices: parsedResult.promptChoices,
-          resultPrompts: parsedResult.resolvedResultPrompts
-        }
-      : { promptChoices: [], resultPrompts: [] }
+export const getBulkResultDefinitionsDate = createSelector(
+  getBulkResultingState,
+  state => state?.resultDefinitionsDate ?? null
+);
+
+// the definitions are read again only when they are not loaded, or are for another date
+export const getShouldLoadBulkResultDefinitions = createSelector(
+  getSearchedHearingDate,
+  getBulkResultDefinitionsStatus,
+  getBulkResultDefinitionsDate,
+  (hearingDate, status, resultDefinitionsDate) =>
+    !!hearingDate &&
+    !((status === 'loaded' || status === 'loading') && resultDefinitionsDate === hearingDate)
+);
+
+export const getBulkResults = createSelector(
+  getBulkResultingState,
+  (state): BulkResultEntry[] => state?.results ?? []
+);
+
+// at least one result, and every result added has its details saved
+export const getCanContinueWithResults = createSelector(
+  getBulkResults,
+  results => results.length > 0 && results.every(result => result.status === 'saved')
 );
 
 // kept apart from the VM so the sections keep their identity when only the selection changes
