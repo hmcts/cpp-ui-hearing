@@ -162,6 +162,19 @@ describe('ShareResultsWarningContainer', () => {
     expect(submissions()).toHaveLength(1);
   });
 
+  it('should hide Back while the batch is in flight, so what was sent cannot be changed', () => {
+    setup();
+    continueButton().click();
+    fixture.detectChanges();
+
+    expect(byTestId('backLink')).toBeNull();
+
+    store.dispatch(BulkResultingActions.submitBulkBatchFailure({ error: { status: 503 } }));
+    fixture.detectChanges();
+
+    expect(byTestId('backLink')).toBeTruthy();
+  });
+
   it('should show a 503 and resend the same bulkId when the user tries again', () => {
     setup();
     const bulkId = state().bulkId;

@@ -1,3 +1,4 @@
+import { Action } from '@ngrx/store';
 import { bulkResultingReducer } from '../bulk-resulting.reducer';
 import { BulkResultingActions } from '../../actions';
 import { initialState } from '../../bulk-resulting.state';
@@ -390,6 +391,116 @@ describe('bulkResultingReducer', () => {
       const state = bulkResultingReducer(cappedState, BulkResultingActions.resetBulkResulting());
       expect(state.maxBatchSize).toBe(3);
     });
+  });
+});
+
+describe('bulkResultingReducer: a search for new filters', () => {
+  const run = (state: BulkResultingState, ...actions: Action[]): BulkResultingState =>
+    actions.reduce((next, action) => bulkResultingReducer(next, action), state);
+
+  const filtersA = { hearingDate: '2024-08-13', pageNumber: 1 };
+  const filtersB = { hearingDate: '2024-08-12', pageNumber: 1 };
+
+  // two pages of the search for filters A, with a case selected on each
+  const searchedState = (): BulkResultingState =>
+    run(
+      initialState,
+      BulkResultingActions.searchBulkResulting({ filterOptions: filtersA, resetSelection: true }),
+      BulkResultingActions.searchBulkResultingSuccess({
+        result: result([hearing], { totalPages: 2 }),
+        filterOptions: filtersA,
+        resetSelection: true
+      }),
+      BulkResultingActions.setHearingsSelection({ hearingIds: ['1'], selected: true }),
+      BulkResultingActions.searchBulkResultingSuccess({
+        result: result([{ id: '2' } as BulkResultingHearing], { totalPages: 2 }),
+        filterOptions: { ...filtersA, pageNumber: 2 },
+        resetSelection: false
+      }),
+      BulkResultingActions.setHearingsSelection({ hearingIds: ['2'], selected: true })
+    );
+
+  it('should clear the earlier rows and selection as soon as it is made', () => {
+    const state = run(
+      searchedState(),
+      BulkResultingActions.searchBulkResulting({ filterOptions: filtersB, resetSelection: true })
+    );
+    expect(state.filterOptions).toEqual(filtersB);
+    expect(state.hearings).toEqual([]);
+    expect(state.hearingsById).toEqual({});
+    expect(state.totalPages).toBe(0);
+    expect(state.selectedHearingIds).toEqual([]);
+    expect(state.hasSearched).toBe(false);
+    expect(state.replacingSearch).toBe(true);
+  });
+
+  it('should not select anything until it answers', () => {
+    const state = run(
+      searchedState(),
+      BulkResultingActions.searchBulkResulting({ filterOptions: filtersB, resetSelection: true }),
+      BulkResultingActions.setHearingsSelection({ hearingIds: ['1'], selected: true })
+    );
+    expect(state.selectedHearingIds).toEqual([]);
+  });
+
+  it('should start afresh when a page answer for the earlier search takes its place', () => {
+    const state = run(
+      searchedState(),
+      BulkResultingActions.searchBulkResulting({ filterOptions: filtersB, resetSelection: true }),
+      BulkResultingActions.searchBulkResultingSuccess({
+        result: result([{ id: '3' } as BulkResultingHearing]),
+        filterOptions: { ...filtersA, pageNumber: 2 },
+        resetSelection: false
+      })
+    );
+    expect(state.selectedHearingIds).toEqual([]);
+    expect(state.hearingsById).toEqual({ '3': { id: '3' } });
+    expect(state.replacingSearch).toBe(false);
+  });
+
+  it('should allow selection again once it answers', () => {
+    const state = run(
+      searchedState(),
+      BulkResultingActions.searchBulkResulting({ filterOptions: filtersB, resetSelection: true }),
+      BulkResultingActions.searchBulkResultingSuccess({
+        result: result([{ id: '9' } as BulkResultingHearing]),
+        filterOptions: filtersB,
+        resetSelection: true
+      }),
+      BulkResultingActions.setHearingsSelection({ hearingIds: ['9'], selected: true })
+    );
+    expect(state.replacingSearch).toBe(false);
+    expect(state.hasSearched).toBe(true);
+    expect(state.selectedHearingIds).toEqual(['9']);
+  });
+
+  it('should show no results when it fails, even if a page change took its place', () => {
+    const state = run(
+      searchedState(),
+      BulkResultingActions.searchBulkResulting({ filterOptions: filtersB, resetSelection: true }),
+      BulkResultingActions.searchBulkResultingFailure({
+        error: { status: 503 },
+        resetSelection: false
+      })
+    );
+    expect(state.replacingSearch).toBe(false);
+    expect(state.hasSearched).toBe(false);
+    expect(state.selectedHearingIds).toEqual([]);
+    expect(state.searchError).toEqual({ status: 503 });
+  });
+
+  it('should keep the rows and selection on screen while a page change loads', () => {
+    const before = searchedState();
+    const state = run(
+      before,
+      BulkResultingActions.searchBulkResulting({
+        filterOptions: { ...filtersA, pageNumber: 1 },
+        resetSelection: false
+      })
+    );
+    expect(state.hearings).toBe(before.hearings);
+    expect(state.selectedHearingIds).toEqual(['1', '2']);
+    expect(state.replacingSearch).toBe(false);
   });
 });
 

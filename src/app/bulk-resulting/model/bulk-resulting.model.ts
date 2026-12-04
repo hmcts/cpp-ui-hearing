@@ -7,6 +7,7 @@ import {
 } from './bulk-resulting-results.model';
 import {
   BatchSubmitted,
+  BulkPendingBatch,
   BulkSubmittedResult,
   BulkSubmitError,
   BulkSubmitStatus,
@@ -79,6 +80,8 @@ export interface BulkResultingVM {
   selectedHearingIds: string[];
   maxBatchSize: number;
   hasSearched: boolean;
+  // a search for new filters is unanswered, so there is nothing to select yet
+  isSearching: boolean;
   searchErrorMessage: string | null;
 }
 
@@ -98,6 +101,9 @@ export interface BulkResultingState {
   resultDefinitionsDate: string | null;
   results: BulkResultEntry[];
   hasSearched: boolean;
+  // a search for new filters is unanswered: the earlier rows and selection are cleared and
+  // nothing can be selected, paged or resulted until it answers
+  replacingSearch: boolean;
   searchError: BulkResultingSearchError | null;
   // the attendance recorded for every selected case (CRA-398)
   attendanceType: AttendanceTypeEnum;
@@ -109,6 +115,8 @@ export interface BulkResultingState {
   batchSubmitted: BatchSubmitted | null;
   // the results of the accepted batch, for Results submitted (CRA-399)
   submittedResults: BulkSubmittedResult[];
+  // the batch sent and not yet answered, so its answer is applied to what was sent
+  pendingBatch: BulkPendingBatch | null;
 }
 
 // GET /bulkresulting/hearings response, contract 0.2.0 (HearingSearchResponse)

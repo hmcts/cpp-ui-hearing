@@ -14,7 +14,7 @@ import { OrganisationUnit } from '@cpp/reference-data';
 import { BulkResultingFeatureState, initialState } from '../../state/bulk-resulting.state';
 import { BulkResultingActions } from '../../state/actions';
 import { bulkResultingReducer } from '../../state/reducers/bulk-resulting.reducer';
-import { BatchSubmitted, BulkResultEntry, BulkResultingState } from '../../model';
+import { BatchSubmission, BatchSubmitted, BulkResultEntry, BulkResultingState } from '../../model';
 
 describe('bulk resulting step guards', () => {
   const run = (
@@ -80,7 +80,11 @@ describe('bulk resulting step guards', () => {
           selectedHearingIds: ['h1'],
           results: [saved],
           bulkId: 'bulk-1',
-          submitStatus: 'submitting'
+          submitStatus: 'submitting',
+          pendingBatch: {
+            submission: { bulkId: 'bulk-1', hearingIds: ['h1'] } as BatchSubmission,
+            results: [{ shortCode: saved.shortCode, label: saved.label }]
+          }
         },
         BulkResultingActions.submitBulkBatchSuccess({
           batchSubmitted: { bulkId: 'bulk-1', takenCount: 1, notTakenHearingIds: [] }

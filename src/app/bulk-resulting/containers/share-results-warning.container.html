@@ -4,9 +4,12 @@
     <pdk-error-summary data-test-id="submitErrorSummary" [errors]="vm.errors"> </pdk-error-summary>
     }
 
+    <!-- what was sent cannot be changed until the service answers -->
+    @if (!vm.isSubmitting) {
     <a pdk-link href="javascript:void(0)" (click)="onBack()" data-test-id="backLink"
       >&lsaquo; Back</a
     >
+    }
 
     <h1 pdk-typography="heading-large" data-test-id="shareResultsWarningHeading">
       Do you want to apply and share results to the selected cases?

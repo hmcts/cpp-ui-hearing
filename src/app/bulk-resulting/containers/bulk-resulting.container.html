@@ -26,7 +26,11 @@
     <pdk-alert type="warning" icon="true" data-test-id="searchErrorMessage">
       {{ vm.searchErrorMessage }}
     </pdk-alert>
-    } @if (vm.hasSearched) { @if (vm.sections.length === 0) {
+    } @if (vm.isSearching) {
+    <p pdk-margin-top="4" pdk-margin-bottom="4" role="status" data-test-id="searchingMessage">
+      Searching for hearings
+    </p>
+    } @else if (vm.hasSearched) { @if (vm.totalMatched === 0) {
     <p pdk-margin-top="4" pdk-margin-bottom="4" data-test-id="noHearingsFoundMessage">
       No hearings found for selected filters.
     </p>

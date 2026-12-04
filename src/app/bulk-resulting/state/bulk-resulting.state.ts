@@ -26,11 +26,13 @@ export const initialState: BulkResultingState = {
   resultDefinitionsDate: null,
   results: [],
   hasSearched: false,
+  replacingSearch: false,
   searchError: null,
   attendanceType: DEFAULT_BULK_ATTENDANCE_TYPE,
   bulkId: null,
   submitStatus: 'idle',
   submitError: null,
   batchSubmitted: null,
-  submittedResults: []
+  submittedResults: [],
+  pendingBatch: null
 };

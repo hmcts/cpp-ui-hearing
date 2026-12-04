@@ -1,5 +1,10 @@
 import { Action, createReducer, on } from '@ngrx/store';
-import { BulkResultEntry, BulkResultingState, DEFAULT_BULK_ATTENDANCE_TYPE } from '../../model';
+import {
+  BulkPendingBatch,
+  BulkResultEntry,
+  BulkResultingState,
+  DEFAULT_BULK_ATTENDANCE_TYPE
+} from '../../model';
 import { initialState } from '../bulk-resulting.state';
 import { BulkResultingActions } from '../actions';
 import { toHearingsById, updateHearingsSelection } from '../../utils/bulk-resulting.helper';
@@ -12,36 +17,40 @@ const baseReducer = createReducer(
   initialState,
   on(
     BulkResultingActions.searchBulkResulting,
-    (state, { filterOptions, resetSelection }): BulkResultingState => ({
-      ...state,
-      // a page change only moves to the new page once it has loaded
-      filterOptions: resetSelection ?? true ? filterOptions : state.filterOptions,
-      searchError: null
-    })
+    (state, { filterOptions, resetSelection }): BulkResultingState =>
+      resetSelection ?? true
+        ? {
+            // the rows on screen, and anything chosen from them, are for the earlier filters,
+            // so they go at once and nothing can be selected until the new search answers
+            ...state,
+            ...withoutSearch(),
+            filterOptions,
+            hasSearched: false,
+            replacingSearch: true,
+            searchError: null
+          }
+        : // a page change only moves to the new page once it has loaded
+          { ...state, searchError: null }
   ),
   on(
     BulkResultingActions.searchBulkResultingSuccess,
     (state, { result, filterOptions, resetSelection }): BulkResultingState => {
-      const resetting = resetSelection ?? true;
+      // a page answer that took the place of a search for new filters starts afresh as well
+      const resetting = (resetSelection ?? true) || state.replacingSearch;
       return {
         ...state,
+        ...(resetting ? withoutSearch() : {}),
         filterOptions: filterOptions ?? state.filterOptions,
         hearings: result.hearings,
         totalPages: result.totalPages,
         totalMatched: result.totalMatched,
         displayedCount: result.displayedCount,
         inFlightCount: result.inFlightCount,
-        selectedHearingIds: resetting ? [] : state.selectedHearingIds,
-        // a new search starts a new bulk result; the results were for the earlier hearings
-        results: resetting ? [] : state.results,
-        resultDefinitions: resetting ? [] : state.resultDefinitions,
-        resultDefinitionsStatus: resetting ? 'idle' : state.resultDefinitionsStatus,
-        resultDefinitionsDate: resetting ? null : state.resultDefinitionsDate,
-        attendanceType: resetting ? DEFAULT_BULK_ATTENDANCE_TYPE : state.attendanceType,
         hearingsById: resetting
           ? toHearingsById(result.hearings)
           : { ...state.hearingsById, ...toHearingsById(result.hearings) },
         hasSearched: true,
+        replacingSearch: false,
         searchError: null
       };
     }
@@ -49,60 +58,57 @@ const baseReducer = createReducer(
   on(
     BulkResultingActions.searchBulkResultingFailure,
     (state, { error, resetSelection }): BulkResultingState => {
-      if (!(resetSelection ?? true)) {
+      if (!(resetSelection ?? true) && !state.replacingSearch) {
         // a failed page change leaves the page on screen so the user can try again
         return { ...state, searchError: error };
       }
       return {
         ...state,
-        hearings: [],
-        totalPages: 0,
-        totalMatched: 0,
-        displayedCount: 0,
-        selectedHearingIds: [],
-        results: [],
-        resultDefinitions: [],
-        resultDefinitionsStatus: 'idle',
-        resultDefinitionsDate: null,
-        attendanceType: DEFAULT_BULK_ATTENDANCE_TYPE,
-        hearingsById: {},
+        ...withoutSearch(),
         hasSearched: false,
+        replacingSearch: false,
         searchError: error
       };
     }
   ),
   on(
     BulkResultingActions.resetBulkResulting,
-    // the user's cases are still being shared, so the banner stays; the cap is the service's
+    // the user's cases are still being shared, so the banner stays; the cap is the service's;
+    // a batch still unanswered is kept so its answer is counted when it comes
     (state): BulkResultingState => ({
       ...initialState,
       inFlightCount: state.inFlightCount,
-      maxBatchSize: state.maxBatchSize
+      maxBatchSize: state.maxBatchSize,
+      pendingBatch: state.pendingBatch
     })
   ),
   on(
     BulkResultingActions.loadBulkResultingConfigSuccess,
-    // a lower cap can arrive after cases were selected; the service refuses a batch above it
+    // a lower cap can arrive after cases were selected; the service refuses a batch above it.
+    // A batch already sent is left as it is: the service answers for it.
     (state, { maxBatchSize }): BulkResultingState => ({
       ...state,
       maxBatchSize,
       selectedHearingIds:
-        state.selectedHearingIds.length > maxBatchSize
+        state.selectedHearingIds.length > maxBatchSize && !isSubmitting(state)
           ? state.selectedHearingIds.slice(0, maxBatchSize)
           : state.selectedHearingIds
     })
   ),
   on(
     BulkResultingActions.setHearingsSelection,
-    (state, { hearingIds, selected }): BulkResultingState => ({
-      ...state,
-      selectedHearingIds: updateHearingsSelection(
-        state.selectedHearingIds,
-        hearingIds,
-        selected,
-        state.maxBatchSize
-      )
-    })
+    (state, { hearingIds, selected }): BulkResultingState =>
+      isSubmitting(state) || state.replacingSearch
+        ? state
+        : {
+            ...state,
+            selectedHearingIds: updateHearingsSelection(
+              state.selectedHearingIds,
+              hearingIds,
+              selected,
+              state.maxBatchSize
+            )
+          }
   ),
   on(
     BulkResultingActions.loadBulkResultDefinitions,
@@ -131,21 +137,24 @@ const baseReducer = createReducer(
   ),
   on(
     BulkResultingActions.addBulkResult,
-    (state, { resultId, resultDefinition }): BulkResultingState => ({
-      ...state,
-      results: [
-        ...state.results,
-        {
-          id: resultId,
-          shortCode: resultDefinition.shortCode,
-          label: resultDefinition.label,
-          status: 'loading',
-          parsedResult: null,
-          resultPrompts: [],
-          errorMessage: null
-        }
-      ]
-    })
+    (state, { resultId, resultDefinition }): BulkResultingState =>
+      isSubmitting(state)
+        ? state
+        : {
+            ...state,
+            results: [
+              ...state.results,
+              {
+                id: resultId,
+                shortCode: resultDefinition.shortCode,
+                label: resultDefinition.label,
+                status: 'loading',
+                parsedResult: null,
+                resultPrompts: [],
+                errorMessage: null
+              }
+            ]
+          }
   ),
   on(
     BulkResultingActions.parseBulkResultSuccess,
@@ -174,14 +183,14 @@ const baseReducer = createReducer(
   on(
     BulkResultingActions.saveBulkResultPrompts,
     (state, { resultId, resultPrompts }): BulkResultingState =>
-      updateResult(state, resultId, result =>
+      lockedWhileSubmitting(state, resultId, result =>
         result.parsedResult ? { ...result, status: 'saved', resultPrompts } : result
       )
   ),
   on(
     BulkResultingActions.editBulkResult,
     (state, { resultId }): BulkResultingState =>
-      updateResult(state, resultId, result =>
+      lockedWhileSubmitting(state, resultId, result =>
         result.status === 'saved' && (result.parsedResult?.promptChoices ?? []).length > 0
           ? { ...result, status: 'unsaved' }
           : result
@@ -189,14 +198,15 @@ const baseReducer = createReducer(
   ),
   on(
     BulkResultingActions.deleteBulkResult,
-    (state, { resultId }): BulkResultingState => ({
-      ...state,
-      results: state.results.filter(result => result.id !== resultId)
-    })
+    (state, { resultId }): BulkResultingState =>
+      isSubmitting(state)
+        ? state
+        : { ...state, results: state.results.filter(result => result.id !== resultId) }
   ),
   on(
     BulkResultingActions.setBulkAttendanceType,
-    (state, { attendanceType }): BulkResultingState => ({ ...state, attendanceType })
+    (state, { attendanceType }): BulkResultingState =>
+      isSubmitting(state) ? state : { ...state, attendanceType }
   ),
   on(
     BulkResultingActions.prepareBulkSubmission,
@@ -213,29 +223,66 @@ const baseReducer = createReducer(
   ),
   on(
     BulkResultingActions.submitBulkBatch,
-    (state): BulkResultingState => ({ ...state, submitStatus: 'submitting', submitError: null })
+    // what is sent is kept with the results it was built from, so the answer is applied to it;
+    // a second send while one is unanswered is not made (see submitBulkBatch$)
+    (state, { submission }): BulkResultingState =>
+      state.pendingBatch
+        ? state
+        : {
+            ...state,
+            submitStatus: 'submitting',
+            submitError: null,
+            pendingBatch: {
+              submission,
+              results: state.results.map(({ shortCode, label }) => ({ shortCode, label }))
+            }
+          }
   ),
   on(
     BulkResultingActions.submitBulkBatchSuccess,
-    // the batch is the service's now, so the journey is cleared: going back cannot send it
-    // again, and the next search starts with nothing selected
-    (state, { batchSubmitted }): BulkResultingState => ({
-      ...state,
-      ...withoutSubmittedHearings(state, batchSubmitted.takenCount),
-      selectedHearingIds: [],
-      results: [],
-      attendanceType: DEFAULT_BULK_ATTENDANCE_TYPE,
-      bulkId: null,
-      submitStatus: 'submitted',
-      submitError: null,
-      batchSubmitted,
-      submittedResults: state.results.map(({ shortCode, label }) => ({ shortCode, label }))
-    })
+    (state, { batchSubmitted }): BulkResultingState => {
+      const pendingBatch = state.pendingBatch;
+      if (!pendingBatch) {
+        return { ...state, inFlightCount: state.inFlightCount + batchSubmitted.takenCount };
+      }
+      const answered: BulkResultingState = {
+        ...state,
+        ...withoutSubmittedHearings(
+          state,
+          pendingBatch.submission.hearingIds ?? [],
+          batchSubmitted.takenCount
+        ),
+        pendingBatch: null
+      };
+      if (!isJourneyOf(state, pendingBatch)) {
+        // the user has started a new search since, so what they have chosen there stays
+        return answered;
+      }
+      // the batch is the service's now, so the journey is cleared: going back cannot send it
+      // again, and the next search starts with nothing selected, from the first page (the
+      // submitted cases have left the search, so a later page may now be empty)
+      return {
+        ...answered,
+        filterOptions: { ...state.filterOptions, pageNumber: 1 },
+        selectedHearingIds: [],
+        results: [],
+        attendanceType: DEFAULT_BULK_ATTENDANCE_TYPE,
+        bulkId: null,
+        submitStatus: 'submitted',
+        submitError: null,
+        batchSubmitted,
+        submittedResults: pendingBatch.results
+      };
+    }
   ),
-  on(
-    BulkResultingActions.submitBulkBatchFailure,
-    (state, { error }): BulkResultingState => ({
+  on(BulkResultingActions.submitBulkBatchFailure, (state, { error }): BulkResultingState => {
+    if (state.pendingBatch && !isJourneyOf(state, state.pendingBatch)) {
+      // the refusal is for cases the user has moved on from
+      return { ...state, pendingBatch: null };
+    }
+    return {
       ...state,
+      pendingBatch: null,
       submitStatus: 'failed',
       submitError: error,
       // a 409 is the service's recorded answer for this bulkId (another submission, or a
@@ -245,8 +292,8 @@ const baseReducer = createReducer(
         (error.code === 'BULK_ID_REUSED' || error.code === 'NO_HEARINGS_TAKEN')
           ? null
           : state.bulkId
-    })
-  ),
+    };
+  }),
   on(
     BulkResultingActions.resultMoreCases,
     // the filters and the last search stay, so the search screen can run it again and show
@@ -275,12 +322,13 @@ const baseReducer = createReducer(
  */
 function withoutSubmittedHearings(
   state: BulkResultingState,
+  submittedHearingIds: string[],
   takenCount: number
 ): Pick<
   BulkResultingState,
   'hearings' | 'hearingsById' | 'displayedCount' | 'totalMatched' | 'inFlightCount'
 > {
-  const submittedIds = new Set(state.selectedHearingIds);
+  const submittedIds = new Set(submittedHearingIds);
   const hearings = state.hearings.filter(hearing => !submittedIds.has(hearing.id));
   const hearingsById = { ...state.hearingsById };
   submittedIds.forEach(id => delete hearingsById[id]);
@@ -328,13 +376,57 @@ function clearSubmission(state: BulkResultingState): BulkResultingState {
   if (state.bulkId === null && state.submitError === null && state.submitStatus === 'idle') {
     return state;
   }
+  // a batch still unanswered keeps its pendingBatch, and its answer is applied to that alone
+  return { ...state, bulkId: null, submitError: null, submitStatus: 'idle' };
+}
+
+// the batch was sent and is unanswered, so what it was built from cannot be changed
+function isSubmitting(state: BulkResultingState): boolean {
+  return state.submitStatus === 'submitting';
+}
+
+// the journey on screen is still the one the batch was sent from
+function isJourneyOf(state: BulkResultingState, pendingBatch: BulkPendingBatch): boolean {
+  return isSubmitting(state) && state.bulkId === pendingBatch.submission.bulkId;
+}
+
+// the search and everything chosen from it, as before any search
+function withoutSearch(): Pick<
+  BulkResultingState,
+  | 'hearings'
+  | 'hearingsById'
+  | 'totalPages'
+  | 'totalMatched'
+  | 'displayedCount'
+  | 'selectedHearingIds'
+  | 'results'
+  | 'resultDefinitions'
+  | 'resultDefinitionsStatus'
+  | 'resultDefinitionsDate'
+  | 'attendanceType'
+> {
   return {
-    ...state,
-    bulkId: null,
-    submitError: null,
-    // an answer still to come is handled when it arrives
-    submitStatus: state.submitStatus === 'submitting' ? 'submitting' : 'idle'
+    hearings: [],
+    hearingsById: {},
+    totalPages: 0,
+    totalMatched: 0,
+    displayedCount: 0,
+    selectedHearingIds: [],
+    // a new search starts a new bulk result; the results were for the earlier hearings
+    results: [],
+    resultDefinitions: [],
+    resultDefinitionsStatus: 'idle',
+    resultDefinitionsDate: null,
+    attendanceType: DEFAULT_BULK_ATTENDANCE_TYPE
   };
+}
+
+function lockedWhileSubmitting(
+  state: BulkResultingState,
+  resultId: string,
+  update: (result: BulkResultEntry) => BulkResultEntry
+): BulkResultingState {
+  return isSubmitting(state) ? state : updateResult(state, resultId, update);
 }
 
 // a result deleted while its prompts were loading is left deleted

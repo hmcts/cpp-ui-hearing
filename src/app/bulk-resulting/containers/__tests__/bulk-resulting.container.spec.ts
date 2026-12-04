@@ -2,7 +2,12 @@ import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
+import { provideEffects } from '@ngrx/effects';
+import { provideState, provideStore, Store } from '@ngrx/store';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
+import { NEVER, Subject } from 'rxjs';
+import { take } from 'rxjs/operators';
+import { OrganisationUnit } from '@cpp/reference-data';
 import { BulkResultingContainer } from '../bulk-resulting.container';
 import { BulkResultingFiltersComponent, BulkResultingTableComponent } from '../../components';
 import {
@@ -10,12 +15,22 @@ import {
   SectionSelectionEvent
 } from '../../components/bulk-resulting-table/bulk-resulting-table.component';
 import { ValidationError } from '@cpp/pdk';
-import { BulkResultingActions, BulkResultingFeatureState } from '../../state';
+import {
+  BULK_RESULTING_FEATURE_KEY,
+  BulkResultingActions,
+  BulkResultingEffects,
+  bulkResultingFeatureReducer,
+  BulkResultingFeatureState,
+  getSelectedHearingIds
+} from '../../state';
+import { BulkResultingService } from '../../services/bulk-resulting.service';
+import { NotepadParserService } from '../../../results/core/services/notepad-parser.service';
 import { SEARCH_ERROR_MESSAGES } from '../../utils/bulk-resulting.helper';
 import {
   BulkResultingCourtRoomSection,
   BulkResultingFilters,
   BulkResultingHearing,
+  BulkResultingSearchResult,
   BulkResultingState
 } from '../../model';
 
@@ -69,6 +84,8 @@ describe('BulkResultingContainer', () => {
         selectedHearingIds: [],
         hasSearched: false,
         displayedCount: 0,
+        // the service counts every match, so a page of rows means at least that many
+        totalMatched: (overrides.hearings ?? []).length,
         inFlightCount: 0,
         searchError: null,
         ...overrides
@@ -148,34 +165,37 @@ describe('BulkResultingContainer', () => {
     expect(message.nativeElement.textContent).toContain('Showing 1 of 237 hearings on');
   }));
 
-  it('should reset the selection when new filters are submitted', waitForAsync(() => {
-    setup(buildState({}));
-    const store = TestBed.inject(MockStore);
-    const dispatchSpy = jest.spyOn(store, 'dispatch');
+  it('should say the search is running, and show neither earlier results nor pagination', waitForAsync(() => {
+    setup(buildState({ hasSearched: false, replacingSearch: true }));
 
-    component.onSubmitFormFilters({ courtSession: 'ANY' });
-
-    expect(dispatchSpy).toHaveBeenCalledWith(
-      BulkResultingActions.searchBulkResulting({
-        filterOptions: { courtSession: 'ANY', pageNumber: 1 },
-        resetSelection: true
-      })
-    );
+    expect(query('searchingMessage').nativeElement.getAttribute('role')).toBe('status');
+    expect(query('noHearingsFoundMessage')).toBeNull();
+    expect(fixture.debugElement.query(By.directive(MockBulkResultingTableComponent))).toBeNull();
   }));
 
-  it('should preserve the selection when changing page', waitForAsync(() => {
-    setup(buildState({ filterOptions: { courtSession: 'ANY', pageNumber: 1 } }));
-    const store = TestBed.inject(MockStore);
-    const dispatchSpy = jest.spyOn(store, 'dispatch');
+  it('should not ask for another page while a search for new filters is unanswered', waitForAsync(() => {
+    setup(buildState({ replacingSearch: true, filterOptions: { courtSession: 'ANY' } }));
+    dispatch.mockClear();
 
     component.onPageChange(2);
 
-    expect(dispatchSpy).toHaveBeenCalledWith(
-      BulkResultingActions.searchBulkResulting({
-        filterOptions: { courtSession: 'ANY', pageNumber: 2 },
-        resetSelection: false
+    expect(dispatch).not.toHaveBeenCalled();
+  }));
+
+  it('should keep the table and pagination for an empty page while hearings still match', waitForAsync(() => {
+    setup(
+      buildState({
+        hasSearched: true,
+        hearings: [],
+        totalMatched: 120,
+        totalPages: 2,
+        filterOptions: { courtSession: 'ANY', pageNumber: 2 }
       })
     );
+
+    expect(query('noHearingsFoundMessage')).toBeNull();
+    const table = fixture.debugElement.query(By.directive(MockBulkResultingTableComponent));
+    expect(table.componentInstance.totalPages).toBe(2);
   }));
 
   it('should navigate to result-selected-hearings', waitForAsync(() => {
@@ -441,4 +461,179 @@ describe('BulkResultingContainer', () => {
 
     expect(query('validationErrorSummary')).toBeNull();
   }));
+});
+
+/**
+ * The real reducer and effects, with the search answers held back, so what the user can see and
+ * do is checked while a search for new filters and a page change overlap.
+ */
+describe('BulkResultingContainer: new filters and paging (store and effects)', () => {
+  let fixture: ComponentFixture<BulkResultingContainer>;
+  let component: BulkResultingContainer;
+  let store: Store<BulkResultingFeatureState>;
+  let getHearings: jest.Mock;
+  let answers: Subject<BulkResultingSearchResult>[];
+
+  const court = { id: 'court-a', oucodeL3Name: 'Lavender Hill' } as OrganisationUnit;
+  const filtersA: BulkResultingFilters = {
+    courtCentre: court,
+    hearingDate: '2024-08-13',
+    courtSession: 'ANY'
+  };
+  const filtersB: BulkResultingFilters = { ...filtersA, hearingDate: '2024-08-12' };
+
+  const row = (id: string, hearingDate: string): BulkResultingHearing =>
+    ({ ...hearing, id, hearingDate, defendantName: `Defendant ${id}` } as BulkResultingHearing);
+  const page = (hearings: BulkResultingHearing[], totalPages = 2): BulkResultingSearchResult => ({
+    hearings,
+    totalPages,
+    totalMatched: totalPages * hearings.length,
+    displayedCount: hearings.length,
+    inFlightCount: 0
+  });
+
+  beforeEach(() => {
+    answers = [];
+    getHearings = jest.fn(() => {
+      const answer = new Subject<BulkResultingSearchResult>();
+      answers.push(answer);
+      return answer;
+    });
+    TestBed.configureTestingModule({
+      imports: [BulkResultingContainer],
+      providers: [
+        provideStore(),
+        provideState(BULK_RESULTING_FEATURE_KEY, bulkResultingFeatureReducer),
+        provideEffects(BulkResultingEffects),
+        { provide: BulkResultingService, useValue: { getHearings, getConfig: () => NEVER } },
+        { provide: NotepadParserService, useValue: {} },
+        { provide: ActivatedRoute, useValue: {} },
+        { provide: Router, useValue: { navigate: jest.fn(), url: '/bulk-resulting' } }
+      ],
+      teardown: { destroyAfterEach: false }
+    }).overrideComponent(BulkResultingContainer, {
+      remove: { imports: [BulkResultingFiltersComponent, BulkResultingTableComponent] },
+      add: { imports: [MockBulkResultingFiltersComponent, MockBulkResultingTableComponent] }
+    });
+    store = TestBed.inject(Store);
+    fixture = TestBed.createComponent(BulkResultingContainer);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  const query = (testId: string) =>
+    fixture.debugElement.query(By.css(`[data-test-id="${testId}"]`));
+  const table = (): MockBulkResultingTableComponent | null =>
+    fixture.debugElement.query(By.directive(MockBulkResultingTableComponent))?.componentInstance ??
+    null;
+  const shownIds = (): string[] =>
+    (table()?.sections ?? []).reduce<string[]>(
+      (ids, section) => ids.concat(section.hearings.map(shown => shown.id)),
+      []
+    );
+  const resultButton = (): HTMLButtonElement | null =>
+    fixture.debugElement.query(By.css('button[aria-label="Result selected cases"]'))
+      ?.nativeElement ?? null;
+  const selection = (): string[] => {
+    let ids: string[] = [];
+    store
+      .select(getSelectedHearingIds)
+      .pipe(take(1))
+      .subscribe(selected => (ids = selected));
+    return ids;
+  };
+  const answer = (index: number, result: BulkResultingSearchResult) => {
+    answers[index].next(result);
+    answers[index].complete();
+    fixture.detectChanges();
+  };
+  const select = (hearingId: string) => {
+    table()?.toggleHearing.emit({ hearingId, selected: true });
+    fixture.detectChanges();
+  };
+
+  // filters A answered, a case selected on page 1, then on page 2
+  const selectOnTwoPages = () => {
+    component.onSubmitFormFilters(filtersA);
+    answer(0, page([row('a1', '2024-08-13')]));
+    select('a1');
+    component.onPageChange(2);
+    fixture.detectChanges();
+    answer(1, page([row('a2', '2024-08-13')]));
+    select('a2');
+  };
+
+  it('should keep the selection from every page when paging within one search', () => {
+    component.onSubmitFormFilters(filtersA);
+    answer(0, page([row('a1', '2024-08-13')]));
+    select('a1');
+
+    component.onPageChange(2);
+    fixture.detectChanges();
+    // the page on screen stays usable until the next one loads
+    expect(shownIds()).toEqual(['a1']);
+    expect(resultButton()?.disabled).toBe(false);
+
+    answer(1, page([row('a2', '2024-08-13')]));
+    select('a2');
+
+    expect(shownIds()).toEqual(['a2']);
+    expect(table()?.currentPage).toBe(2);
+    expect(selection()).toEqual(['a1', 'a2']);
+    expect(query('selectedCount').nativeElement.textContent.trim()).toBe('2 selected');
+  });
+
+  it('should drop the selection from every page as soon as new filters are applied, and block selecting, paging and resulting until they answer', () => {
+    selectOnTwoPages();
+    expect(selection()).toEqual(['a1', 'a2']);
+
+    component.onSubmitFormFilters(filtersB);
+    fixture.detectChanges();
+
+    expect(selection()).toEqual([]);
+    expect(table()).toBeNull();
+    expect(resultButton()).toBeNull();
+    expect(query('searchingMessage')).toBeTruthy();
+
+    component.onPageChange(2);
+    store.dispatch(
+      BulkResultingActions.setHearingsSelection({ hearingIds: ['a1'], selected: true })
+    );
+    fixture.detectChanges();
+    expect(getHearings).toHaveBeenCalledTimes(3);
+    expect(selection()).toEqual([]);
+
+    answer(2, page([row('b1', '2024-08-12')], 1));
+
+    expect(query('searchingMessage')).toBeNull();
+    expect(shownIds()).toEqual(['b1']);
+    expect(resultButton()?.disabled).toBe(true);
+    expect(query('hearingsSummaryMessage').nativeElement.textContent).toContain('12/08/24');
+
+    select('b1');
+    expect(selection()).toEqual(['b1']);
+    expect(resultButton()?.disabled).toBe(false);
+  });
+
+  it('should ignore the answer of a page change that new filters replaced', () => {
+    component.onSubmitFormFilters(filtersA);
+    answer(0, page([row('a1', '2024-08-13')]));
+    select('a1');
+    component.onPageChange(2);
+    fixture.detectChanges();
+
+    component.onSubmitFormFilters(filtersB);
+    fixture.detectChanges();
+    answers[1].next(page([row('a2', '2024-08-13')]));
+    fixture.detectChanges();
+
+    expect(table()).toBeNull();
+    expect(selection()).toEqual([]);
+
+    answer(2, page([row('b1', '2024-08-12')], 1));
+
+    expect(shownIds()).toEqual(['b1']);
+    expect(table()?.currentPage).toBe(1);
+    expect(selection()).toEqual([]);
+  });
 });

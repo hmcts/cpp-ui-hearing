@@ -13,6 +13,7 @@ import { AttendanceTypeEnum } from '../../../../core/model/defendants-attendance
 import {
   BatchSubmitted,
   BulkParsedResult,
+  BulkPendingBatch,
   BulkResultEntry,
   BulkResultingHearing,
   BulkResultingState
@@ -119,6 +120,11 @@ describe('bulkResultingSelectors: submission', () => {
   it('should say whether the batch is in flight', () => {
     expect(getIsSubmitting(buildState({ submitStatus: 'submitting' }))).toBe(true);
     expect(getIsSubmitting(buildState({ submitStatus: 'failed' }))).toBe(false);
+  });
+
+  it('should count a batch sent for earlier cases as in flight until it is answered', () => {
+    const pendingBatch = { submission: { bulkId: 'bulk-0' }, results: [] } as BulkPendingBatch;
+    expect(getIsSubmitting(buildState({ submitStatus: 'idle', pendingBatch }))).toBe(true);
   });
 
   it('should give the accepted batch', () => {

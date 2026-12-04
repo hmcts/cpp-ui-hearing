@@ -315,5 +315,74 @@ describe('BulkResultingTableComponent', () => {
       expect(emitted).toEqual([true]);
       expect(headerBox().checked).toBe(true);
     });
+
+    describe('partly selected groups', () => {
+      const mixed = (inputs: HTMLInputElement[]) => inputs.map(box => box.indeterminate);
+
+      it('should show a section and the page as partly selected when only some cases are', async () => {
+        await renderSelection(['a', 'd'], 100);
+
+        expect(mixed(sectionBoxes())).toEqual([true, true]);
+        expect(sectionBoxes().map(box => box.checked)).toEqual([false, false]);
+        expect(headerBox().indeterminate).toBe(true);
+      });
+
+      it('should show a fully selected section as ticked, not partly selected', async () => {
+        await renderSelection(['a', 'b', 'c'], 100);
+
+        expect(mixed(sectionBoxes())).toEqual([false, false]);
+        expect(sectionBoxes()[0].checked).toBe(true);
+        expect(headerBox().indeterminate).toBe(true);
+      });
+
+      it('should show nothing partly selected when no case, or every case, is selected', async () => {
+        await renderSelection([], 100);
+        expect(mixed(sectionBoxes())).toEqual([false, false]);
+        expect(headerBox().indeterminate).toBe(false);
+
+        await update(['a', 'b', 'c', 'd', 'e'], 100, true);
+        expect(mixed(sectionBoxes())).toEqual([false, false]);
+        expect(headerBox().indeterminate).toBe(false);
+      });
+
+      it('should show a section as partly selected when the cap stops it selecting every case', async () => {
+        await renderSelection(['d'], 3);
+
+        sectionBoxes()[0].click();
+        await update(['d', 'a', 'b'], 3);
+
+        expect(sectionBoxes()[0].checked).toBe(false);
+        expect(sectionBoxes()[0].indeterminate).toBe(true);
+        expect(headerBox().indeterminate).toBe(true);
+      });
+
+      it('should select the rest of a partly selected section from the keyboard', async () => {
+        await renderSelection(['a'], 100);
+        const emitted: unknown[] = [];
+        fixture.componentInstance.toggleSection.subscribe(event => emitted.push(event));
+        const box = sectionBoxes()[0];
+        box.focus();
+
+        // Space on a focused checkbox is delivered as a click
+        box.click();
+        await update(['a', 'b', 'c'], 100);
+
+        expect(emitted).toEqual([{ hearingIds: ['a', 'b', 'c'], selected: true }]);
+        expect(sectionBoxes()[0].indeterminate).toBe(false);
+        expect(sectionBoxes()[0].checked).toBe(true);
+        expect(document.activeElement).toBe(sectionBoxes()[0]);
+      });
+
+      it('should show the header box as partly selected again after a click the cap limited', async () => {
+        await renderSelection(['a'], 3);
+
+        // the browser clears the partly selected state on a click
+        headerBox().click();
+        await update(['a', 'b', 'c'], 3, false);
+
+        expect(headerBox().checked).toBe(false);
+        expect(headerBox().indeterminate).toBe(true);
+      });
+    });
   });
 });

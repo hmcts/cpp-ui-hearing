@@ -1,7 +1,18 @@
 import { Injectable } from '@angular/core';
 import { Router } from '@angular/router';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
-import { catchError, exhaustMap, map, mergeMap, switchMap, takeUntil, tap } from 'rxjs/operators';
+import { concatLatestFrom } from '@ngrx/operators';
+import { Store } from '@ngrx/store';
+import {
+  catchError,
+  exhaustMap,
+  filter,
+  map,
+  mergeMap,
+  switchMap,
+  takeUntil,
+  tap
+} from 'rxjs/operators';
 import { of } from 'rxjs';
 import { NotepadParserService } from '../../../results/core/services/notepad-parser.service';
 import { BulkResultingActions } from '../actions';
@@ -12,10 +23,36 @@ import {
   hasCategory,
   toParsedResultError
 } from '../../utils/bulk-result-definitions.helper';
-import { BULK_RESULT_HEARING_JURISDICTION } from '../../model';
+import {
+  BULK_RESULT_HEARING_JURISDICTION,
+  BulkResultingFilters,
+  BulkResultingSearchResult
+} from '../../model';
 import { ParsedResult } from '../../../results/results.interfaces';
 import { toSubmitError } from '../../utils/bulk-result-submission.helper';
-import { BULK_RESULTING_SUBMITTED_PATH } from '../../bulk-resulting.paths';
+import {
+  BULK_RESULTING_SEARCH_PATH,
+  BULK_RESULTING_SUBMITTED_PATH
+} from '../../bulk-resulting.paths';
+import { BulkResultingFeatureState } from '../bulk-resulting.state';
+import { getBatchSubmitted } from '../selectors';
+
+/**
+ * The service answers a page past the last with no hearings but the real totals (cases
+ * resulted since the page was shown have left the search), so the last page is read instead.
+ */
+const isPastLastPage = (
+  filterOptions: BulkResultingFilters,
+  result: BulkResultingSearchResult
+): boolean =>
+  result.hearings.length === 0 &&
+  result.totalPages > 0 &&
+  (filterOptions.pageNumber ?? 1) > result.totalPages;
+
+const isInBulkResulting = (url: string): boolean =>
+  url === BULK_RESULTING_SEARCH_PATH ||
+  url.startsWith(`${BULK_RESULTING_SEARCH_PATH}/`) ||
+  url.startsWith(`${BULK_RESULTING_SEARCH_PATH}?`);
 
 const isValidBatchSize = (maxBatchSize: unknown): maxBatchSize is number =>
   Number.isInteger(maxBatchSize) && (maxBatchSize as number) >= 1;
@@ -28,11 +65,16 @@ export class BulkResultingEffects {
       switchMap(({ filterOptions, resetSelection }) =>
         this.bulkResultingService.getHearings(filterOptions).pipe(
           map(result =>
-            BulkResultingActions.searchBulkResultingSuccess({
-              result,
-              filterOptions,
-              resetSelection
-            })
+            isPastLastPage(filterOptions, result)
+              ? BulkResultingActions.searchBulkResulting({
+                  filterOptions: { ...filterOptions, pageNumber: result.totalPages },
+                  resetSelection
+                })
+              : BulkResultingActions.searchBulkResultingSuccess({
+                  result,
+                  filterOptions,
+                  resetSelection
+                })
           ),
           catchError((error: unknown) =>
             of(
@@ -141,11 +183,20 @@ export class BulkResultingEffects {
     )
   );
 
-  // the results are shared in the background, so the user moves on straight away (CRA-399)
+  /**
+   * The results are shared in the background, so the user moves on straight away (CRA-399).
+   * The answer is shown only when it was for the journey still in progress (the reducer then
+   * keeps it), and the user has not left bulk resulting while it was coming.
+   */
   navigateOnBatchSubmitted$ = createEffect(
     () =>
       this.actions$.pipe(
         ofType(BulkResultingActions.submitBulkBatchSuccess),
+        concatLatestFrom(() => this.store.select(getBatchSubmitted)),
+        filter(
+          ([{ batchSubmitted }, kept]) =>
+            kept === batchSubmitted && isInBulkResulting(this.router.url)
+        ),
         tap(() => this.router.navigate([BULK_RESULTING_SUBMITTED_PATH]))
       ),
     { dispatch: false }
@@ -153,6 +204,7 @@ export class BulkResultingEffects {
 
   constructor(
     private actions$: Actions,
+    private store: Store<BulkResultingFeatureState>,
     private bulkResultingService: BulkResultingService,
     private notepadParserService: NotepadParserService,
     private router: Router

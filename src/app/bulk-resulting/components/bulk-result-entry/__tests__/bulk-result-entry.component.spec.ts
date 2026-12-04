@@ -231,6 +231,44 @@ describe('BulkResultEntryComponent', () => {
     expect(document.activeElement).not.toBe(byTestId('bulkResultLabel').nativeElement);
   });
 
+  it('should move the focus to the result heading once its details are saved', () => {
+    render(entry());
+    fixture.debugElement.query(By.css('button[type=submit]')).nativeElement.focus();
+
+    fixture.componentRef.setInput(
+      'result',
+      entry({ status: 'saved', resultPrompts: [savedPrompt] })
+    );
+    fixture.detectChanges();
+
+    expect(document.activeElement).toBe(byTestId('bulkResultLabel').nativeElement);
+  });
+
+  it('should move the focus into the form when the details are reopened', () => {
+    render(entry({ status: 'saved', resultPrompts: [savedPrompt] }));
+    const change = byTestId('changeBulkResultLink').nativeElement as HTMLElement;
+    change.focus();
+    change.click();
+
+    fixture.componentRef.setInput('result', entry({ resultPrompts: [savedPrompt] }));
+    fixture.detectChanges();
+
+    const form = fixture.debugElement.query(By.directive(ResultPromptsFormComponent));
+    expect(form.nativeElement.contains(document.activeElement)).toBe(true);
+    expect(['INPUT', 'TEXTAREA', 'SELECT']).toContain(document.activeElement?.tagName);
+  });
+
+  it('should leave the focus alone when a result is updated without changing what is shown', () => {
+    render(entry({ status: 'saved', resultPrompts: [savedPrompt] }));
+    const change = byTestId('changeBulkResultLink').nativeElement as HTMLElement;
+    change.focus();
+
+    fixture.componentRef.setInput('result', entry({ status: 'saved', resultPrompts: [] }));
+    fixture.detectChanges();
+
+    expect(document.activeElement).toBe(byTestId('changeBulkResultLink').nativeElement);
+  });
+
   it('should ask to delete the result with Delete result (CRA-397 AC3)', () => {
     render(entry());
     let deleted = false;

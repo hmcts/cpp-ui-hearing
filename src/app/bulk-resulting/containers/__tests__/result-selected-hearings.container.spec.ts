@@ -412,4 +412,126 @@ describe('ResultSelectedHearingsContainer', () => {
       expect(component.validationErrors).toEqual([]);
     }));
   });
+
+  // the control the user activated is removed, so the focus is moved to what replaces it
+  describe('focus', () => {
+    const second = { ...hearing, id: '2', defendantName: 'Bea TESTENFTWO' } as BulkResultingHearing;
+    const third = {
+      ...hearing,
+      id: '3',
+      defendantName: 'Cal TESTENFTHREE'
+    } as BulkResultingHearing;
+    const savedResult = (id: string): BulkResultEntry => ({
+      id,
+      shortCode: id.toUpperCase(),
+      label: `Result ${id}`,
+      status: 'saved',
+      parsedResult: null,
+      resultPrompts: [],
+      errorMessage: null
+    });
+    const state = (overrides: Partial<BulkResultingState>) =>
+      buildState({
+        hearings: [hearing, second, third],
+        selectedHearingIds: ['1', '2', '3'],
+        resultDefinitions: [{ id: 'd1', shortCode: 'WDN', label: 'Warrant withdrawn' }],
+        resultDefinitionsStatus: 'loaded',
+        ...overrides
+      });
+    const removeLink = (hearingId: string): HTMLElement =>
+      fixture.debugElement.query(By.css(`[data-hearing-id="${hearingId}"]`)).nativeElement;
+    const resultHeadings = (): HTMLElement[] =>
+      fixture.debugElement
+        .queryAll(By.css('[data-test-id="bulkResultLabel"]'))
+        .map(heading => heading.nativeElement);
+    const deleteButtons = (): HTMLElement[] =>
+      fixture.debugElement
+        .queryAll(By.css('[data-test-id="deleteBulkResultButton"]'))
+        .map(button => button.nativeElement);
+    const pickerField = (): HTMLElement =>
+      fixture.debugElement.query(By.css('[data-test-id="bulkResultSelect"] input')).nativeElement;
+    // a key press on a focused link or button is delivered as a click
+    const activate = (control: HTMLElement) => {
+      control.focus();
+      control.click();
+    };
+    const answer = (overrides: Partial<BulkResultingState>) => {
+      TestBed.inject(MockStore).setState(state(overrides));
+      fixture.detectChanges();
+    };
+
+    it('should move the focus to the Select result field opened by Add another result', () => {
+      setup(state({ results: [savedResult('r1')] }));
+
+      activate(
+        fixture.debugElement.query(By.css('[data-test-id="addAnotherResultButton"]')).nativeElement
+      );
+      fixture.detectChanges();
+
+      expect(document.activeElement).toBe(pickerField());
+    });
+
+    it('should not take the focus for the Select result field shown when the screen opens', () => {
+      setup(state({}));
+
+      expect(document.activeElement).not.toBe(pickerField());
+    });
+
+    it('should move the focus to the next case after one is removed', () => {
+      setup(state({}));
+
+      activate(removeLink('1'));
+      answer({ selectedHearingIds: ['2', '3'] });
+
+      expect(document.activeElement).toBe(removeLink('2'));
+    });
+
+    it('should move the focus to the case before when the last one in the list is removed', () => {
+      setup(state({}));
+
+      activate(removeLink('3'));
+      answer({ selectedHearingIds: ['1', '2'] });
+
+      expect(document.activeElement).toBe(removeLink('2'));
+    });
+
+    it('should wait for the case to leave the list before moving the focus', () => {
+      setup(state({}));
+
+      activate(removeLink('2'));
+      fixture.detectChanges();
+      expect(document.activeElement).toBe(removeLink('2'));
+
+      answer({ selectedHearingIds: ['1', '3'] });
+      expect(document.activeElement).toBe(removeLink('3'));
+    });
+
+    it('should move the focus to the next result after one is deleted', () => {
+      setup(state({ results: [savedResult('r1'), savedResult('r2'), savedResult('r3')] }));
+
+      activate(deleteButtons()[1]);
+      answer({ results: [savedResult('r1'), savedResult('r3')] });
+
+      expect(document.activeElement).toBe(resultHeadings()[1]);
+      expect(resultHeadings()[1].textContent).toContain('Result r3');
+    });
+
+    it('should move the focus to the result before when the last result is deleted', () => {
+      setup(state({ results: [savedResult('r1'), savedResult('r2')] }));
+
+      activate(deleteButtons()[1]);
+      answer({ results: [savedResult('r1')] });
+
+      expect(document.activeElement).toBe(resultHeadings()[0]);
+    });
+
+    it('should move the focus to the Select result field when the only result is deleted', () => {
+      setup(state({ results: [savedResult('r1')] }));
+
+      activate(deleteButtons()[0]);
+      answer({ results: [] });
+
+      expect(document.activeElement).toBe(pickerField());
+    });
+  });
 });

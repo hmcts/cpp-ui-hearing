@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { provideMockActions } from '@ngrx/effects/testing';
+import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { Action } from '@ngrx/store';
 import { Observable, of, Subject, throwError } from 'rxjs';
 import { BulkResultingEffects } from '../bulk-resulting.effects';
@@ -15,6 +16,7 @@ describe('BulkResultingEffects: submission', () => {
   let effects: BulkResultingEffects;
   let submitBatch: jest.Mock;
   let navigate: jest.Mock;
+  let router: { navigate: jest.Mock; url: string };
 
   const submission = { bulkId: 'bulk-1', hearingIds: ['h1'] } as BatchSubmission;
   const batchSubmitted: BatchSubmitted = {
@@ -26,13 +28,15 @@ describe('BulkResultingEffects: submission', () => {
   beforeEach(() => {
     submitBatch = jest.fn();
     navigate = jest.fn().mockResolvedValue(true);
+    router = { navigate, url: '/bulk-resulting/warning' };
     TestBed.configureTestingModule({
       providers: [
         BulkResultingEffects,
         provideMockActions(() => actions$),
+        provideMockStore(),
         { provide: BulkResultingService, useValue: { submitBatch } },
         { provide: NotepadParserService, useValue: {} },
-        { provide: Router, useValue: { navigate } }
+        { provide: Router, useValue: router }
       ]
     });
     effects = TestBed.inject(BulkResultingEffects);
@@ -131,7 +135,39 @@ describe('BulkResultingEffects: submission', () => {
     expect(emitted).toEqual([BulkResultingActions.submitBulkBatchSuccess({ batchSubmitted })]);
   });
 
+  // the reducer keeps the answer only when it was for the journey still in progress
+  const keep = (kept: BatchSubmitted | null) =>
+    TestBed.inject(MockStore).setState({ bulkResulting: { batchSubmitted: kept } });
+
   it('should go to Results submitted once the batch is accepted', () => {
+    keep(batchSubmitted);
+    actions$ = of(BulkResultingActions.submitBulkBatchSuccess({ batchSubmitted }));
+    effects.navigateOnBatchSubmitted$.subscribe();
+
+    expect(navigate).toHaveBeenCalledWith(['/bulk-resulting/submitted']);
+  });
+
+  it('should stay put when the answer came after the user had started a new search', () => {
+    keep(null);
+    router.url = '/bulk-resulting';
+    actions$ = of(BulkResultingActions.submitBulkBatchSuccess({ batchSubmitted }));
+    effects.navigateOnBatchSubmitted$.subscribe();
+
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('should stay put when the user has left bulk resulting while the answer was coming', () => {
+    keep(batchSubmitted);
+    router.url = '/hearing-list';
+    actions$ = of(BulkResultingActions.submitBulkBatchSuccess({ batchSubmitted }));
+    effects.navigateOnBatchSubmitted$.subscribe();
+
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('should go to Results submitted from any step of bulk resulting', () => {
+    keep(batchSubmitted);
+    router.url = '/bulk-resulting/check';
     actions$ = of(BulkResultingActions.submitBulkBatchSuccess({ batchSubmitted }));
     effects.navigateOnBatchSubmitted$.subscribe();
 

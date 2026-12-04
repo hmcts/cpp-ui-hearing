@@ -22,6 +22,7 @@ import {
   DEFAULT_MAX_BATCH_SIZE
 } from '../../model';
 import { toSectionHeading } from '../../utils/bulk-resulting.helper';
+import { BulkMixedCheckboxDirective } from './mixed-checkbox.directive';
 
 export interface HearingSelectionEvent {
   hearingId: string;
@@ -56,7 +57,8 @@ export interface BulkResultingColumn {
     PdkTableRowDirective,
     PdkTableCellDirective,
     PdkTagComponent,
-    RouterLink
+    RouterLink,
+    BulkMixedCheckboxDirective
   ]
 })
 export class BulkResultingTableComponent {
@@ -106,6 +108,18 @@ export class BulkResultingTableComponent {
     return section.hearings.every(hearing => this.selectedHearingIds.includes(hearing.id));
   }
 
+  // some, but not all, of the section's cases are selected (by hand, or as many as the cap took)
+  isSectionMixed(section: BulkResultingCourtRoomSection): boolean {
+    return isPartlySelected(
+      section.hearings.map(hearing => hearing.id),
+      this.selectedHearingIds
+    );
+  }
+
+  get isPageMixed(): boolean {
+    return isPartlySelected(this.pageHearingIds(), this.selectedHearingIds);
+  }
+
   isSectionDisabled(section: BulkResultingCourtRoomSection): boolean {
     return this.selectionLimitReached && !this.isSectionSelected(section);
   }
@@ -119,10 +133,7 @@ export class BulkResultingTableComponent {
   }
 
   onToggleAll(selected: boolean, box: NgModel): void {
-    const hearingIds = this.sections.reduce<string[]>(
-      (all, section) => all.concat(section.hearings.map(hearing => hearing.id)),
-      []
-    );
+    const hearingIds = this.pageHearingIds();
     const takesEveryHearing = this.takesEveryHearing(hearingIds);
     this.toggleAll.emit(selected);
     if (selected && !takesEveryHearing) {
@@ -137,6 +148,13 @@ export class BulkResultingTableComponent {
     if (selected && !takesEveryHearing) {
       this.showUnticked(box);
     }
+  }
+
+  private pageHearingIds(): string[] {
+    return this.sections.reduce<string[]>(
+      (all, section) => all.concat(section.hearings.map(hearing => hearing.id)),
+      []
+    );
   }
 
   // whether selecting these hearings stays within the cap, so all of them are selected
@@ -156,4 +174,11 @@ export class BulkResultingTableComponent {
     const checkbox = box.valueAccessor as PdkCheckboxComponent;
     checkbox.controlRef().nativeElement.checked = false;
   }
+}
+
+function isPartlySelected(hearingIds: string[], selectedHearingIds: string[]): boolean {
+  const selectedCount = hearingIds.filter(hearingId =>
+    selectedHearingIds.includes(hearingId)
+  ).length;
+  return selectedCount > 0 && selectedCount < hearingIds.length;
 }

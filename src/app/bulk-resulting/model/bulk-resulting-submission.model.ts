@@ -28,6 +28,12 @@ export interface BulkSubmittedResult {
   label: string;
 }
 
+// a batch sent and not yet answered: the request and the results it was built from
+export interface BulkPendingBatch {
+  submission: BatchSubmission;
+  results: BulkSubmittedResult[];
+}
+
 // contract 0.2.0 TemplateProblem, the fields used
 export interface BulkTemplateProblem {
   lineIndex: number;
@@ -40,7 +46,8 @@ export interface BulkTemplateProblem {
 
 /**
  * idle: not sent since the cases, results or attendance last changed
- * submitting: the batch has been sent and the service has not answered
+ * submitting: the batch has been sent and the service has not answered; the cases, results
+ *   and attendance cannot be changed until it does
  * failed: the service refused the batch, or could not be reached; submitError says why
  * submitted: the service accepted the batch; batchSubmitted holds its answer and the cases,
  *   results and attendance are cleared

@@ -1,4 +1,14 @@
-import { Component, DestroyRef, OnDestroy, OnInit } from '@angular/core';
+import {
+  AfterViewChecked,
+  Component,
+  DestroyRef,
+  ElementRef,
+  OnDestroy,
+  OnInit,
+  QueryList,
+  ViewChild,
+  ViewChildren
+} from '@angular/core';
 import { AsyncPipe, DatePipe } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -66,6 +76,11 @@ interface ResultSelectedHearingsVM {
   totalPages: number;
 }
 
+// a case or result removed by the user; the focus goes to the one that takes its place
+type PendingFocus =
+  | { kind: 'hearing'; hearingId: string; index: number }
+  | { kind: 'result'; resultId: string; index: number };
+
 interface ResultInformationVM {
   results: BulkResultEntry[];
   resultDefinitions: BulkResultDefinition[];
@@ -97,7 +112,7 @@ interface ResultInformationVM {
     BulkResultSelectComponent
   ]
 })
-export class ResultSelectedHearingsContainer implements OnInit, OnDestroy {
+export class ResultSelectedHearingsContainer implements OnInit, AfterViewChecked, OnDestroy {
   readonly pageSize = PAGE_SIZE;
   readonly vm$: Observable<ResultSelectedHearingsVM>;
   readonly resultsVM$: Observable<ResultInformationVM>;
@@ -117,6 +132,14 @@ export class ResultSelectedHearingsContainer implements OnInit, OnDestroy {
   validationErrors: ValidationError[] = [];
   // the result just chosen, whose heading takes the focus from the Select result field
   focusResultId: string | null = null;
+  // the Select result field was opened by the user, so it takes the focus
+  focusResultSelect = false;
+
+  @ViewChildren('removeLink') removeLinks?: QueryList<ElementRef<HTMLElement>>;
+  @ViewChildren(BulkResultEntryComponent) resultEntries?: QueryList<BulkResultEntryComponent>;
+  @ViewChild('selectedHearingsHeading') selectedHearingsHeading?: ElementRef<HTMLElement>;
+
+  private pendingFocus: PendingFocus | null = null;
 
   private readonly currentPage$ = new BehaviorSubject<number>(1);
   private errorsByResultId: Record<string, ValidationError[]> = {};
@@ -222,6 +245,11 @@ export class ResultSelectedHearingsContainer implements OnInit, OnDestroy {
 
   // removing the last case goes back to search (see ngOnInit)
   onRemoveHearing(hearingId: string): void {
+    this.pendingFocus = {
+      kind: 'hearing',
+      hearingId,
+      index: Math.max(0, this.removeLinkIndex(hearingId))
+    };
     this.store.dispatch(
       BulkResultingActions.setHearingsSelection({ hearingIds: [hearingId], selected: false })
     );
@@ -236,6 +264,7 @@ export class ResultSelectedHearingsContainer implements OnInit, OnDestroy {
       return;
     }
     this.addingResult = false;
+    this.focusResultSelect = false;
     const resultId = uuid();
     this.focusResultId = resultId;
     this.store.dispatch(
@@ -254,6 +283,14 @@ export class ResultSelectedHearingsContainer implements OnInit, OnDestroy {
 
   onDeleteResult(resultId: string): void {
     this.onResultErrors(resultId, null);
+    const entries = this.resultEntries?.toArray() ?? [];
+    const index = entries.findIndex(entry => entry.result.id === resultId);
+    if (entries.length > 1) {
+      this.pendingFocus = { kind: 'result', resultId, index: Math.max(0, index) };
+    } else {
+      // the last result goes, so the Select result field opens in its place
+      this.focusResultSelect = true;
+    }
     this.store.dispatch(BulkResultingActions.deleteBulkResult({ resultId }));
   }
 
@@ -272,6 +309,35 @@ export class ResultSelectedHearingsContainer implements OnInit, OnDestroy {
 
   onAddAnotherResult(): void {
     this.addingResult = true;
+    this.focusResultSelect = true;
+  }
+
+  // once the removed case or result has left the screen, the focus goes to the next one, or
+  // the one before it when it was the last (or the Selected hearings heading if none is left)
+  ngAfterViewChecked(): void {
+    const pendingFocus = this.pendingFocus;
+    if (pendingFocus?.kind === 'hearing') {
+      const links = this.removeLinks?.toArray() ?? [];
+      if (this.removeLinkIndex(pendingFocus.hearingId) >= 0) {
+        return;
+      }
+      this.pendingFocus = null;
+      const link = links[Math.min(pendingFocus.index, links.length - 1)];
+      (link ?? this.selectedHearingsHeading)?.nativeElement.focus();
+    } else if (pendingFocus?.kind === 'result') {
+      const entries = this.resultEntries?.toArray() ?? [];
+      if (entries.some(entry => entry.result.id === pendingFocus.resultId)) {
+        return;
+      }
+      this.pendingFocus = null;
+      entries[Math.min(pendingFocus.index, entries.length - 1)]?.focusHeading();
+    }
+  }
+
+  private removeLinkIndex(hearingId: string): number {
+    return (this.removeLinks?.toArray() ?? []).findIndex(
+      link => link.nativeElement.dataset['hearingId'] === hearingId
+    );
   }
 
   onContinue(canContinue: boolean): void {

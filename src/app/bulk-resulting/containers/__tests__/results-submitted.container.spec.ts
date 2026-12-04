@@ -11,7 +11,7 @@ import {
   bulkResultingReducer,
   initialState
 } from '../../state';
-import { BulkResultingHearing, BulkResultingState } from '../../model';
+import { BatchSubmission, BulkResultingHearing, BulkResultingState } from '../../model';
 import { AppConfigService } from '../../../config';
 import { BULK_RESULTING_SEARCH_PATH } from '../../bulk-resulting.paths';
 
@@ -189,6 +189,11 @@ describe('ResultsSubmittedContainer', () => {
         totalMatched: 3,
         selectedHearingIds: ['h1', 'h2'],
         submitStatus: 'submitting',
+        bulkId: 'bulk-1',
+        pendingBatch: {
+          submission: { bulkId: 'bulk-1', hearingIds: ['h1', 'h2'] } as BatchSubmission,
+          results: []
+        },
         batchSubmitted: null,
         submittedResults: []
       })

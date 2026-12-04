@@ -1,9 +1,21 @@
 @switch (status) { @case ('failed') {
-<p pdk-margin-top="2" role="alert" data-test-id="resultDefinitionsFailedMessage">
+<p
+  pdk-margin-top="2"
+  role="alert"
+  tabindex="-1"
+  data-focus-message
+  data-test-id="resultDefinitionsFailedMessage"
+>
   {{ messages.FAILED }}
 </p>
 } @case ('loaded') { @if (resultDefinitions.length === 0) {
-<p pdk-margin-top="2" role="status" data-test-id="noResultDefinitionsMessage">
+<p
+  pdk-margin-top="2"
+  role="status"
+  tabindex="-1"
+  data-focus-message
+  data-test-id="noResultDefinitionsMessage"
+>
   {{ messages.NONE }}
 </p>
 } @else {
@@ -28,7 +40,13 @@
   </pdk-autosuggest-lite>
 </pdk-form-field>
 } } @default {
-<p pdk-margin-top="2" role="status" data-test-id="resultDefinitionsLoadingMessage">
+<p
+  pdk-margin-top="2"
+  role="status"
+  tabindex="-1"
+  data-focus-message
+  data-test-id="resultDefinitionsLoadingMessage"
+>
   {{ messages.LOADING }}
 </p>
 } }

@@ -12,7 +12,9 @@
     <h1 pdk-typography="heading-large">Result multiple cases</h1>
 
     @if (vm$ | async; as vm) {
-    <h2 pdk-typography="heading-medium">Selected hearings</h2>
+    <h2 #selectedHearingsHeading pdk-typography="heading-medium" tabindex="-1">
+      Selected hearings
+    </h2>
 
     <table
       pdk-table
@@ -50,9 +52,11 @@
           }
           <td pdk-table-cell>
             <a
+              #removeLink
               pdk-link
               href="javascript:void(0)"
               data-test-id="removeHearingLink"
+              [attr.data-hearing-id]="hearing.id"
               (click)="onRemoveHearing(hearing.id)"
               >Remove<span pdk-visually-hidden> {{ hearing.defendantName }}</span></a
             >
@@ -91,6 +95,7 @@
     <bulk-result-select
       [resultDefinitions]="resultsVM.resultDefinitions"
       [status]="resultsVM.resultDefinitionsStatus"
+      [autoFocus]="focusResultSelect"
       (resultSelected)="onSelectResult($event, resultsVM.hearingDate)"
     >
     </bulk-result-select>

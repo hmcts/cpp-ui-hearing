@@ -15,12 +15,17 @@ describe('BulkResultSelectComponent', () => {
     { id: '2', shortCode: 'TEXT', label: 'Text' }
   ];
 
-  const render = (status: BulkResultDefinitionsStatus, resultDefinitions = definitions) => {
+  const render = (
+    status: BulkResultDefinitionsStatus,
+    resultDefinitions = definitions,
+    autoFocus = false
+  ) => {
     TestBed.configureTestingModule({ imports: [BulkResultSelectComponent] });
     fixture = TestBed.createComponent(BulkResultSelectComponent);
     component = fixture.componentInstance;
     fixture.componentRef.setInput('resultDefinitions', resultDefinitions);
     fixture.componentRef.setInput('status', status);
+    fixture.componentRef.setInput('autoFocus', autoFocus);
     fixture.detectChanges();
   };
 
@@ -72,5 +77,41 @@ describe('BulkResultSelectComponent', () => {
     render('loaded', []);
 
     expect(text()).toContain(BULK_RESULT_SELECT_MESSAGES.NONE);
+  });
+
+  describe('focus', () => {
+    const field = (): HTMLElement | undefined =>
+      fixture.debugElement.query(By.css('[data-test-id="bulkResultSelect"] input'))?.nativeElement;
+    const byTestId = (id: string): HTMLElement =>
+      fixture.debugElement.query(By.css(`[data-test-id="${id}"]`)).nativeElement;
+
+    it('should take the focus into the field when the user opened it', () => {
+      render('loaded', definitions, true);
+
+      expect(field()).toBeTruthy();
+      expect(document.activeElement).toBe(field());
+    });
+
+    it('should leave the focus alone when it was not opened by the user', () => {
+      render('loaded');
+
+      expect(document.activeElement).not.toBe(field());
+    });
+
+    it('should focus the loading message, then the field once the results load', () => {
+      render('loading', definitions, true);
+      expect(document.activeElement).toBe(byTestId('resultDefinitionsLoadingMessage'));
+
+      fixture.componentRef.setInput('status', 'loaded');
+      fixture.detectChanges();
+
+      expect(document.activeElement).toBe(field());
+    });
+
+    it('should focus the message when the results cannot be shown', () => {
+      render('failed', definitions, true);
+
+      expect(document.activeElement).toBe(byTestId('resultDefinitionsFailedMessage'));
+    });
   });
 });

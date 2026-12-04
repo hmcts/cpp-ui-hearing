@@ -23,7 +23,7 @@ const savedResult: BulkResultEntry = {
   errorMessage: null
 };
 
-const submission = { bulkId: 'bulk-1' } as BatchSubmission;
+const submission = { bulkId: 'bulk-1', hearingIds: ['h1', 'h2'] } as BatchSubmission;
 
 // a state on the warning screen with a bulkId made
 const preparedState = (overrides: Partial<BulkResultingState> = {}): BulkResultingState => ({
@@ -43,6 +43,13 @@ const preparedState = (overrides: Partial<BulkResultingState> = {}): BulkResulti
   bulkId: 'bulk-1',
   ...overrides
 });
+
+// the same state once the batch has been sent and is unanswered
+const sentState = (overrides: Partial<BulkResultingState> = {}): BulkResultingState =>
+  bulkResultingReducer(
+    preparedState(overrides),
+    BulkResultingActions.submitBulkBatch({ submission })
+  );
 
 describe('bulkResultingReducer: attendance and submission', () => {
   it('should record Not present by default and nothing submitted', () => {
@@ -116,8 +123,7 @@ describe('bulkResultingReducer: attendance and submission', () => {
         takenCount: 2,
         notTakenHearingIds: []
       };
-      const before = preparedState({
-        submitStatus: 'submitting',
+      const before = sentState({
         attendanceType: AttendanceTypeEnum.BY_VIDEO
       });
       const state = bulkResultingReducer(
@@ -132,8 +138,9 @@ describe('bulkResultingReducer: attendance and submission', () => {
       expect(state.results).toEqual([]);
       expect(state.attendanceType).toBe(AttendanceTypeEnum.NOT_PRESENT);
       expect(state.bulkId).toBeNull();
-      // the last search is kept so it can be run again
-      expect(state.filterOptions).toBe(before.filterOptions);
+      // the last search is kept so it can be run again, from the first page, as the submitted
+      // cases have left it and a later page may now be empty
+      expect(state.filterOptions).toEqual({ ...before.filterOptions, pageNumber: 1 });
     });
 
     it('should take the submitted cases out of the kept search and count them in flight', () => {
@@ -143,8 +150,7 @@ describe('bulkResultingReducer: attendance and submission', () => {
         notTakenHearingIds: ['h2']
       };
       const h3 = { id: 'h3' } as BulkResultingHearing;
-      const before = preparedState({
-        submitStatus: 'submitting',
+      const before = sentState({
         hearings: [{ id: 'h1' } as BulkResultingHearing, h3],
         hearingsById: {
           h1: { id: 'h1' } as BulkResultingHearing,
@@ -169,7 +175,7 @@ describe('bulkResultingReducer: attendance and submission', () => {
 
     it('should not count below zero when the kept counts are already lower', () => {
       const state = bulkResultingReducer(
-        preparedState({ submitStatus: 'submitting', displayedCount: 1, totalMatched: 1 }),
+        sentState({ displayedCount: 1, totalMatched: 1 }),
         BulkResultingActions.submitBulkBatchSuccess({
           batchSubmitted: { bulkId: 'bulk-1', takenCount: 2, notTakenHearingIds: [] }
         })
@@ -187,7 +193,7 @@ describe('bulkResultingReducer: attendance and submission', () => {
         notTakenHearingIds: []
       };
       const submitted = bulkResultingReducer(
-        preparedState({ submitStatus: 'submitting' }),
+        sentState(),
         BulkResultingActions.submitBulkBatchSuccess({ batchSubmitted })
       );
       const state = bulkResultingReducer(
@@ -215,7 +221,7 @@ describe('bulkResultingReducer: attendance and submission', () => {
       [{ status: 422, code: 'TOO_MANY_RESULTS' }]
     ])('should keep the bulkId after the refusal %o', error => {
       const state = bulkResultingReducer(
-        preparedState({ submitStatus: 'submitting' }),
+        sentState(),
         BulkResultingActions.submitBulkBatchFailure({ error })
       );
       expect(state.submitStatus).toBe('failed');
@@ -229,11 +235,176 @@ describe('bulkResultingReducer: attendance and submission', () => {
       [{ status: 409, code: 'NO_HEARINGS_TAKEN', hearingIds: ['h1'] }]
     ])('should drop the bulkId after the refusal %o', error => {
       const state = bulkResultingReducer(
-        preparedState({ submitStatus: 'submitting' }),
+        sentState(),
         BulkResultingActions.submitBulkBatchFailure({ error })
       );
       expect(state.bulkId).toBeNull();
       expect(state.submitError).toEqual(error);
+    });
+  });
+
+  describe('while the batch is unanswered', () => {
+    const batchSubmitted: BatchSubmitted = {
+      bulkId: 'bulk-1',
+      takenCount: 2,
+      notTakenHearingIds: []
+    };
+
+    it('should keep what was sent and the results it was built from', () => {
+      const state = sentState();
+      expect(state.submitStatus).toBe('submitting');
+      expect(state.pendingBatch).toEqual({
+        submission,
+        results: [{ shortCode: 'WDN', label: 'Withdrawn' }]
+      });
+    });
+
+    it('should not send a second batch until the first is answered', () => {
+      const before = sentState();
+      const state = bulkResultingReducer(
+        before,
+        BulkResultingActions.submitBulkBatch({
+          submission: { ...submission, bulkId: 'bulk-2' }
+        })
+      );
+      expect(state).toBe(before);
+    });
+
+    it.each([
+      [
+        'the attendance',
+        BulkResultingActions.setBulkAttendanceType({ attendanceType: AttendanceTypeEnum.IN_PERSON })
+      ],
+      [
+        'the cases',
+        BulkResultingActions.setHearingsSelection({ hearingIds: ['h2'], selected: false })
+      ],
+      ['a result deleted', BulkResultingActions.deleteBulkResult({ resultId: 'result-1' })],
+      ['a result reopened', BulkResultingActions.editBulkResult({ resultId: 'result-1' })],
+      [
+        'result details',
+        BulkResultingActions.saveBulkResultPrompts({ resultId: 'result-1', resultPrompts: [] })
+      ],
+      [
+        'a result added',
+        BulkResultingActions.addBulkResult({
+          resultId: 'result-2',
+          resultDefinition: {
+            id: 'def-2',
+            shortCode: 'TEXT',
+            label: 'Text'
+          } as BulkResultDefinition,
+          orderedDate: '2024-08-13'
+        })
+      ],
+      ['a lower cap', BulkResultingActions.loadBulkResultingConfigSuccess({ maxBatchSize: 1 })]
+    ])('should not let %s change while it is sent', (_change, action) => {
+      const before = sentState({
+        results: [
+          {
+            ...savedResult,
+            parsedResult: {
+              resultDefinitionId: 'def-1',
+              promptChoices: [{}]
+            } as unknown as BulkParsedResult
+          }
+        ]
+      });
+      const state = bulkResultingReducer(before, action);
+      expect(state.selectedHearingIds).toBe(before.selectedHearingIds);
+      expect(state.results).toBe(before.results);
+      expect(state.attendanceType).toBe(before.attendanceType);
+      expect(state.bulkId).toBe('bulk-1');
+      expect(state.submitStatus).toBe('submitting');
+    });
+
+    it('should apply a 202 to the cases and results that were sent', () => {
+      const state = bulkResultingReducer(
+        sentState({ inFlightCount: 1 }),
+        BulkResultingActions.submitBulkBatchSuccess({ batchSubmitted })
+      );
+      expect(state.submittedResults).toEqual([{ shortCode: 'WDN', label: 'Withdrawn' }]);
+      expect(state.hearings).toEqual([]);
+      expect(state.inFlightCount).toBe(3);
+      expect(state.pendingBatch).toBeNull();
+      expect(state.batchSubmitted).toBe(batchSubmitted);
+    });
+
+    // the user went back to search with the browser and searched again before the answer came
+    const movedOnState = (): BulkResultingState => {
+      const h5 = { id: 'h5' } as BulkResultingHearing;
+      const sent = sentState({ inFlightCount: 1 });
+      const newFilters = { ...sent.filterOptions, hearingDate: '2024-08-12' };
+      return [
+        BulkResultingActions.searchBulkResulting({
+          filterOptions: newFilters,
+          resetSelection: true
+        }),
+        BulkResultingActions.searchBulkResultingSuccess({
+          result: {
+            hearings: [h5],
+            totalPages: 1,
+            totalMatched: 1,
+            displayedCount: 1,
+            inFlightCount: 1
+          },
+          filterOptions: newFilters,
+          resetSelection: true
+        }),
+        BulkResultingActions.setHearingsSelection({ hearingIds: ['h5'], selected: true })
+      ].reduce((state, action) => bulkResultingReducer(state, action), sent);
+    };
+
+    it('should count a late 202 in flight but leave the new search and its selection alone', () => {
+      const state = bulkResultingReducer(
+        movedOnState(),
+        BulkResultingActions.submitBulkBatchSuccess({ batchSubmitted })
+      );
+      expect(state.selectedHearingIds).toEqual(['h5']);
+      expect(state.hearings).toEqual([{ id: 'h5' }]);
+      expect(state.inFlightCount).toBe(3);
+      expect(state.submitStatus).toBe('idle');
+      expect(state.batchSubmitted).toBeNull();
+      expect(state.pendingBatch).toBeNull();
+    });
+
+    it('should not show a late refusal against the new search', () => {
+      const state = bulkResultingReducer(
+        movedOnState(),
+        BulkResultingActions.submitBulkBatchFailure({ error: { status: 503 } })
+      );
+      expect(state.selectedHearingIds).toEqual(['h5']);
+      expect(state.submitStatus).toBe('idle');
+      expect(state.submitError).toBeNull();
+      expect(state.pendingBatch).toBeNull();
+    });
+
+    it('should keep the request after a 503, so trying again replays it with the same bulkId', () => {
+      const before = sentState();
+      const state = bulkResultingReducer(
+        before,
+        BulkResultingActions.submitBulkBatchFailure({ error: { status: 503 } })
+      );
+      expect(state.bulkId).toBe('bulk-1');
+      expect(state.selectedHearingIds).toBe(before.selectedHearingIds);
+      expect(state.results).toBe(before.results);
+      expect(state.attendanceType).toBe(before.attendanceType);
+      expect(state.pendingBatch).toBeNull();
+      expect(state.submitStatus).toBe('failed');
+    });
+
+    it('should keep the unanswered batch when the filters are reset, and count its answer', () => {
+      const reset = bulkResultingReducer(sentState(), BulkResultingActions.resetBulkResulting());
+      expect(reset.pendingBatch).not.toBeNull();
+      expect(reset.submitStatus).toBe('idle');
+
+      const state = bulkResultingReducer(
+        reset,
+        BulkResultingActions.submitBulkBatchSuccess({ batchSubmitted })
+      );
+      expect(state.inFlightCount).toBe(2);
+      expect(state.batchSubmitted).toBeNull();
+      expect(state.pendingBatch).toBeNull();
     });
   });
 
@@ -340,12 +511,17 @@ describe('bulkResultingReducer: attendance and submission', () => {
       expect(state.bulkId).toBeNull();
     });
 
-    it('should leave an unanswered submission in flight', () => {
+    it('should leave an unanswered submission in flight when a new search is made', () => {
+      const before = sentState();
       const state = bulkResultingReducer(
-        preparedState({ submitStatus: 'submitting' }),
-        BulkResultingActions.setBulkAttendanceType({ attendanceType: AttendanceTypeEnum.IN_PERSON })
+        before,
+        BulkResultingActions.searchBulkResulting({
+          filterOptions: { ...before.filterOptions, hearingDate: '2024-08-12' },
+          resetSelection: true
+        })
       );
-      expect(state.submitStatus).toBe('submitting');
+      expect(state.pendingBatch).toBe(before.pendingBatch);
+      expect(state.submitStatus).toBe('idle');
       expect(state.bulkId).toBeNull();
     });
 
@@ -375,7 +551,7 @@ describe('bulkResultingReducer: attendance and submission', () => {
     // the state Results submitted shows, reached through the accepted batch
     const submittedState = () =>
       bulkResultingReducer(
-        preparedState({
+        sentState({
           filterOptions: {
             ...initialState.filterOptions,
             courtCentre: { id: 'court-1' } as OrganisationUnit,
@@ -395,8 +571,7 @@ describe('bulkResultingReducer: attendance and submission', () => {
           },
           displayedCount: 3,
           totalMatched: 3,
-          attendanceType: AttendanceTypeEnum.BY_VIDEO,
-          submitStatus: 'submitting'
+          attendanceType: AttendanceTypeEnum.BY_VIDEO
         }),
         BulkResultingActions.submitBulkBatchSuccess({ batchSubmitted })
       );

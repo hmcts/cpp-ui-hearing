@@ -64,6 +64,11 @@ export const getHasSearched = createSelector(
   state => state?.hasSearched ?? false
 );
 
+export const getIsReplacingSearch = createSelector(
+  getBulkResultingState,
+  state => state?.replacingSearch ?? false
+);
+
 export const getTotalPages = createSelector(getBulkResultingState, state => state?.totalPages ?? 0);
 
 export const getTotalMatched = createSelector(
@@ -158,6 +163,7 @@ export const getBulkResultingVM = createSelector(
   getDisplayedCount,
   getInFlightCount,
   getSearchErrorMessage,
+  getIsReplacingSearch,
   (
     sections,
     { selectedHearingIds, maxBatchSize },
@@ -166,7 +172,8 @@ export const getBulkResultingVM = createSelector(
     totalMatched,
     displayedCount,
     inFlightCount,
-    searchErrorMessage
+    searchErrorMessage,
+    isSearching
   ): BulkResultingVM => ({
     sections,
     totalNumber: displayedCount,
@@ -176,6 +183,7 @@ export const getBulkResultingVM = createSelector(
     selectedHearingIds,
     maxBatchSize,
     hasSearched,
+    isSearching,
     searchErrorMessage
   })
 );
@@ -192,7 +200,12 @@ export const getSubmitStatus = createSelector(
   (state): BulkSubmitStatus => state?.submitStatus ?? 'idle'
 );
 
-export const getIsSubmitting = createSelector(getSubmitStatus, status => status === 'submitting');
+// a batch is sent and unanswered, whether for the cases on screen or for earlier ones, so
+// another cannot be sent until it is answered
+export const getIsSubmitting = createSelector(
+  getBulkResultingState,
+  state => state?.submitStatus === 'submitting' || !!state?.pendingBatch
+);
 
 export const getSubmitError = createSelector(
   getBulkResultingState,

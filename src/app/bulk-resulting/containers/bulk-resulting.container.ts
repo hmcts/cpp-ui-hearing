@@ -96,15 +96,21 @@ export class BulkResultingContainer implements OnInit {
     this.validationErrors = errors ?? [];
   }
 
+  // a page of the search on screen; none is asked for while a search for new filters is unanswered
   onPageChange(pageNumber: number): void {
-    this.filterOptions$.pipe(take(1)).subscribe(filterOptions =>
-      this.store.dispatch(
-        BulkResultingActions.searchBulkResulting({
-          filterOptions: { ...filterOptions, pageNumber },
-          resetSelection: false
-        })
-      )
-    );
+    combineLatest([this.filterOptions$, this.bulkResultingVM$])
+      .pipe(take(1))
+      .subscribe(([filterOptions, vm]) => {
+        if (vm.isSearching) {
+          return;
+        }
+        this.store.dispatch(
+          BulkResultingActions.searchBulkResulting({
+            filterOptions: { ...filterOptions, pageNumber },
+            resetSelection: false
+          })
+        );
+      });
   }
 
   onToggleHearing({ hearingId, selected }: HearingSelectionEvent): void {

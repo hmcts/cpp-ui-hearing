@@ -1,11 +1,15 @@
 import {
+  AfterViewChecked,
   AfterViewInit,
   Component,
   ElementRef,
   EventEmitter,
   forwardRef,
+  inject,
   Input,
+  OnChanges,
   Output,
+  SimpleChanges,
   ViewChild
 } from '@angular/core';
 import { PdkButton, PdkCore, ValidationError } from '@cpp/pdk';
@@ -28,7 +32,7 @@ import { BulkResultEntry } from '../../model';
     { provide: DraftResultLineComponent, useExisting: forwardRef(() => BulkResultEntryComponent) }
   ]
 })
-export class BulkResultEntryComponent implements AfterViewInit {
+export class BulkResultEntryComponent implements OnChanges, AfterViewInit, AfterViewChecked {
   @Input({ required: true }) result!: BulkResultEntry;
   @Input() orderedDate: string | null = null;
   // a result just chosen takes the focus, as the Select result field that had it is removed
@@ -41,10 +45,52 @@ export class BulkResultEntryComponent implements AfterViewInit {
 
   @ViewChild('heading') heading?: ElementRef<HTMLElement>;
 
+  private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
+  // saving the details replaces the form with a summary, and Change the summary with the form,
+  // so the focus moves from the control that is gone to what took its place
+  private pendingFocus: 'heading' | 'form' | null = null;
+
+  ngOnChanges(changes: SimpleChanges): void {
+    const change = changes['result'];
+    if (!change || change.firstChange) {
+      return;
+    }
+    const before = (change.previousValue as BulkResultEntry | undefined)?.status;
+    const now = (change.currentValue as BulkResultEntry).status;
+    if (before === 'unsaved' && now === 'saved') {
+      this.pendingFocus = 'heading';
+    } else if (before === 'saved' && now === 'unsaved') {
+      this.pendingFocus = 'form';
+    }
+  }
+
   ngAfterViewInit(): void {
     if (this.autoFocus) {
-      this.heading?.nativeElement.focus();
+      this.focusHeading();
     }
+  }
+
+  ngAfterViewChecked(): void {
+    const pendingFocus = this.pendingFocus;
+    if (!pendingFocus) {
+      return;
+    }
+    this.pendingFocus = null;
+    const field =
+      pendingFocus === 'form'
+        ? this.host.nativeElement.querySelector<HTMLElement>(
+            'cpp-result-prompts-form input, cpp-result-prompts-form select, cpp-result-prompts-form textarea'
+          )
+        : null;
+    if (field) {
+      field.focus();
+    } else {
+      this.focusHeading();
+    }
+  }
+
+  focusHeading(): void {
+    this.heading?.nativeElement.focus();
   }
 
   get resultLine(): { orderedDate: string | null } {

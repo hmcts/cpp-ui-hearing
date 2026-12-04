@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideMockActions } from '@ngrx/effects/testing';
+import { provideMockStore } from '@ngrx/store/testing';
 import { Action } from '@ngrx/store';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Observable, of, Subject, throwError } from 'rxjs';
@@ -32,6 +33,7 @@ describe('BulkResultingEffects', () => {
       providers: [
         BulkResultingEffects,
         provideMockActions(() => actions$),
+        provideMockStore(),
         { provide: BulkResultingService, useValue: bulkResultingService },
         { provide: NotepadParserService, useValue: notepadParserService }
       ]
@@ -127,6 +129,60 @@ describe('BulkResultingEffects', () => {
     response$.next(searchResult);
 
     expect(emitted).toEqual([]);
+  });
+
+  describe('a page that no longer exists', () => {
+    const emptyPage = (
+      overrides: Partial<BulkResultingSearchResult>
+    ): BulkResultingSearchResult => ({
+      hearings: [],
+      totalPages: 2,
+      totalMatched: 150,
+      displayedCount: 0,
+      inFlightCount: 5,
+      ...overrides
+    });
+
+    const run = (filterOptions: { pageNumber?: number }, answer: BulkResultingSearchResult) => {
+      bulkResultingService.getHearings.mockReturnValue(of(answer));
+      actions$ = of(
+        BulkResultingActions.searchBulkResulting({ filterOptions, resetSelection: false })
+      );
+      const emitted: Action[] = [];
+      effects.searchBulkResulting$.subscribe(action => emitted.push(action));
+      return emitted;
+    };
+
+    it('should read the last page instead when the page asked for is past it', () => {
+      expect(run({ pageNumber: 3 }, emptyPage({}))).toEqual([
+        BulkResultingActions.searchBulkResulting({
+          filterOptions: { pageNumber: 2 },
+          resetSelection: false
+        })
+      ]);
+    });
+
+    it('should answer with the empty page when nothing matches at all', () => {
+      const answer = emptyPage({ totalPages: 0, totalMatched: 0 });
+      expect(run({ pageNumber: 3 }, answer)).toEqual([
+        BulkResultingActions.searchBulkResultingSuccess({
+          result: answer,
+          filterOptions: { pageNumber: 3 },
+          resetSelection: false
+        })
+      ]);
+    });
+
+    it('should not ask again for the last page when it is itself empty', () => {
+      const answer = emptyPage({});
+      expect(run({ pageNumber: 2 }, answer)).toEqual([
+        BulkResultingActions.searchBulkResultingSuccess({
+          result: answer,
+          filterOptions: { pageNumber: 2 },
+          resetSelection: false
+        })
+      ]);
+    });
   });
 
   it('should dispatch loadBulkResultingConfigSuccess with the configured batch size', done => {
