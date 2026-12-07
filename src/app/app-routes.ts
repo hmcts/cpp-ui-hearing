@@ -132,11 +132,13 @@ export const appRoutes: Routes = [
             }
           },
           {
-            path: 'bulk-resulting',
+            path: 'bulk-result-enforcement',
             loadChildren: () =>
-              import('./bulk-resulting/bulk-resulting.routes').then(m => m.routes),
+              import('./bulk-result-enforcement/bulk-result-enforcement.routes').then(
+                m => m.routes
+              ),
             data: {
-              title: 'Bulk Resulting | Common Platform | GOV.UK'
+              title: 'Bulk Result Enforcement | Common Platform | GOV.UK'
             }
           }
         ]

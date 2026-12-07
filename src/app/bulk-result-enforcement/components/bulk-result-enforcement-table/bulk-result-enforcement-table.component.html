@@ -1,0 +1,92 @@
+<table pdk-table class="bulk-result-enforcement-table" data-test-id="bulkResultEnforcementTable">
+  <thead data-test-id="bulk-result-enforcement-table-head" pdk-table-head>
+    <tr pdk-table-row>
+      <th pdk-table-header>
+        <pdk-checkbox
+          name="selectAllHearings"
+          checkboxType="small"
+          [ngModel]="allSelected"
+          (ngModelChange)="toggleAll.emit($event)"
+          [ngModelOptions]="{ standalone: true }"
+          [disabled]="isSelectAllDisabled"
+        >
+          <span pdk-visually-hidden>Select all hearings</span>
+        </pdk-checkbox>
+      </th>
+      @for (column of columnConfig; track column.key) {
+      <th pdk-table-header>{{ column.label }}</th>
+      }
+    </tr>
+  </thead>
+  <tbody pdk-table-body>
+    @for (section of sections; track section.key) {
+    <tr data-test-id="sectionHeaderRow" pdk-table-row>
+      <td pdk-table-cell pdk-fill-colour="light-grey">
+        <pdk-checkbox
+          name="selectSection"
+          checkboxType="small"
+          [ngModel]="isSectionSelected(section)"
+          (ngModelChange)="onToggleSection(section, $event)"
+          [ngModelOptions]="{ standalone: true }"
+          [disabled]="isSectionDisabled(section)"
+        >
+          <span pdk-visually-hidden
+            >Select all hearings for {{ section.hearingDate | date : 'dd/MM/yyyy' }}:
+            {{ section.courtRoomName }}</span
+          >
+        </pdk-checkbox>
+      </td>
+      <td pdk-table-cell [attr.colspan]="columnConfig.length" pdk-fill-colour="light-grey">
+        <span pdk-typography="heading-medium" data-test-id="section-header"
+          >{{ section.hearingDate | date : 'dd/MM/yyyy' }}: {{ section.courtRoomName }}</span
+        >
+      </td>
+    </tr>
+    @if (section.judiciary) {
+    <tr data-test-id="sectionJudiciaryRow" pdk-table-row>
+      <td pdk-table-cell [attr.colspan]="columnConfig.length + 1">{{ section.judiciary }}</td>
+    </tr>
+    } @for (hearing of section.hearings; track hearing.id) {
+    <tr pdk-table-row data-test-id="bulkResultEnforcementHearingRow">
+      <td pdk-table-cell>
+        <pdk-checkbox
+          name="selectHearing"
+          checkboxType="small"
+          [ngModel]="isHearingSelected(hearing.id)"
+          (ngModelChange)="onToggleHearing(hearing.id, $event)"
+          [ngModelOptions]="{ standalone: true }"
+          [disabled]="isHearingDisabled(hearing.id)"
+        >
+          <span pdk-visually-hidden>Select hearing for {{ hearing.defendantName }}</span>
+        </pdk-checkbox>
+      </td>
+      @for (column of columnConfig; track column.key) {
+      <td pdk-table-cell [class.offences-cell]="column.key === 'offences'">
+        @if (column.key === 'dateOfBirth') {
+        {{ hearing.dateOfBirth | date : 'dd MMMM yyyy' }}
+        } @else if (column.key === 'urn') {
+        <a pdk-link target="_blank" [attr.href]="caseAtAGlanceUrl(hearing.caseId)">{{
+          hearing.urn
+        }}</a>
+        } @else if (column.key === 'offences') {
+        {{ hearing.offences.join(', ') }}
+        } @else {
+        {{ hearing[column.key] }}
+        }
+      </td>
+      }
+    </tr>
+    } }
+  </tbody>
+</table>
+@if (totalPages > 1) {
+<pdk-pagination
+  pdk-margin-top="4"
+  [currentPage]="currentPage"
+  [totalResults]="totalPages * pageSize"
+  [pageSize]="pageSize"
+  [maxPages]="7"
+  (pageChange)="onPageChange($event)"
+>
+</pdk-pagination>
+}

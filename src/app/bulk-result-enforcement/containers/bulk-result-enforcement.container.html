@@ -1,0 +1,58 @@
+<div pdk-margin-top="4"></div>
+<pdk-grid container>
+  <pdk-grid full>
+    <h1 pdk-typography="heading-large">Result multiple cases</h1>
+
+    <bulk-result-enforcement-filters
+      [initialValues]="filterOptions$ | async"
+      (submitForm)="onSubmitFormFilters($event)"
+    >
+    </bulk-result-enforcement-filters>
+
+    @if (bulkResultEnforcementVM$ | async; as vm) { @if (vm.hasSearched) { @if (vm.totalNumber ===
+    0) {
+    <p pdk-margin-top="4" pdk-margin-bottom="4" data-test-id="noHearingsFoundMessage">
+      No hearings found for selected filters
+    </p>
+    } @else { @if (filterOptions$ | async; as filterOptions) {
+    <p pdk-margin-top="4" pdk-margin-bottom="4" data-test-id="hearingsSummaryMessage">
+      Showing {{ vm.totalNumber }} of {{ vm.totalMatched }} hearings on {{ filterOptions.hearingDate
+      | date: 'dd/MM/yy' }} at {{ filterOptions.courtCentre?.oucodeL3Name }}
+    </p>
+
+    <div class="flex-display flex-justify-between" pdk-margin-bottom="2">
+      <button
+        pdk-button
+        aria-label="Result selected cases"
+        [disabled]="vm.selectedHearingIds.length === 0"
+        (click)="onResultSelectedCases()"
+      >
+        Result selected cases
+      </button>
+
+      <p class="text-right" data-test-id="selectionLimitMessage">
+        Up to 100 cases are shown on each page. You can select up to 100 cases at a time.
+      </p>
+    </div>
+
+    <pdk-tag color="blue" pdk-margin-bottom="4"
+      >{{ vm.selectedHearingIds.length }} selected</pdk-tag
+    >
+
+    <bulk-result-enforcement-table
+      [sections]="vm.sections"
+      [selectedHearingIds]="vm.selectedHearingIds"
+      [allSelected]="allSelected$ | async"
+      [currentPage]="filterOptions.pageNumber ?? 1"
+      [pageSize]="filterOptions.pageSize ?? 100"
+      [totalPages]="vm.totalPages"
+      [caseAtAGlanceBaseUrl]="caseAtAGlanceBaseUrl"
+      (toggleHearing)="onToggleHearing($event)"
+      (toggleSection)="onToggleSection($event)"
+      (toggleAll)="onToggleAll($event)"
+      (pageChange)="onPageChange($event)"
+    >
+    </bulk-result-enforcement-table>
+    } } } }
+  </pdk-grid>
+</pdk-grid>
