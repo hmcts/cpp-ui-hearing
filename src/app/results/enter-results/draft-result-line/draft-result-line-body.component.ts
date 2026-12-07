@@ -17,6 +17,7 @@ import {
 import {
   DraftResultPrompt,
   ExtendedResolvedDraftResultLine,
+  ForcedPromptValues,
   NgChanges,
   PromptEntry
 } from '../../results.interfaces';
@@ -64,7 +65,7 @@ import { ResultPromptsFormComponent } from '../result-prompts-form/result-prompt
             [resultPrompts]="resultLine.resultPrompts"
             [hasHmctsOrganisation]="hasHmctsOrganisation"
             [prosecutorToBeNotified]="prosecutorToBeNotified"
-            [isExParteCase]="isExParteCase"
+            [forcedPromptValues]="forcedPromptValues"
             [shortCode]="resultLine.shortCode"
             (errors)="errors.emit($event)"
             (formSubmit)="handleResultsPromptsChange($event)"
@@ -93,7 +94,7 @@ export class DraftResultLineBodyComponent implements OnChanges {
   @Input() isApplication?: boolean;
   @Input() hasHmctsOrganisation?: boolean;
   @Input() prosecutorToBeNotified?: PromptEntry[];
-  @Input() isExParteCase?: boolean;
+  @Input() forcedPromptValues?: ForcedPromptValues;
   @Input() canAllocateRelatedHearing: boolean;
   @Output() errors = new EventEmitter<ValidationError[] | null>();
   @Output() resultPromptsChange = new EventEmitter<DraftResultPrompt[]>();

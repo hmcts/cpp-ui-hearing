@@ -28,7 +28,7 @@ import {
   getResultsValidationSummaryErrors,
   getShadowListedOffenceIds,
   getSharedTargetIds,
-  isExParteCivilCase,
+  getForcedPromptValues,
   ResultsState,
   ResultsValidationActions
 } from '../core/store';
@@ -57,7 +57,7 @@ import { AsyncPipe } from '@angular/common';
       [warrantOfArrestOffences]="warrantOfArrestOffences$ | async"
       [hasHmctsOrganisation]="isHmctsOrganisation$ | async"
       [prosecutorToBeNotified]="prosecutorToBeNotified$ | async"
-      [isExParteCase]="isExParteCase$ | async"
+      [forcedPromptValues]="forcedPromptValues$ | async"
       [canAllocateRelatedHearing]="canAllocateRelatedHearing$ | async"
       [amendApplicationPermission]="isAmendApplicationPermission$ | async"
       [caseStatus]="caseStatus$ | async"
@@ -96,7 +96,7 @@ export class EnterResultsContainerComponent implements OnInit {
   );
   isHmctsOrganisation$: Observable<boolean>;
   prosecutorToBeNotified$ = this.store.pipe(select(getProsecutortobenotified));
-  isExParteCase$ = this.store.pipe(select(isExParteCivilCase));
+  forcedPromptValues$ = this.store.pipe(select(getForcedPromptValues));
   isAmendApplicationPermission$ = this.store.pipe(select(canAmendApplication));
   caseStatus$ = this.store.pipe(select(caseStatus));
   canAllocateRelatedHearing$ = this.store.pipe(

@@ -21,7 +21,12 @@ import {
   isOptionalPromptChoice,
   isRequiredPromptChoice
 } from '../../core/helpers';
-import { DraftResultPrompt, PromptChoice, PromptEntry } from '../../results.interfaces';
+import {
+  DraftResultPrompt,
+  ForcedPromptValues,
+  PromptChoice,
+  PromptEntry
+} from '../../results.interfaces';
 import { FormsModule } from '@angular/forms';
 import { ResultPromptsFormControlComponent } from './result-prompts-form-control.component';
 
@@ -45,7 +50,7 @@ import { ResultPromptsFormControlComponent } from './result-prompts-form-control
         [promptChoice]="promptChoice"
         [hasHmctsOrganisation]="hasHmctsOrganisation"
         [prosecutorToBeNotified]="prosecutorToBeNotified"
-        [isExParteCase]="isExParteCase"
+        [forcedPromptValues]="forcedPromptValues"
         [resultPrompt]="resultPromptsKeyedByPromptRef[promptChoice.promptRef]"
       >
       </cpp-prompt-choice>
@@ -62,7 +67,7 @@ import { ResultPromptsFormControlComponent } from './result-prompts-form-control
             [promptChoice]="promptChoice"
             [hasHmctsOrganisation]="hasHmctsOrganisation"
             [prosecutorToBeNotified]="prosecutorToBeNotified"
-            [isExParteCase]="isExParteCase"
+            [forcedPromptValues]="forcedPromptValues"
             [resultPrompt]="resultPromptsKeyedByPromptRef[promptChoice.promptRef]"
           >
           </cpp-prompt-choice>
@@ -124,7 +129,7 @@ export class ResultPromptsFormComponent implements OnInit {
   @Input() shortCode?: string;
   @Input() hasHmctsOrganisation?: boolean;
   @Input() prosecutorToBeNotified?: PromptEntry[];
-  @Input() isExParteCase?: boolean;
+  @Input() forcedPromptValues?: ForcedPromptValues;
 
   @Output() formSubmit = new EventEmitter<DraftResultPrompt[]>();
   @Output() errors = new EventEmitter<ValidationError[] | null>();

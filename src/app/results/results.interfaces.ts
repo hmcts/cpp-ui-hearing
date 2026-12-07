@@ -6,6 +6,9 @@ export type BailStatusCode = 'C' | 'P' | 'L' | 'S' | 'B' | 'U';
 
 export type DraftStatus = 'DRAFT' | 'SHARED' | 'READONLY';
 
+/** Boolean prompts whose answer is fixed for this hearing (promptRef → value): hidden on the form, value still submitted. */
+export type ForcedPromptValues = Readonly<Record<string, boolean>>;
+
 export interface DraftResult<R extends AnyDraftResultLine = AnyDraftResultLine> {
   hearingId: string;
   hearingDay: string;
