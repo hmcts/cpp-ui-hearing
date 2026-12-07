@@ -121,4 +121,5 @@ export interface OffenceWithCaseAndDefendant {
   caseUrn?: string;
   defendantId: string;
   isCivil: boolean;
+  defendantBailStatus?: string;
 }
