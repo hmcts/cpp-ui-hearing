@@ -4,7 +4,7 @@ import { pick } from 'lodash-es';
 import { Server } from 'miragejs';
 import { of } from 'rxjs';
 import { Store } from '@ngrx/store';
-import { AppState, AmendmentReason, omitUndefined } from '../../../../core';
+import { AppState, AmendmentReason, HearingDetail, omitUndefined } from '../../../../core';
 import {
   AnyDraftResultLine,
   CopyDraftResultsTarget,
@@ -47,7 +47,8 @@ export class DraftResultBuilder {
       draftResultBuilder = new DraftResultBuilderService(
         {
           getValuesForResultLine: () => of([]),
-          getValuesForHierarchy: () => of({})
+          getValuesForHierarchy: () => of({}),
+          prefillCachedValues: (values: unknown) => of(values)
         } as any,
         TestBed.inject(NotepadParserService),
         {
@@ -124,9 +125,12 @@ export class DraftResultBuilder {
     return resultPrompts;
   };
 
-  copyResultLines = async (copyTargets: CopyDraftResultsTarget[]) => {
+  copyResultLines = async (
+    copyTargets: CopyDraftResultsTarget[],
+    latestHearing?: HearingDetail
+  ) => {
     this.draftResult = await this.draftResultBuilder
-      .copyResultLines(this.draftResult, this.userDetails, copyTargets)
+      .copyResultLines(this.draftResult, this.userDetails, copyTargets, latestHearing)
       .toPromise();
   };
 

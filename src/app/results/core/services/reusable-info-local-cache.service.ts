@@ -34,12 +34,16 @@ export class ReusableInfoLocalCacheService {
         this.fetchReusablePrompts(orderedDate).pipe(
           map(resultPromptDefinitions => {
             const allResultPrompts = flatten(
-              resultLinesByOrderedDate[orderedDate].map(({ resultPrompts = [] }) =>
-                resultPrompts.map(resultPrompt =>
-                  resultPrompt.type === 'ONEOF'
-                    ? (resultPrompt.value as DraftResultPrompt)
-                    : resultPrompt
-                )
+              resultLinesByOrderedDate[orderedDate].map(
+                ({ resultPrompts = [], prefilledPromptRefs = [] }) =>
+                  resultPrompts
+                    // only values entered by the user are reused
+                    .filter(({ promptRef }) => !prefilledPromptRefs.includes(promptRef))
+                    .map(resultPrompt =>
+                      resultPrompt.type === 'ONEOF'
+                        ? (resultPrompt.value as DraftResultPrompt)
+                        : resultPrompt
+                    )
               )
             );
             return allResultPrompts.reduce((promptCacheItems, resultPrompt) => {
