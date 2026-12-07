@@ -2,7 +2,7 @@ import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { JsonPipe } from '@angular/common';
 import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
-import { provideStore } from '@ngrx/store';
+import { Action, provideStore } from '@ngrx/store';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { CopyResultsContainerComponent } from '../copy-results.container';
 import { CopyResultsComponent } from '../copy-results.component';
@@ -115,6 +115,7 @@ class MockCopyResultsComponent {
   @Input() draftResult: DraftResult;
   @Input() hearing: HearingDetail;
   @Input() invalidResultLines: ResolvedDraftResultLine[];
+  @Input() draftResultError: { action: Action } | null;
   @Input() amendApplicationPermission: boolean;
   @Input() caseStatus: string;
   @Output() copyResults = new EventEmitter<CopyDraftResultsTarget[]>();

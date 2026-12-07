@@ -5,6 +5,7 @@ exports[`CopyResultsComponent copy from an application target should render 1`] 
   caseStatus$={[Function _Store]}
   copyFromTargetId={[Function String]}
   draftResult$={[Function _Store]}
+  draftResultError$={[Function _Store]}
   hearing$={[Function _Store]}
   invalidResultLines$={[Function _Store]}
   isAmendApplicationPermission$={[Function _Store]}
@@ -416,6 +417,7 @@ exports[`CopyResultsComponent copy from an offence target should render 1`] = `
   caseStatus$={[Function _Store]}
   copyFromTargetId={[Function String]}
   draftResult$={[Function _Store]}
+  draftResultError$={[Function _Store]}
   hearing$={[Function _Store]}
   invalidResultLines$={[Function _Store]}
   isAmendApplicationPermission$={[Function _Store]}

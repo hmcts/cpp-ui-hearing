@@ -60,6 +60,7 @@ import { PROMPT_HANDLERS } from './app/results/core/services/reusable-info.servi
 import { FullNamePipe } from './app/shared/pipes/full-name.pipe';
 import { CtlDatePromptHandler } from './app/results/core/services/prompt-handlers/ctldate';
 import { ProsecutorsEmailAddressUsedSummonsNotificationPromptHandler } from './app/results/core/services/prompt-handlers/prosecutorsEmailAddressUsedSummonsNotification';
+import { PrisonPromptHandler } from './app/results/core/services/prompt-handlers/prison';
 import { OutstandingFinesService } from './app/outstanding-fines/outstanding-fines-shared/services';
 
 export const REDIRECT_TOKEN = new InjectionToken<(url: string) => void>('RedirectFunction');
@@ -116,13 +117,19 @@ export const bootstrapAppConfig: ApplicationConfig = {
     },
     CtlDatePromptHandler,
     ProsecutorsEmailAddressUsedSummonsNotificationPromptHandler,
+    PrisonPromptHandler,
     {
       provide: PROMPT_HANDLERS,
       useFactory: (
         ctlHandler: CtlDatePromptHandler,
-        emailHandler: ProsecutorsEmailAddressUsedSummonsNotificationPromptHandler
-      ) => [ctlHandler, emailHandler],
-      deps: [CtlDatePromptHandler, ProsecutorsEmailAddressUsedSummonsNotificationPromptHandler]
+        emailHandler: ProsecutorsEmailAddressUsedSummonsNotificationPromptHandler,
+        prisonHandler: PrisonPromptHandler
+      ) => [ctlHandler, emailHandler, prisonHandler],
+      deps: [
+        CtlDatePromptHandler,
+        ProsecutorsEmailAddressUsedSummonsNotificationPromptHandler,
+        PrisonPromptHandler
+      ]
     },
     FullNamePipe,
     provideProtractorTestingSupport(),

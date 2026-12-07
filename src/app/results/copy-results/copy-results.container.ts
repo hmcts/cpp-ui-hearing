@@ -5,6 +5,7 @@ import { caseStatus, getCurrentHearing } from '../../core';
 import {
   DraftResultActions,
   getDraftResult,
+  getDraftResultError,
   getInvalidResultLines,
   ResultsState
 } from '../core/store';
@@ -20,6 +21,7 @@ import { AsyncPipe } from '@angular/common';
       [draftResult]="draftResult$ | async"
       [hearing]="hearing$ | async"
       [invalidResultLines]="invalidResultLines$ | async"
+      [draftResultError]="draftResultError$ | async"
       [amendApplicationPermission]="isAmendApplicationPermission$ | async"
       [caseStatus]="caseStatus$ | async"
       (copyResults)="handleCopyResults($event)"
@@ -33,6 +35,7 @@ export class CopyResultsContainerComponent implements OnDestroy {
   draftResult$ = this.store.pipe(select(getDraftResult));
   hearing$ = this.store.pipe(select(getCurrentHearing));
   invalidResultLines$ = this.store.pipe(select(getInvalidResultLines));
+  draftResultError$ = this.store.pipe(select(getDraftResultError));
   isAmendApplicationPermission$ = this.store.pipe(select(canAmendApplication));
   caseStatus$ = this.store.pipe(select(caseStatus));
 

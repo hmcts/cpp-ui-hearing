@@ -1,11 +1,15 @@
 import { TestBed } from '@angular/core/testing';
+import produce from 'immer';
 import { provideStore } from '@ngrx/store';
 import { provideRouter } from '@angular/router';
 import { ReferenceDataService, ReusableInfoDefinitions } from '@cpp/reference-data';
 import { cold } from 'jasmine-marbles';
 import { find } from 'lodash-es';
 import { of } from 'rxjs';
-import { DraftResultPrompt } from '../../../../../app/results/results.interfaces';
+import {
+  DraftResultPrompt,
+  ResolvedDraftResultLine
+} from '../../../../../app/results/results.interfaces';
 import {
   createDraftResultPrompt,
   DraftResultBuilder,
@@ -131,6 +135,29 @@ describe('ReusableInfoLocalCacheService', () => {
           },
         ]
       `);
+    });
+
+    it('should not cache a value pre-filled from the custodial establishment, even on a valid result', async () => {
+      referenceDataService.fetchResuableInfoDefinitions = jest.fn(() =>
+        of(reusableInfoDefinitions)
+      );
+      await draftResultBuilder.updateResultPrompts({
+        resultLineId: 'UUID:1',
+        resultPrompts: [createResultPromptForPromptRef('TIMP', 'earlyReleaseProvisionsApply')]
+      });
+
+      await localCacheService
+        .cacheValuesFromDraftResult(
+          produce(draftResultBuilder.draftResult, ({ resultLines }) => {
+            Object.assign(resultLines['UUID:1'] as ResolvedDraftResultLine, {
+              valid: true,
+              prefilledPromptRefs: ['earlyReleaseProvisionsApply']
+            });
+          })
+        )
+        .toPromise();
+
+      expect(JSON.parse(localStorage.getItem('prompts-cache'))).toEqual([]);
     });
 
     it('should cache a value that appears as a child of a ONEOF result prompt', async () => {

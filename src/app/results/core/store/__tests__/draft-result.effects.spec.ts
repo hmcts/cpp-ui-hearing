@@ -4,13 +4,17 @@ import { Actions } from '@ngrx/effects';
 import { provideMockActions } from '@ngrx/effects/testing';
 import { Action, provideStore, provideState, Store } from '@ngrx/store';
 import { cold, hot } from 'jasmine-marbles';
-import { Observable } from 'rxjs';
-import { DraftResultPrompt } from '../../../../results/results.interfaces';
-import { UserDetails, reducers } from '../../../../core';
+import { Observable, of } from 'rxjs';
+import { DraftResult, DraftResultPrompt } from '../../../../results/results.interfaces';
+import { HearingDetail, HearingService, UserDetails, reducers } from '../../../../core';
 import { DraftResultBuilderService } from '../../services/draft-result-builder.service';
 import { ReusableInfoService } from '../../services/reusable-info.service';
 import { ResultsService } from '../../services/results.service';
-import { createDraftResult, createDraftResultPromptsForShortcode } from '../../testing';
+import {
+  createDraftResult,
+  createDraftResultPromptsForShortcode,
+  createExtendedResolvedDraftResultLine
+} from '../../testing';
 import { DraftResultActions } from '../draft-result.actions';
 import { DraftResultEffects } from '../draft-result.effects';
 import { resultsReducer } from '../index';
@@ -68,6 +72,7 @@ describe('DraftResultEffects', () => {
           }
         }),
         DraftResultEffects,
+        { provide: HearingService, useValue: { getLatestHearing: jest.fn() } },
         DraftResultBuilderService,
         ResultsService,
         ReusableInfoService,
@@ -157,6 +162,8 @@ describe('DraftResultEffects', () => {
   });
 
   describe('DraftResultActions.copyDraftResultLines', () => {
+    const latestHearing = { id: 'hearingId' } as HearingDetail;
+    let getLatestHearing: jest.SpyInstance;
     const requestAction = DraftResultActions.copyDraftResultLines({
       copyTargets: [
         {
@@ -167,6 +174,12 @@ describe('DraftResultEffects', () => {
           caseId: '*'
         }
       ]
+    });
+
+    beforeEach(() => {
+      getLatestHearing = jest
+        .spyOn(TestBed.inject(HearingService), 'getLatestHearing')
+        .mockReturnValue(of(latestHearing));
     });
 
     it('should copy the identified result lines to new targets', () => {
@@ -187,8 +200,10 @@ describe('DraftResultEffects', () => {
             masterDefendantId: '*',
             caseId: '*'
           }
-        ]
+        ],
+        undefined
       );
+      expect(getLatestHearing).not.toHaveBeenCalled();
       expect(router.navigate).toHaveBeenCalledWith([
         '/manage',
         draftResult.hearingId,
@@ -208,6 +223,66 @@ describe('DraftResultEffects', () => {
       draftResultBuilderService.copyResultLines = jest.fn(() => response$);
 
       expect(effects.draftResultEvents$).toBeObservable(expected$);
+    });
+
+    describe('when a copied result has a prison', () => {
+      // 'ri' has a prison prompt
+      const draftResultWithPrison: DraftResult = {
+        ...draftResult,
+        resultLines: {
+          ...draftResult.resultLines,
+          resultLineId: createExtendedResolvedDraftResultLine({
+            shortCode: 'ri',
+            resultLineId: 'resultLineId',
+            offenceId: 'offenceId',
+            defendantId: 'defendantId',
+            masterDefendantId: 'masterDefendantId',
+            caseId: 'caseId'
+          })
+        },
+        relations: [
+          ...draftResult.relations,
+          { resultLineId: 'resultLineId', ruleType: 'standalone', childResultLineIds: [] }
+        ]
+      };
+      const savedWithPrison = DraftResultActions.saveDraftResult({
+        draftResult: draftResultWithPrison
+      });
+
+      beforeEach(() => {
+        TestBed.inject(Store).dispatch(
+          DraftResultActions.setDraftResult({ draftResult: draftResultWithPrison })
+        );
+        draftResultBuilderService.copyResultLines = jest.fn(() =>
+          cold('-(r|)', { r: draftResultWithPrison })
+        );
+      });
+
+      it('should read the latest hearing to pre-fill the prison of each target', () => {
+        actions$ = hot('-a----', { a: requestAction });
+
+        expect(effects.draftResultEvents$).toBeObservable(cold('--b---', { b: savedWithPrison }));
+        expect(getLatestHearing).toHaveBeenCalledWith(draftResultWithPrison.hearingId);
+        expect(draftResultBuilderService.copyResultLines).toHaveBeenCalledWith(
+          draftResultWithPrison,
+          userDetails,
+          requestAction.copyTargets,
+          latestHearing
+        );
+      });
+
+      it('should copy without the hearing when it cannot be read', () => {
+        getLatestHearing.mockReturnValue(of(undefined));
+        actions$ = hot('-a----', { a: requestAction });
+
+        expect(effects.draftResultEvents$).toBeObservable(cold('--b---', { b: savedWithPrison }));
+        expect(draftResultBuilderService.copyResultLines).toHaveBeenCalledWith(
+          draftResultWithPrison,
+          userDetails,
+          requestAction.copyTargets,
+          undefined
+        );
+      });
     });
   });
 
@@ -699,6 +774,7 @@ describe('DraftResultEffects validateOnDraftResultLoad$ (hasResultingAssistant e
         provideMockStore(),
         provideRouter([]),
         DraftResultEffects,
+        { provide: HearingService, useValue: { getLatestHearing: jest.fn() } },
         DraftResultBuilderService,
         ResultsService,
         ReusableInfoService,

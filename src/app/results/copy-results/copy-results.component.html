@@ -167,7 +167,7 @@
   </pdk-checkbox>
 
   <div pdk-margin-vertical="4">
-    <button type="submit" [disabled]="!form.valid" pdk-button>Apply results</button>
+    <button type="submit" [disabled]="!form.valid || applying" pdk-button>Apply results</button>
   </div>
 </form>
 <div>
