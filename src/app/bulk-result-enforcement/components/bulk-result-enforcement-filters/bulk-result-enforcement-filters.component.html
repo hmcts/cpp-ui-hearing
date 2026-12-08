@@ -47,28 +47,15 @@
           <pdk-form-field
             label="Hearing date"
             labelType="small"
-            [errorMessages]="[
-              { rule: 'required', message: 'Enter a hearing date' },
-              {
-                rule: 'hearingDateBeforeToday',
-                message: 'Hearing date must be today or a later date'
-              },
-              {
-                rule: 'hearingDateAfterRange',
-                message: 'Hearing date must be within the next 4 weeks'
-              }
-            ]"
+            [errorMessages]="[{ rule: 'required', message: 'Enter a hearing date' }]"
           >
             <date-picker
-              #startDate="ngModel"
+              #hearingDate="ngModel"
               [preselectedValue]="values?.hearingDate | date : 'yyyy-MM-dd'"
               [ngModel]="values?.hearingDate | date : 'yyyy-MM-dd'"
               name="hearingDate"
               [id]="'hearingDate'"
-              [minDate]="minHearingDate"
-              [maxDate]="maxHearingDate"
               required
-              hearingDateRangeValidator
             ></date-picker>
           </pdk-form-field>
         </pdk-grid>
@@ -77,14 +64,14 @@
       <pdk-grid container>
         <pdk-grid one-third>
           <pdk-form-field label="Business type (optional)" labelType="small">
-            <cpp-rota-business-type-select
+            <pdk-select
               [ngModel]="values?.businessType"
               [name]="'businessType'"
-              jurisdiction="ALL"
-              placeholder="All business types"
+              [options]="businessTypeOptions()"
               justified
+              placeholder=""
             >
-            </cpp-rota-business-type-select>
+            </pdk-select>
           </pdk-form-field>
         </pdk-grid>
 

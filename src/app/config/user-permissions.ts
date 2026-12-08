@@ -9,6 +9,7 @@ export interface HearingUserPermissions<T extends RequiredPermission = RequiredP
   viewCpSearch: T;
   viewHearing: T;
   viewIntelligence: T;
+  viewBulkResultEnforcement: T;
 }
 
 /**
@@ -52,5 +53,9 @@ export const userPermissions: HearingUserPermissions = {
   viewIntelligence: {
     action: 'View',
     object: 'AI search'
+  },
+  viewBulkResultEnforcement: {
+    action: 'Home page link',
+    object: 'Bulk resulting for Enforcement'
   }
 };

@@ -1,34 +1,22 @@
 import { Component } from '@angular/core';
-import { AsyncPipe, DatePipe } from '@angular/common';
-import { FormsModule } from '@angular/forms';
+import { AsyncPipe } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { select, Store } from '@ngrx/store';
 import { BehaviorSubject, combineLatest, Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
-import {
-  PdkButton,
-  PdkCore,
-  PdkFormFieldComponent,
-  PdkGrid,
-  PdkLinkDirective,
-  PdkPaginationComponent,
-  PdkSelectComponent,
-  PdkTableComponent,
-  PdkTableHeadDirective,
-  PdkTableHeaderDirective,
-  PdkTableBodyDirective,
-  PdkTableRowDirective,
-  PdkTableCellDirective,
-  SelectOption
-} from '@cpp/pdk';
+import { PdkBackLink, PdkCore, PdkGrid, SelectOption } from '@cpp/pdk';
 import { BulkResultEnforcementCourtRoomSection } from '../model';
 import { groupHearingsIntoSections } from '../utils/bulk-result-enforcement.helper';
 import {
   BulkResultEnforcementActions,
   BulkResultEnforcementFeatureState,
-  getSelectedHearings
+  getSelectedHearingsWithBusinessTypeDescription
 } from '../state';
-import { BulkResultEnforcementColumn } from '../components/bulk-result-enforcement-table/bulk-result-enforcement-table.component';
+import {
+  BulkResultEnforcementColumn,
+  ResultInformationComponent,
+  ResultSelectedHearingsTableComponent
+} from '../components';
 
 const PAGE_SIZE = 10;
 
@@ -42,24 +30,13 @@ interface ResultSelectedHearingsVM {
 @Component({
   selector: 'result-selected-hearings-container',
   templateUrl: './result-selected-hearings.container.html',
-  styleUrls: ['./result-selected-hearings.container.scss'],
   imports: [
     AsyncPipe,
-    DatePipe,
-    FormsModule,
     PdkGrid,
     PdkCore,
-    PdkButton,
-    PdkFormFieldComponent,
-    PdkLinkDirective,
-    PdkPaginationComponent,
-    PdkSelectComponent,
-    PdkTableComponent,
-    PdkTableHeadDirective,
-    PdkTableHeaderDirective,
-    PdkTableBodyDirective,
-    PdkTableRowDirective,
-    PdkTableCellDirective
+    PdkBackLink,
+    ResultSelectedHearingsTableComponent,
+    ResultInformationComponent
   ]
 })
 export class ResultSelectedHearingsContainer {
@@ -67,7 +44,7 @@ export class ResultSelectedHearingsContainer {
   readonly vm$: Observable<ResultSelectedHearingsVM>;
 
   readonly columnConfig: BulkResultEnforcementColumn[] = [
-    { key: 'hearingType', label: 'Hearing type' },
+    { key: 'businessType', label: 'Business type' },
     { key: 'defendantName', label: 'Defendant' },
     { key: 'dateOfBirth', label: 'Date of birth' },
     { key: 'accountNumber', label: 'Account number' },
@@ -86,7 +63,7 @@ export class ResultSelectedHearingsContainer {
     private router: Router
   ) {
     this.vm$ = combineLatest([
-      this.store.pipe(select(getSelectedHearings)),
+      this.store.pipe(select(getSelectedHearingsWithBusinessTypeDescription)),
       this.currentPage$
     ]).pipe(
       map(([selectedHearings, currentPage]) => {

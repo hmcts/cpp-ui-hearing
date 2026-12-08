@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, model, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, input, model, output } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
@@ -12,10 +12,7 @@ import {
   ValidationError
 } from '@cpp/pdk';
 import { OrganisationUnit, OrganisationUnitAutosuggestComponent } from '@cpp/reference-data';
-import { RotaBusinessTypeSelectComponent } from '@cpp/reference-data';
 import { DatePickerComponent } from '../../../shared/components/date-picker/date-picker.component';
-import { HearingDateRangeValidator, HEARING_DATE_RANGE_WEEKS } from '../../../shared/validators';
-import { getCPPDate } from '../../../core';
 import { BulkResultEnforcementFilters } from '../../model';
 
 @Component({
@@ -32,13 +29,12 @@ import { BulkResultEnforcementFilters } from '../../model';
     PdkSelectComponent,
     PdkButton,
     DatePickerComponent,
-    HearingDateRangeValidator,
-    OrganisationUnitAutosuggestComponent,
-    RotaBusinessTypeSelectComponent
+    OrganisationUnitAutosuggestComponent
   ]
 })
 export class BulkResultEnforcementFiltersComponent implements OnInit {
   readonly initialValues = model.required<BulkResultEnforcementFilters>();
+  readonly businessTypeOptions = input<SelectOption<string>[]>([]);
 
   readonly submitForm = output<BulkResultEnforcementFilters>();
   readonly errors = output<ValidationError[] | null>();
@@ -50,12 +46,6 @@ export class BulkResultEnforcementFiltersComponent implements OnInit {
     { value: 'PM', label: 'PM' },
     { value: 'AD', label: 'All day' }
   ];
-
-  private readonly cppDate = getCPPDate();
-  readonly minHearingDate = this.cppDate.format(this.cppDate.getCurrentDate());
-  readonly maxHearingDate = this.cppDate.format(
-    this.cppDate.add(this.cppDate.getCurrentDate(), HEARING_DATE_RANGE_WEEKS, 'week')
-  );
 
   ngOnInit(): void {
     const courtCentre = this.initialValues().courtCentre;

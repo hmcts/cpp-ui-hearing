@@ -1,12 +1,19 @@
 import { Routes } from '@angular/router';
 import { provideEffects } from '@ngrx/effects';
 import { provideState } from '@ngrx/store';
-import { OrganisationUnitsGuard, RotaBusinessTypesGuard } from '@cpp/reference-data';
+import { OrganisationUnitsGuard } from '@cpp/reference-data';
 import {
   BULK_RESULT_ENFORCEMENT_FEATURE_KEY,
   bulkResultEnforcementFeatureReducer,
-  BulkResultEnforcementEffects
+  BulkResultEnforcementEffects,
+  BulkResultEnforcementBusinessTypesGuard
 } from './state';
+import { ERROR_ROUTE_PATHS } from '@cpp/application';
+import { permissionsExist, RolePermission, UserPermissionsExistGuard } from '@cpp/users-groups';
+import { userPermissions } from '../config';
+
+export const manageBulkResultEnforcementGuardHelper = (permissions: RolePermission[]) =>
+  permissionsExist(permissions, [userPermissions.viewBulkResultEnforcement]);
 
 export const routes: Routes = [
   {
@@ -15,13 +22,20 @@ export const routes: Routes = [
       import('./containers/bulk-result-enforcement.container').then(
         c => c.BulkResultEnforcementContainer
       ),
-    canActivate: [OrganisationUnitsGuard, RotaBusinessTypesGuard],
+    canActivate: [
+      UserPermissionsExistGuard,
+      OrganisationUnitsGuard,
+      BulkResultEnforcementBusinessTypesGuard
+    ],
     providers: [
       provideState(BULK_RESULT_ENFORCEMENT_FEATURE_KEY, bulkResultEnforcementFeatureReducer),
-      provideEffects(BulkResultEnforcementEffects)
+      provideEffects(BulkResultEnforcementEffects),
+      BulkResultEnforcementBusinessTypesGuard
     ],
     data: {
-      title: 'Bulk Result Enforcement | Common Platform | GOV.UK'
+      title: 'Bulk Result Enforcement | Common Platform | GOV.UK',
+      userPermissionsExistsPredicate: manageBulkResultEnforcementGuardHelper,
+      userPermissionsExistsErrorRedirectTo: `/${ERROR_ROUTE_PATHS.unauthorised}`
     }
   },
   {

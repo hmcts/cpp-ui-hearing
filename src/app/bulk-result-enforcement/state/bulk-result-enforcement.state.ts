@@ -18,5 +18,6 @@ export const initialState: BulkResultEnforcementState = {
   totalPages: 0,
   totalMatched: 0,
   selectedHearingIds: [],
-  hasSearched: false
+  hasSearched: false,
+  businessTypes: []
 };

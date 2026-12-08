@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
+import { SelectOption } from '@cpp/pdk';
 import { AppConfigService } from '../../../config';
 import { BulkResultEnforcementContainer } from '../bulk-result-enforcement.container';
 import {
@@ -24,6 +25,7 @@ import {
 @Component({ selector: 'bulk-result-enforcement-filters', template: '' })
 class MockBulkResultEnforcementFiltersComponent {
   @Input() initialValues: BulkResultEnforcementFilters | null;
+  @Input() businessTypeOptions: SelectOption<string>[] = [];
   @Output() submitForm = new EventEmitter<BulkResultEnforcementFilters>();
 }
 
@@ -68,7 +70,7 @@ describe('BulkResultEnforcementContainer', () => {
         hasSearched: false,
         ...overrides
       }
-    } as unknown as BulkResultEnforcementFeatureState);
+    } as BulkResultEnforcementFeatureState);
 
   const setup = (initialState: BulkResultEnforcementFeatureState) => {
     navigate = jest.fn().mockResolvedValue(true);

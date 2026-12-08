@@ -1,4 +1,5 @@
 import { createSelector } from '@ngrx/store';
+import { SelectOption } from '@cpp/pdk';
 import { BulkResultEnforcementFeatureState } from '../bulk-result-enforcement.state';
 import { BulkResultEnforcementHearing } from '../../model';
 import { groupHearingsIntoSections } from '../../utils/bulk-result-enforcement.helper';
@@ -57,8 +58,55 @@ export const getAllHearingsSelected = createSelector(
     hearings.length > 0 && hearings.every(hearing => selectedHearingIds.includes(hearing.id))
 );
 
-export const getBulkResultEnforcementVM = createSelector(
+export const getBulkResultEnforcementBusinessTypes = createSelector(
+  getBulkResultEnforcementState,
+  state => state?.businessTypes ?? []
+);
+
+export const getBulkResultEnforcementBusinessTypeOptions = createSelector(
+  getBulkResultEnforcementBusinessTypes,
+  (businessTypes): SelectOption<string>[] =>
+    [...businessTypes]
+      .sort((a, b) => a.seqNum - b.seqNum)
+      .map(({ typeCode, typeDescription }) => ({ value: typeCode, label: typeDescription }))
+);
+
+export const getBulkResultEnforcementBusinessTypeDescriptionsByCode = createSelector(
+  getBulkResultEnforcementBusinessTypes,
+  (businessTypes): Record<string, string> =>
+    businessTypes.reduce<Record<string, string>>(
+      (descriptionsByCode, { typeCode, typeDescription }) => {
+        descriptionsByCode[typeCode] = typeDescription;
+        return descriptionsByCode;
+      },
+      {}
+    )
+);
+
+function resolveHearingsBusinessTypeDescription(
+  hearings: BulkResultEnforcementHearing[],
+  businessTypeDescriptionsByCode: Record<string, string>
+): BulkResultEnforcementHearing[] {
+  return hearings.map(hearing => ({
+    ...hearing,
+    businessType: businessTypeDescriptionsByCode[hearing.businessType] ?? hearing.businessType
+  }));
+}
+
+export const getHearingsWithBusinessTypeDescription = createSelector(
   getHearings,
+  getBulkResultEnforcementBusinessTypeDescriptionsByCode,
+  resolveHearingsBusinessTypeDescription
+);
+
+export const getSelectedHearingsWithBusinessTypeDescription = createSelector(
+  getSelectedHearings,
+  getBulkResultEnforcementBusinessTypeDescriptionsByCode,
+  resolveHearingsBusinessTypeDescription
+);
+
+export const getBulkResultEnforcementVM = createSelector(
+  getHearingsWithBusinessTypeDescription,
   getSelectedHearingIds,
   getHasSearched,
   getTotalPages,

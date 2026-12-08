@@ -1,10 +1,10 @@
-<div pdk-margin-top="4"></div>
-<pdk-grid container>
+<pdk-grid container pdk-padding-top="6">
   <pdk-grid full>
-    <h1 pdk-typography="heading-large">Result multiple cases</h1>
+    <h1 pdk-typography="heading-xlarge">Result multiple cases</h1>
 
     <bulk-result-enforcement-filters
       [initialValues]="filterOptions$ | async"
+      [businessTypeOptions]="(businessTypeOptions$ | async) ?? []"
       (submitForm)="onSubmitFormFilters($event)"
     >
     </bulk-result-enforcement-filters>

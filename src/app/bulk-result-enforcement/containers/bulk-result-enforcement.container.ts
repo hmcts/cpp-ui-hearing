@@ -4,7 +4,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { select, Store } from '@ngrx/store';
 import { Observable } from 'rxjs';
 import { map, take } from 'rxjs/operators';
-import { PdkButton, PdkCore, PdkGrid, PdkTagComponent } from '@cpp/pdk';
+import { PdkButton, PdkCore, PdkGrid, PdkTagComponent, SelectOption } from '@cpp/pdk';
 import { AppConfigService } from '../../config';
 import {
   BulkResultEnforcementFiltersComponent,
@@ -19,6 +19,7 @@ import {
   BulkResultEnforcementActions,
   BulkResultEnforcementFeatureState,
   getAllHearingsSelected,
+  getBulkResultEnforcementBusinessTypeOptions,
   getBulkResultEnforcementFilters,
   getBulkResultEnforcementVM
 } from '../state';
@@ -41,6 +42,7 @@ export class BulkResultEnforcementContainer {
   readonly filterOptions$: Observable<BulkResultEnforcementFilters>;
   readonly bulkResultEnforcementVM$: Observable<BulkResultEnforcementVM>;
   readonly allSelected$: Observable<boolean>;
+  readonly businessTypeOptions$: Observable<SelectOption<string>[]>;
 
   constructor(
     private store: Store<BulkResultEnforcementFeatureState>,
@@ -51,6 +53,9 @@ export class BulkResultEnforcementContainer {
     this.filterOptions$ = this.store.pipe(select(getBulkResultEnforcementFilters));
     this.bulkResultEnforcementVM$ = this.store.pipe(select(getBulkResultEnforcementVM));
     this.allSelected$ = this.store.pipe(select(getAllHearingsSelected));
+    this.businessTypeOptions$ = this.store.pipe(
+      select(getBulkResultEnforcementBusinessTypeOptions)
+    );
   }
 
   onSubmitFormFilters(filterOptions: BulkResultEnforcementFilters): void {

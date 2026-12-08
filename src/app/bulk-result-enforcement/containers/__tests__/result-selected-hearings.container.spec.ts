@@ -37,7 +37,7 @@ describe('ResultSelectedHearingsContainer', () => {
         hasSearched: false,
         ...overrides
       }
-    } as unknown as BulkResultEnforcementFeatureState;
+    } as BulkResultEnforcementFeatureState;
   };
 
   const setup = (initialState: BulkResultEnforcementFeatureState) => {

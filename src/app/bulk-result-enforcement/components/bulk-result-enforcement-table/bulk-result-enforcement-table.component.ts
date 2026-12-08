@@ -68,7 +68,7 @@ export class BulkResultEnforcementTableComponent {
   @Output() pageChange = new EventEmitter<number>();
 
   readonly columnConfig: BulkResultEnforcementColumn[] = [
-    { key: 'hearingType', label: 'Hearing type' },
+    { key: 'businessType', label: 'Business type' },
     { key: 'defendantName', label: 'Defendant name' },
     { key: 'dateOfBirth', label: 'Date of birth' },
     { key: 'accountNumber', label: 'Account number' },

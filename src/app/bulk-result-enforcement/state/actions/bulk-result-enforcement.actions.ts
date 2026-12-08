@@ -1,4 +1,5 @@
 import { createAction, props } from '@ngrx/store';
+import { RotaBusinessType } from '@cpp/reference-data';
 import { BulkResultEnforcementFilters, BulkResultEnforcementHearing } from '../../model';
 
 export const searchBulkResultEnforcement = createAction(
@@ -19,4 +20,9 @@ export const searchBulkResultEnforcementSuccess = createAction(
 export const setHearingsSelection = createAction(
   '[Bulk Result Enforcement] Set Hearings Selection',
   props<{ hearingIds: string[]; selected: boolean }>()
+);
+
+export const loadBulkResultEnforcementBusinessTypesSuccess = createAction(
+  '[Bulk Result Enforcement] Load Business Types Success',
+  props<{ businessTypes: RotaBusinessType[] }>()
 );

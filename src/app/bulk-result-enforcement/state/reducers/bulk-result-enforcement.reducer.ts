@@ -38,5 +38,12 @@ export const bulkResultEnforcementReducer = createReducer(
   on(BulkResultEnforcementActions.setHearingsSelection, (state, { hearingIds, selected }) => ({
     ...state,
     selectedHearingIds: updateHearingsSelection(state.selectedHearingIds, hearingIds, selected)
-  }))
+  })),
+  on(
+    BulkResultEnforcementActions.loadBulkResultEnforcementBusinessTypesSuccess,
+    (state, { businessTypes }) => ({
+      ...state,
+      businessTypes
+    })
+  )
 );

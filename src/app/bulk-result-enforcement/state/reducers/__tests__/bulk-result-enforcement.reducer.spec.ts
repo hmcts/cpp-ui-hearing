@@ -1,3 +1,4 @@
+import { RotaBusinessType } from '@cpp/reference-data';
 import { bulkResultEnforcementReducer } from '../bulk-result-enforcement.reducer';
 import { BulkResultEnforcementActions } from '../../actions';
 import { initialState } from '../../bulk-result-enforcement.state';
@@ -166,5 +167,16 @@ describe('bulkResultEnforcementReducer', () => {
     );
     expect(state.selectedHearingIds).toHaveLength(MAX_BULK_RESULT_ENFORCEMENT_SELECTION - 1);
     expect(state.selectedHearingIds).not.toContain('0');
+  });
+
+  it('should store the business types on load success', () => {
+    const businessTypes = [{ typeCode: 'TRI', typeDescription: 'Trial' }] as RotaBusinessType[];
+
+    const state = bulkResultEnforcementReducer(
+      initialState,
+      BulkResultEnforcementActions.loadBulkResultEnforcementBusinessTypesSuccess({ businessTypes })
+    );
+
+    expect(state.businessTypes).toEqual(businessTypes);
   });
 });

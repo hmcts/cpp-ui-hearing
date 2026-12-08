@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpParams } from '@angular/common/http';
 import { CppHttp } from '@cpp/core';
+import { RotaBusinessType } from '@cpp/reference-data';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import {
@@ -13,9 +14,7 @@ import {
 export class BulkResultEnforcementService {
   constructor(private api: CppHttp) {}
 
-  getHearings(
-    filterOptions: BulkResultEnforcementFilters
-  ): Observable<{
+  getHearings(filterOptions: BulkResultEnforcementFilters): Observable<{
     hearings: BulkResultEnforcementHearing[];
     totalPages: number;
     totalMatched: number;
@@ -55,6 +54,7 @@ export class BulkResultEnforcementService {
                   courtRoomId: group.courtRoomId,
                   courtRoomName: group.courtRoomName,
                   hearingType: hearing.hearingType,
+                  businessType: hearing.businessType,
                   defendantName: hearing.defendantName,
                   dateOfBirth: hearing.dateOfBirth,
                   accountNumber: hearing.accountNumber,
@@ -69,5 +69,17 @@ export class BulkResultEnforcementService {
           totalMatched: res.totalMatched
         }))
       );
+  }
+
+  getBusinessTypes(): Observable<RotaBusinessType[]> {
+    const params = new HttpParams().set('jurisdiction', 'ALL').set('bulkResulting', 'true');
+
+    return this.api
+      .query<{ rotaBusinessTypes: RotaBusinessType[] }>({
+        url: '/referencedata-query-api/query/api/rest/referencedata/rota-business-types',
+        requestType: 'application/vnd.referencedata.query.rota-business-types+json',
+        params
+      })
+      .pipe(map(res => res.rotaBusinessTypes));
   }
 }
