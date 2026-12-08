@@ -7,8 +7,6 @@ import {
   canUserAmendHearing,
   getCurrentHearing,
   getCurrentHearingAmendedByUserId,
-  getCurrentHearingState,
-  HearingLockState,
   omitUndefined
 } from '../../../core';
 import { DraftResultRelation, ResolvedDraftResultLine } from '../../results.interfaces';
@@ -186,23 +184,6 @@ export const getResultsValidation = (state: ResultsState) => state.results.resul
 
 export const getShareResultsValidationFailure = (state: ResultsState) =>
   state.results.shareResultsValidationFailure;
-
-export const getBookingsToReplace = (state: ResultsState) => state.results.bookingsToReplace;
-
-export const getDraftResultLineNeedsAnotherSession = (resultLineId: string) =>
-  createSelector(
-    getCurrentHearingState,
-    getBookingsToReplace,
-    getDraftResultLineById(resultLineId),
-    (hearingState, bookingsToReplace, resultLine): boolean =>
-      hearingState === HearingLockState.VALIDATED &&
-      !!resultLine &&
-      isResolvedDraftResultLine(resultLine) &&
-      resultLine.resultPrompts.some(
-        ({ promptRef, value }) =>
-          promptRef === 'bookingReference' && bookingsToReplace.includes(value as string)
-      )
-  );
 
 export const getResultsValidationErrors = createSelector(
   getResultsValidation,

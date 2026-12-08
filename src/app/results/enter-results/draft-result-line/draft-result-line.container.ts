@@ -16,7 +16,6 @@ import {
   getBelongsToOptionalBranch,
   getDraftResult,
   getDraftResultLineById,
-  getDraftResultLineNeedsAnotherSession,
   getDraftResultReadOnly,
   ResultsState
 } from '../../core/store';
@@ -53,7 +52,6 @@ import { AsyncPipe } from '@angular/common';
       [isAmendmentAllowed]="isAmendmentAllowed"
       [amendApplicationPermission]="amendApplicationPermission"
       [canAllocateRelatedHearing]="canAllocateRelatedHearing"
-      [needsAnotherSession]="needsAnotherSession$ | async"
       (addChild)="handleAddChildResultDefinition($event)"
       (amend)="handleAmendResultLine($event)"
       (conditionalMandatoryValue)="handleConditionalMandatoryValue($event)"
@@ -86,7 +84,6 @@ export class DraftResultLineContainerComponent {
 
   belongsToOptionalBranch$: Observable<boolean>;
   draftStatus$: Observable<DraftStatus>;
-  needsAnotherSession$: Observable<boolean>;
   groupedWithResultDefinitionIds$: Observable<string[]>;
   resultLine: ResolvedDraftResultLine | UnresolvedDraftResultLine;
 
@@ -101,12 +98,6 @@ export class DraftResultLineContainerComponent {
         // resultLine for working with it in other methods on this component
         this.resultLine = resultLine;
       })
-    );
-
-    this.needsAnotherSession$ = this.resultLineId$.pipe(
-      switchMap(resultLineId =>
-        store.pipe(select(getDraftResultLineNeedsAnotherSession(resultLineId)))
-      )
     );
 
     this.belongsToOptionalBranch$ = this.resultLineId$.pipe(
