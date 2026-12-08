@@ -43,7 +43,6 @@ import { PromptChoiceValidatorDirective } from '../prompt-choice-validator.direc
 export class BooleanPromptChoiceComponent {
   @Input() promptChoice: PromptChoice;
   @Input() value?: boolean;
-  /** Answer fixed for this hearing (ex-parte / bulk civil summons): the radios are hidden and this value is submitted. */
   @Input() forcedPromptValues?: ForcedPromptValues;
 
   get forcedValue(): boolean | undefined {

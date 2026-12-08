@@ -573,7 +573,7 @@ describe('ResultPromptsForm', () => {
     }));
   });
 
-  describe('BOOLEAN prompt – forced prompt values (ex-parte / bulk civil summons)', () => {
+  describe('BOOLEAN prompt – forced prompt values', () => {
     const SERVED_BY_PROSECUTOR = {
       ...getPromptChoiceForType('BOOLEAN'),
       promptRef: 'thisSummonsWillBeServedByAProsecutor',
@@ -594,26 +594,31 @@ describe('ResultPromptsForm', () => {
     const radios = () => fixture.debugElement.queryAll(By.css('pdk-radio-group'));
     const hiddenInputs = () => fixture.debugElement.queryAll(By.css('input[type=hidden]'));
 
-    describe('ex-parte civil case (CAD-1266)', () => {
+    describe('when nothing is forced', () => {
       beforeEach(() => {
-        fixture.componentInstance.promptChoices = [SERVED_BY_PROSECUTOR];
+        fixture.componentInstance.promptChoices = [PERSONAL_SERVICE, SERVED_BY_PROSECUTOR];
       });
 
-      it('should render radio group when there are no forced values', fakeAsync(() => {
+      it('should ask both questions when no forced values are given', fakeAsync(() => {
+        fixture.detectChanges();
+        tick();
+        expect(radios().length).toBe(2);
+        expect(hiddenInputs().length).toBe(0);
+      }));
+
+      it('should ask both questions when the forced values are empty', fakeAsync(() => {
         fixture.componentInstance.forcedPromptValues = {};
         fixture.detectChanges();
         tick();
-        expect(radios().length).toBe(1);
+        expect(radios().length).toBe(2);
         expect(hiddenInputs().length).toBe(0);
       }));
+    });
 
-      it('should render radio group when forced values are undefined', fakeAsync(() => {
-        fixture.componentInstance.forcedPromptValues = undefined;
-        fixture.detectChanges();
-        tick();
-        expect(radios().length).toBe(1);
-        expect(hiddenInputs().length).toBe(0);
-      }));
+    describe('when the application is an ex-parte civil application', () => {
+      beforeEach(() => {
+        fixture.componentInstance.promptChoices = [SERVED_BY_PROSECUTOR];
+      });
 
       it('should hide radio group and render a hidden input', fakeAsync(() => {
         fixture.componentInstance.forcedPromptValues = EX_PARTE;
@@ -667,7 +672,7 @@ describe('ResultPromptsForm', () => {
       }));
     });
 
-    describe('bulk civil summons application (CAD-1276)', () => {
+    describe('when the application is a bulk civil application', () => {
       beforeEach(() => {
         fixture.componentInstance.promptChoices = [PERSONAL_SERVICE, SERVED_BY_PROSECUTOR];
         fixture.componentInstance.forcedPromptValues = BULK;
@@ -709,7 +714,7 @@ describe('ResultPromptsForm', () => {
         );
       }));
 
-      it('should ignore a previously saved answer and submit the forced value', fakeAsync(() => {
+      it('should replace a previously saved answer with the forced value', fakeAsync(() => {
         fixture.componentInstance.resultPrompts = [
           {
             promptRef: 'tHISSUMMONSISFORPERSONALSERVICE',

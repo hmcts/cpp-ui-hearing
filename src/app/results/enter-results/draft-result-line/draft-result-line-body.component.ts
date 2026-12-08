@@ -21,6 +21,7 @@ import {
   NgChanges,
   PromptEntry
 } from '../../results.interfaces';
+import { getForcedPromptValuesForResult } from '../../core/helpers';
 import { NHCCSResultLineComponent } from './result-definitions/nhccs.component';
 import { NHMCResultLineComponent } from './result-definitions/nhmc.component';
 import { ResultPromptsFormComponent } from '../result-prompts-form/result-prompts-form.component';
@@ -65,7 +66,7 @@ import { ResultPromptsFormComponent } from '../result-prompts-form/result-prompt
             [resultPrompts]="resultLine.resultPrompts"
             [hasHmctsOrganisation]="hasHmctsOrganisation"
             [prosecutorToBeNotified]="prosecutorToBeNotified"
-            [forcedPromptValues]="forcedPromptValues"
+            [forcedPromptValues]="forcedPromptValuesForResult"
             [shortCode]="resultLine.shortCode"
             (errors)="errors.emit($event)"
             (formSubmit)="handleResultsPromptsChange($event)"
@@ -128,6 +129,13 @@ export class DraftResultLineBodyComponent implements OnChanges {
     this.resultPromptsFormExpanded = false;
     this.errors.emit(null);
   };
+
+  get forcedPromptValuesForResult(): ForcedPromptValues {
+    return getForcedPromptValuesForResult(
+      this.resultLine.resultDefinitionId,
+      this.forcedPromptValues
+    );
+  }
 
   handleToggleDetails(event: Event) {
     // Optimize performance by rendering the result prompts form only when it has

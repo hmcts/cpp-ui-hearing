@@ -1,6 +1,10 @@
 import { ChangeDetectorRef } from '@angular/core';
 import { CourtApplication } from '../../../../core';
 import { AmendmentService } from '../../../common/services/amendment.service';
+import {
+  PERSONAL_SERVICE_PROMPT_REF,
+  SERVED_BY_PROSECUTOR_PROMPT_REF
+} from '../../../core/helpers';
 import { DraftStatus } from '../../../results.interfaces';
 import { DraftResultApplicationComponent } from '../draft-result-application.component';
 
@@ -189,5 +193,44 @@ describe('DraftResultApplicationComponent', () => {
         expect(component.hasAmendApplication).toBe(false);
       }
     );
+  });
+
+  describe('forcedPromptValues', () => {
+    it('should force the summons service answers for a bulk civil application', () => {
+      const component = createComponent({
+        application: {
+          ...listedApplication,
+          isGroupCaseApplication: true,
+          courtCivilApplication: { isCivil: true }
+        }
+      });
+
+      expect(component.forcedPromptValues).toEqual({
+        [PERSONAL_SERVICE_PROMPT_REF]: false,
+        [SERVED_BY_PROSECUTOR_PROMPT_REF]: true
+      });
+    });
+
+    it('should force served by a prosecutor for an ex-parte civil application', () => {
+      const component = createComponent({
+        application: {
+          ...listedApplication,
+          courtApplicationCases: [
+            {
+              prosecutionCaseId: 'case-1',
+              offences: [{ id: 'offence-1', civilOffence: { isExParte: true } }]
+            }
+          ]
+        } as CourtApplication
+      });
+
+      expect(component.forcedPromptValues).toEqual({ [SERVED_BY_PROSECUTOR_PROMPT_REF]: true });
+    });
+
+    it('should force nothing for an application that is neither bulk civil nor ex-parte', () => {
+      const component = createComponent({ application: listedApplication });
+
+      expect(component.forcedPromptValues).toEqual({});
+    });
   });
 });

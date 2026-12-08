@@ -11,7 +11,6 @@ exports[`EnterResultsContainerComponent draft result validity should render the 
   draftResultRelations$={[Function _Store]}
   draftResultSaving$={[Function _Store]}
   electronicMonitoringOffences$={[Function _Store]}
-  forcedPromptValues$={[Function _Store]}
   hearing$={[Function _Store]}
   isAmendApplicationPermission$={[Function _Store]}
   isHmctsOrganisation$={[Function Observable]}
@@ -143,7 +142,6 @@ exports[`EnterResultsContainerComponent draft result validity should render the 
   draftResultRelations$={[Function _Store]}
   draftResultSaving$={[Function _Store]}
   electronicMonitoringOffences$={[Function _Store]}
-  forcedPromptValues$={[Function _Store]}
   hearing$={[Function _Store]}
   isAmendApplicationPermission$={[Function _Store]}
   isHmctsOrganisation$={[Function Observable]}
@@ -274,7 +272,6 @@ exports[`EnterResultsContainerComponent draft result validity should render vali
   draftResultRelations$={[Function _Store]}
   draftResultSaving$={[Function _Store]}
   electronicMonitoringOffences$={[Function _Store]}
-  forcedPromptValues$={[Function _Store]}
   hearing$={[Function _Store]}
   isAmendApplicationPermission$={[Function _Store]}
   isHmctsOrganisation$={[Function Observable]}
@@ -405,7 +402,6 @@ exports[`EnterResultsContainerComponent draft result validity should render vali
   draftResultRelations$={[Function _Store]}
   draftResultSaving$={[Function _Store]}
   electronicMonitoringOffences$={[Function _Store]}
-  forcedPromptValues$={[Function _Store]}
   hearing$={[Function _Store]}
   isAmendApplicationPermission$={[Function _Store]}
   isHmctsOrganisation$={[Function Observable]}
@@ -536,7 +532,6 @@ exports[`EnterResultsContainerComponent should render a draft result with a hier
   draftResultRelations$={[Function _Store]}
   draftResultSaving$={[Function _Store]}
   electronicMonitoringOffences$={[Function _Store]}
-  forcedPromptValues$={[Function _Store]}
   hearing$={[Function _Store]}
   isAmendApplicationPermission$={[Function _Store]}
   isHmctsOrganisation$={[Function Observable]}
@@ -668,7 +663,6 @@ exports[`EnterResultsContainerComponent should render a draft result with shadow
   draftResultRelations$={[Function _Store]}
   draftResultSaving$={[Function _Store]}
   electronicMonitoringOffences$={[Function _Store]}
-  forcedPromptValues$={[Function _Store]}
   hearing$={[Function _Store]}
   isAmendApplicationPermission$={[Function _Store]}
   isHmctsOrganisation$={[Function Observable]}
@@ -799,7 +793,6 @@ exports[`EnterResultsContainerComponent should render a draft result with shared
   draftResultRelations$={[Function _Store]}
   draftResultSaving$={[Function _Store]}
   electronicMonitoringOffences$={[Function _Store]}
-  forcedPromptValues$={[Function _Store]}
   hearing$={[Function _Store]}
   isAmendApplicationPermission$={[Function _Store]}
   isHmctsOrganisation$={[Function Observable]}
@@ -930,7 +923,6 @@ exports[`EnterResultsContainerComponent should render an empty draft result 1`] 
   draftResultRelations$={[Function _Store]}
   draftResultSaving$={[Function _Store]}
   electronicMonitoringOffences$={[Function _Store]}
-  forcedPromptValues$={[Function _Store]}
   hearing$={[Function _Store]}
   isAmendApplicationPermission$={[Function _Store]}
   isHmctsOrganisation$={[Function Observable]}
@@ -1061,7 +1053,6 @@ exports[`EnterResultsContainerComponent should render the delegated powers of th
   draftResultRelations$={[Function _Store]}
   draftResultSaving$={[Function _Store]}
   electronicMonitoringOffences$={[Function _Store]}
-  forcedPromptValues$={[Function _Store]}
   hearing$={[Function _Store]}
   isAmendApplicationPermission$={[Function _Store]}
   isHmctsOrganisation$={[Function Observable]}
@@ -1192,7 +1183,6 @@ exports[`EnterResultsContainerComponent should render the error status of the dr
   draftResultRelations$={[Function _Store]}
   draftResultSaving$={[Function _Store]}
   electronicMonitoringOffences$={[Function _Store]}
-  forcedPromptValues$={[Function _Store]}
   hearing$={[Function _Store]}
   isAmendApplicationPermission$={[Function _Store]}
   isHmctsOrganisation$={[Function Observable]}
@@ -1323,7 +1313,6 @@ exports[`EnterResultsContainerComponent should render the saving status of the d
   draftResultRelations$={[Function _Store]}
   draftResultSaving$={[Function _Store]}
   electronicMonitoringOffences$={[Function _Store]}
-  forcedPromptValues$={[Function _Store]}
   hearing$={[Function _Store]}
   isAmendApplicationPermission$={[Function _Store]}
   isHmctsOrganisation$={[Function Observable]}
@@ -1454,7 +1443,6 @@ exports[`EnterResultsContainerComponent when a session has just been booked shou
   draftResultRelations$={[Function _Store]}
   draftResultSaving$={[Function _Store]}
   electronicMonitoringOffences$={[Function _Store]}
-  forcedPromptValues$={[Function _Store]}
   hearing$={[Function _Store]}
   isAmendApplicationPermission$={[Function _Store]}
   isHmctsOrganisation$={[Function Observable]}
@@ -1585,7 +1573,6 @@ exports[`EnterResultsContainerComponent when a session has just been booked shou
   draftResultRelations$={[Function _Store]}
   draftResultSaving$={[Function _Store]}
   electronicMonitoringOffences$={[Function _Store]}
-  forcedPromptValues$={[Function _Store]}
   hearing$={[Function _Store]}
   isAmendApplicationPermission$={[Function _Store]}
   isHmctsOrganisation$={[Function Observable]}

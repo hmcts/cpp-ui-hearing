@@ -16143,5 +16143,77 @@
     ],
     "unscheduled": false,
     "nonStandaloneAncillaryResult": true
+  },
+  {
+    "resultLineId": "5a1d1c55-8a0e-4a39-9a43-0e2f0a3c5a01",
+    "originalText": "SA",
+    "resultDefinitionId": "0f44eeb9-2c81-430d-9a60-bbdaf8c4a093",
+    "resultLevel": "C",
+    "orderedDate": "2021-05-20",
+    "parts": [
+      {
+        "value": "Summons approved",
+        "state": "RESOLVED",
+        "type": "RESULT"
+      }
+    ],
+    "label": "Summons approved",
+    "conditionalMandatory": false,
+    "excludedFromResults": false,
+    "promptChoices": [
+      {
+        "code": "428e2b37-88f9-4f9c-beda-450b96bac466",
+        "promptRef": "prosecutionCosts",
+        "label": "Prosecution costs",
+        "type": "CURR",
+        "required": true,
+        "durationSequence": 0,
+        "promptOrder": 100,
+        "nameEmail": false,
+        "hidden": false,
+        "nameAddressList": [],
+        "minLength": "1",
+        "maxLength": "999999999"
+      },
+      {
+        "code": "04d5d843-f530-43e4-927f-57942b310d5c",
+        "promptRef": "tHISSUMMONSISFORPERSONALSERVICE",
+        "label": "THIS SUMMONS IS FOR PERSONAL SERVICE",
+        "type": "BOOLEAN",
+        "required": true,
+        "durationSequence": 0,
+        "promptOrder": 200,
+        "nameEmail": false,
+        "hidden": false,
+        "nameAddressList": []
+      },
+      {
+        "code": "1d068bf5-5149-4bb2-b333-7c8b288ca119",
+        "promptRef": "thisSummonsWillBeServedByAProsecutor",
+        "label": "This summons will be served by a Prosecutor",
+        "type": "BOOLEAN",
+        "required": true,
+        "durationSequence": 0,
+        "promptOrder": 300,
+        "nameEmail": false,
+        "hidden": false,
+        "nameAddressList": []
+      },
+      {
+        "code": "7d881e55-50ee-4098-9d3a-9b9c8f9eb834",
+        "promptRef": "prosecutorsEmailAddressUsedSummonsNotification",
+        "label": "Prosecutor's email address (used summons notification)",
+        "type": "TXT",
+        "required": true,
+        "durationSequence": 0,
+        "promptOrder": 400,
+        "nameEmail": false,
+        "hidden": false,
+        "nameAddressList": [],
+        "minLength": "1",
+        "maxLength": "50"
+      }
+    ],
+    "shortCode": "SA"
   }
 ]

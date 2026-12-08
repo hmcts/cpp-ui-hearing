@@ -1,9 +1,19 @@
 import { TestBed } from '@angular/core/testing';
-import { provideStore } from '@ngrx/store';
+import { provideStore, Store } from '@ngrx/store';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
-import { AppState, reducers } from '../../../../core';
-import { RemoteUnresolvedPartForResult, UnresolvedPromptPart } from '../../../results.interfaces';
+import { map, of } from 'rxjs';
+import {
+  AppState,
+  CourtApplication,
+  HearingDetailResponse,
+  LoadHearingDetailSuccessAction,
+  reducers
+} from '../../../../core';
+import {
+  RemoteUnresolvedPartForResult,
+  ResolvedDraftResultLine,
+  UnresolvedPromptPart
+} from '../../../results.interfaces';
 import { createDraftResultPromptsForShortcode, DraftResultBuilder } from '../../testing';
 import { provideCppCoreHttpServices } from '@cpp/core';
 import { DraftResultBuilderService } from '../draft-result-builder.service';
@@ -6107,6 +6117,202 @@ describe('DraftResultBuilderService', () => {
           "version": 1,
         }
       `);
+    });
+  });
+
+  describe('forced summons prompt values', () => {
+    const PERSONAL_SERVICE = 'tHISSUMMONSISFORPERSONALSERVICE';
+    const SERVED_BY_PROSECUTOR = 'thisSummonsWillBeServedByAProsecutor';
+    const otherRequiredSummonsValues = [
+      { promptRef: 'prosecutionCosts', type: 'CURR', value: '100' },
+      {
+        promptRef: 'prosecutorsEmailAddressUsedSummonsNotification',
+        type: 'TXT',
+        value: 'prosecutor@example.com'
+      }
+    ];
+    const applications = [
+      { id: 'application', type: {}, courtApplicationCases: [] },
+      {
+        id: 'bulk-application',
+        type: {},
+        isGroupCaseApplication: true,
+        courtCivilApplication: { isCivil: true }
+      },
+      {
+        id: 'ex-parte-application',
+        type: {},
+        courtApplicationCases: [
+          {
+            prosecutionCaseId: 'case-1',
+            offences: [{ id: 'offence-1', civilOffence: { isExParte: true } }]
+          }
+        ]
+      }
+    ] as CourtApplication[];
+
+    const resultLine = () =>
+      draftResultBuilder.snapshot.resultLines['UUID:1'] as ResolvedDraftResultLine;
+    const valueOf = (promptRef: string) =>
+      resultLine().resultPrompts.find(resultPrompt => resultPrompt.promptRef === promptRef)?.value;
+    const resultSummonsFor = (applicationId: string, originalText = 'SA') =>
+      draftResultBuilder.parseTextOptions({ originalText, orderedDate, applicationId });
+
+    beforeEach(() => {
+      TestBed.inject(Store).dispatch(
+        new LoadHearingDetailSuccessAction({
+          hearing: { id: 'hearingId', courtApplications: applications }
+        } as HearingDetailResponse)
+      );
+      (TestBed.inject(ReusableInfoService).getValuesForResultLine as jest.Mock).mockReturnValue(
+        of(otherRequiredSummonsValues)
+      );
+    });
+
+    it('should answer both questions for a bulk civil application so the line is valid without opening the form', async () => {
+      await resultSummonsFor('bulk-application');
+
+      expect(valueOf(PERSONAL_SERVICE)).toBe(false);
+      expect(valueOf(SERVED_BY_PROSECUTOR)).toBe(true);
+      expect(resultLine().valid).toBe(true);
+    });
+
+    it('should answer only served by a prosecutor for an ex-parte civil application', async () => {
+      await resultSummonsFor('ex-parte-application');
+
+      expect(valueOf(PERSONAL_SERVICE)).toBeUndefined();
+      expect(valueOf(SERVED_BY_PROSECUTOR)).toBe(true);
+      expect(resultLine().valid).toBe(false);
+    });
+
+    it('should answer nothing for an application that is neither bulk civil nor ex-parte', async () => {
+      await resultSummonsFor('application');
+
+      expect(valueOf(PERSONAL_SERVICE)).toBeUndefined();
+      expect(valueOf(SERVED_BY_PROSECUTOR)).toBeUndefined();
+      expect(resultLine().valid).toBe(false);
+    });
+
+    it('should answer nothing for a summons on an offence of a bulk civil application', async () => {
+      await draftResultBuilder.parseTextOptions({
+        originalText: 'SA',
+        orderedDate,
+        applicationId: 'bulk-application',
+        caseId: ':caseId',
+        defendantId: ':defendantId',
+        masterDefendantId: ':masterDefendantId',
+        offenceId: ':offenceId'
+      });
+
+      expect(valueOf(PERSONAL_SERVICE)).toBeUndefined();
+      expect(valueOf(SERVED_BY_PROSECUTOR)).toBeUndefined();
+    });
+
+    it('should answer nothing for another result that has the same questions on a bulk civil application', async () => {
+      const notepadParser = TestBed.inject(NotepadParserService);
+      const fetchParsedResultDefinition =
+        notepadParser.fetchParsedResultDefinition.bind(notepadParser);
+      jest
+        .spyOn(notepadParser, 'fetchParsedResultDefinition')
+        .mockImplementation((options, hearingJurisdiction) =>
+          fetchParsedResultDefinition(options, hearingJurisdiction).pipe(
+            map(parsedResult => ({ ...parsedResult, resultDefinitionId: 'other-result' }))
+          )
+        );
+
+      await resultSummonsFor('bulk-application');
+
+      expect(resultLine().resultDefinitionId).toBe('other-result');
+      expect(valueOf(PERSONAL_SERVICE)).toBeUndefined();
+      expect(valueOf(SERVED_BY_PROSECUTOR)).toBeUndefined();
+    });
+
+    it('should keep the forced answers when the result prompts are updated', async () => {
+      await resultSummonsFor('bulk-application');
+      const [costs, , , email] = resultLine().resultPrompts;
+
+      await draftResultBuilder.updateResultPrompts({
+        resultLineId: 'UUID:1',
+        resultPrompts: [costs, { ...resultLine().resultPrompts[1], value: true }, email]
+      });
+
+      expect(valueOf(PERSONAL_SERVICE)).toBe(false);
+      expect(valueOf(SERVED_BY_PROSECUTOR)).toBe(true);
+      expect(resultLine().resultPrompts.map(({ promptRef }) => promptRef)).toEqual([
+        'prosecutionCosts',
+        PERSONAL_SERVICE,
+        SERVED_BY_PROSECUTOR,
+        'prosecutorsEmailAddressUsedSummonsNotification'
+      ]);
+      expect(resultLine().valid).toBe(true);
+    });
+
+    it('should not answer the questions when the result prompts are updated for an application that is not bulk', async () => {
+      await resultSummonsFor('application');
+      const resultPrompts = resultLine().resultPrompts;
+
+      await draftResultBuilder.updateResultPrompts({ resultLineId: 'UUID:1', resultPrompts });
+
+      expect(resultLine().resultPrompts).toEqual(resultPrompts);
+      expect(resultLine().valid).toBe(false);
+    });
+
+    it('should override a cached answer with the forced value', async () => {
+      (TestBed.inject(ReusableInfoService).getValuesForResultLine as jest.Mock).mockReturnValue(
+        of([
+          ...otherRequiredSummonsValues,
+          { promptRef: PERSONAL_SERVICE, type: 'BOOLEAN', value: true }
+        ])
+      );
+
+      await resultSummonsFor('bulk-application');
+
+      expect(valueOf(PERSONAL_SERVICE)).toBe(false);
+    });
+
+    it('should force the answers when a summons is copied onto a bulk civil application', async () => {
+      (TestBed.inject(ReusableInfoService).getValuesForResultLine as jest.Mock).mockReturnValue(
+        of([
+          ...otherRequiredSummonsValues,
+          { promptRef: PERSONAL_SERVICE, type: 'BOOLEAN', value: true },
+          { promptRef: SERVED_BY_PROSECUTOR, type: 'BOOLEAN', value: false }
+        ])
+      );
+      await resultSummonsFor('application');
+
+      await draftResultBuilder.copyResultLines([
+        { originalResultLineId: 'UUID:1', applicationId: 'bulk-application' }
+      ]);
+
+      const copiedLine = draftResultBuilder.snapshot.resultLines[
+        'UUID:2'
+      ] as ResolvedDraftResultLine;
+      const copiedValueOf = (promptRef: string) =>
+        copiedLine.resultPrompts.find(resultPrompt => resultPrompt.promptRef === promptRef)?.value;
+      expect(copiedValueOf(PERSONAL_SERVICE)).toBe(false);
+      expect(copiedValueOf(SERVED_BY_PROSECUTOR)).toBe(true);
+      expect(copiedLine.valid).toBe(true);
+      expect(valueOf(PERSONAL_SERVICE)).toBe(true);
+    });
+
+    it('should keep the answers when a summons is copied onto an application that is not bulk', async () => {
+      (TestBed.inject(ReusableInfoService).getValuesForResultLine as jest.Mock).mockReturnValue(
+        of([
+          ...otherRequiredSummonsValues,
+          { promptRef: PERSONAL_SERVICE, type: 'BOOLEAN', value: true },
+          { promptRef: SERVED_BY_PROSECUTOR, type: 'BOOLEAN', value: false }
+        ])
+      );
+      await resultSummonsFor('bulk-application');
+
+      await draftResultBuilder.copyResultLines([
+        { originalResultLineId: 'UUID:1', applicationId: 'application' }
+      ]);
+
+      const copiedLine = draftResultBuilder.snapshot.resultLines[
+        'UUID:2'
+      ] as ResolvedDraftResultLine;
+      expect(copiedLine.resultPrompts).toEqual(resultLine().resultPrompts);
     });
   });
 });

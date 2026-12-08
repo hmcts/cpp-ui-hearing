@@ -4,7 +4,7 @@ import { ValidationError } from '@cpp/pdk';
 import { Action } from '@ngrx/store';
 import { HearingDetail } from '../../../core';
 import { Offence } from '../../../magistrates/interfaces/magistrates-hearing.interface';
-import { DraftResultRelation, ForcedPromptValues, PromptEntry } from '../../results.interfaces';
+import { DraftResultRelation, PromptEntry } from '../../results.interfaces';
 import { ValidationMessage } from '../../results-validation.interfaces';
 import { ParseTextValue, DraftResultBodyComponent } from './draft-result-body.component';
 import { ChildResultDefinitionsFormComponent } from '../draft-result-line/child-result-definitions-form.component';
@@ -41,7 +41,6 @@ export interface DraftResultChildForm {
       [warrantOfArrestOffences]="warrantOfArrestOffences"
       [hasHmctsOrganisation]="hasHmctsOrganisation"
       [prosecutorToBeNotified]="prosecutorToBeNotified"
-      [forcedPromptValues]="forcedPromptValues"
       [canAllocateRelatedHearing]="canAllocateRelatedHearing"
       [amendApplicationPermission]="amendApplicationPermission"
       [caseStatus]="caseStatus"
@@ -68,7 +67,6 @@ export class DraftResultComponent {
   @Input() warrantOfArrestOffences: Offence[];
   @Input() hasHmctsOrganisation: boolean;
   @Input() prosecutorToBeNotified: PromptEntry[];
-  @Input() forcedPromptValues?: ForcedPromptValues;
   @Input() canAllocateRelatedHearing: boolean;
   @Input() amendApplicationPermission: boolean;
   @Input() caseStatus: string;

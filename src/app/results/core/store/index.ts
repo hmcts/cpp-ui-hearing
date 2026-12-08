@@ -9,11 +9,7 @@ import {
   getCurrentHearingAmendedByUserId,
   omitUndefined
 } from '../../../core';
-import {
-  DraftResultRelation,
-  ForcedPromptValues,
-  ResolvedDraftResultLine
-} from '../../results.interfaces';
+import { DraftResultRelation, ResolvedDraftResultLine } from '../../results.interfaces';
 import { ValidationIssue, ValidationMessage } from '../../results-validation.interfaces';
 import * as helpers from '../helpers';
 import {
@@ -263,48 +259,6 @@ export const getProsecutortobenotified = (state: ResultsState) => {
     );
   return prosecutorToBeNotified;
 };
-
-export const isExParteCivilCase = createSelector(getCurrentHearing, hearing => {
-  if (!hearing) return false;
-  return (
-    hearing.courtApplications?.some(app =>
-      app.courtApplicationCases?.some(cac =>
-        cac.offences?.some(offence => offence.civilOffence?.isExParte === true)
-      )
-    ) ?? false
-  );
-});
-
-export const SERVED_BY_PROSECUTOR_PROMPT_REF = 'thisSummonsWillBeServedByAProsecutor';
-export const PERSONAL_SERVICE_PROMPT_REF = 'tHISSUMMONSISFORPERSONALSERVICE';
-
-/** Bulk civil summons application: same rule as progression's isBulkCivilCaseApplication (group case application + civil). */
-export const isBulkCivilApplicationHearing = createSelector(
-  getCurrentHearing,
-  hearing =>
-    hearing?.courtApplications?.some(
-      app => app.isGroupCaseApplication === true && app.courtCivilApplication?.isCivil === true
-    ) ?? false
-);
-
-const NO_FORCED_PROMPT_VALUES: ForcedPromptValues = {};
-
-/**
- * SA prompts answered for the user:
- * - ex-parte civil (CAD-1266): served by a Prosecutor = Yes
- * - bulk civil summons (CAD-1276): personal service = No, served by a Prosecutor = Yes
- */
-export const getForcedPromptValues = createSelector(
-  isExParteCivilCase,
-  isBulkCivilApplicationHearing,
-  (exParte, bulk): ForcedPromptValues =>
-    exParte || bulk
-      ? {
-          ...(bulk ? { [PERSONAL_SERVICE_PROMPT_REF]: false } : {}),
-          [SERVED_BY_PROSECUTOR_PROMPT_REF]: true
-        }
-      : NO_FORCED_PROMPT_VALUES
-);
 
 export const getResultsValidationSummaryErrors = createSelector(
   getResultsValidation,

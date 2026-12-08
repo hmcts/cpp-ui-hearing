@@ -20,7 +20,7 @@ import { Action } from '@ngrx/store';
 import { AmendmentReason, HearingDetail } from '../../core';
 import { Offence } from '../../magistrates/interfaces/magistrates-hearing.interface';
 import { AmendmentService } from '../common/services/amendment.service';
-import { DraftResultRelation, ForcedPromptValues, PromptEntry } from '../results.interfaces';
+import { DraftResultRelation, PromptEntry } from '../results.interfaces';
 import { ValidationMessage } from '../results-validation.interfaces';
 import { ParseTextValue } from './draft-result/draft-result-body.component';
 import { OffenceConditionsDialogComponent } from './offence-conditions-dialog.component';
@@ -75,7 +75,6 @@ export interface DelegatedPowersValue {
       [warrantOfArrestOffences]="warrantOfArrestOffences"
       [hasHmctsOrganisation]="hasHmctsOrganisation"
       [prosecutorToBeNotified]="prosecutorToBeNotified"
-      [forcedPromptValues]="forcedPromptValues"
       [canAllocateRelatedHearing]="canAllocateRelatedHearing"
       [amendApplicationPermission]="amendApplicationPermission"
       [caseStatus]="caseStatus"
@@ -131,7 +130,6 @@ export class EnterResultsComponent implements OnChanges {
   @Input() warrantOfArrestOffences: Offence[];
   @Input() hasHmctsOrganisation: boolean;
   @Input() prosecutorToBeNotified: PromptEntry[];
-  @Input() forcedPromptValues?: ForcedPromptValues;
   @Input() canAllocateRelatedHearing: boolean;
   @Input() amendApplicationPermission: boolean;
   @Input() caseStatus: string;

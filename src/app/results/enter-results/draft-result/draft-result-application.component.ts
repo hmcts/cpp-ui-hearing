@@ -20,7 +20,7 @@ import {
 } from '@cpp/pdk';
 import { SummonsTemplateType } from '@cpp/reference-data';
 import { AmendmentReason, CourtApplication } from '../../../core';
-import { getSortedRelations } from '../../core/helpers';
+import { getForcedPromptValuesForApplication, getSortedRelations } from '../../core/helpers';
 import { AmendmentService } from '../../common/services/amendment.service';
 import {
   DraftResultRelation,
@@ -156,7 +156,6 @@ export class DraftResultApplicationComponent implements OnChanges {
   }
   @Input() hasHmctsOrganisation: boolean;
   @Input() prosecutorToBeNotified: PromptEntry[];
-  @Input() forcedPromptValues?: ForcedPromptValues;
   @Input() canAllocateRelatedHearing: boolean;
   @Input() amendApplicationPermission: boolean;
   @Input() caseStatus: string;
@@ -258,5 +257,9 @@ export class DraftResultApplicationComponent implements OnChanges {
 
   get applicationAmendAllowed() {
     return this.application && this.application?.amendmentAllowed;
+  }
+
+  get forcedPromptValues(): ForcedPromptValues {
+    return getForcedPromptValuesForApplication(this.application);
   }
 }

@@ -14,7 +14,16 @@ import {
   DraftResultBuilder,
   getParsedResultDefinitionByShortCode
 } from '../../../core/testing';
-import { DraftResult, DraftResultRelation, PromptEntry } from '../../../results.interfaces';
+import {
+  DraftResult,
+  DraftResultRelation,
+  ForcedPromptValues,
+  PromptEntry
+} from '../../../results.interfaces';
+import {
+  PERSONAL_SERVICE_PROMPT_REF,
+  SERVED_BY_PROSECUTOR_PROMPT_REF
+} from '../../../core/helpers';
 import { DraftResultComponent } from '../../draft-result/draft-result.component';
 import { ChildResultDefinitionsFormComponent } from '../child-result-definitions-form.component';
 import { DraftResultLineContainerComponent } from '../draft-result-line.container';
@@ -516,6 +525,44 @@ describe('DraftResultLineContainer', () => {
     });
   });
 
+  describe('summons approved result line', () => {
+    const getPromptChoice = (promptRef: string) =>
+      fixture.debugElement.query(By.css(`[data-test-id="${promptRef}"]`));
+    const isAsked = (promptRef: string) =>
+      getPromptChoice(promptRef).query(By.css('pdk-radio-group')) !== null;
+    const isAnsweredHidden = (promptRef: string) =>
+      getPromptChoice(promptRef).query(By.css('input[type=hidden]')) !== null;
+
+    const installSummons = async (forcedPromptValues?: ForcedPromptValues) => {
+      await draftResultBuilder.parseTextOptions({
+        applicationId: 'applicationId',
+        originalText: 'SA',
+        orderedDate: '2020-01-01'
+      });
+      fixture.componentInstance.forcedPromptValues = forcedPromptValues;
+      await installDraftResult(draftResultBuilder.draftResult);
+    };
+
+    it('should ask both questions when nothing is forced', async () => {
+      await installSummons();
+
+      expect(isAsked(PERSONAL_SERVICE_PROMPT_REF)).toBe(true);
+      expect(isAsked(SERVED_BY_PROSECUTOR_PROMPT_REF)).toBe(true);
+    });
+
+    it('should hide both questions for a bulk civil application', async () => {
+      await installSummons({
+        [PERSONAL_SERVICE_PROMPT_REF]: false,
+        [SERVED_BY_PROSECUTOR_PROMPT_REF]: true
+      });
+
+      expect(isAsked(PERSONAL_SERVICE_PROMPT_REF)).toBe(false);
+      expect(isAsked(SERVED_BY_PROSECUTOR_PROMPT_REF)).toBe(false);
+      expect(isAnsweredHidden(PERSONAL_SERVICE_PROMPT_REF)).toBe(true);
+      expect(isAnsweredHidden(SERVED_BY_PROSECUTOR_PROMPT_REF)).toBe(true);
+    });
+  });
+
   @Component({
     template: `
       <cpp-draft-result-line-container
@@ -526,6 +573,7 @@ describe('DraftResultLineContainer', () => {
         [isCourtApplicationFinalised]="isCourtApplicationFinalised"
         [isAmendmentAllowed]="isAmendmentAllowed"
         [amendApplicationPermission]="amendApplicationPermission"
+        [forcedPromptValues]="forcedPromptValues"
         (errors)="onErrors($event)"
       >
       </cpp-draft-result-line-container>
@@ -541,6 +589,7 @@ describe('DraftResultLineContainer', () => {
     @Input() amendApplicationPermission?: boolean;
     @Input() caseStatus?: string;
     ruleType: DraftResultRelation['ruleType'];
+    forcedPromptValues?: ForcedPromptValues;
     onErrors = jest.fn();
   }
 });
