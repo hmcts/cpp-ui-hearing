@@ -30,6 +30,7 @@ export type ResultsValidationFailedEvent = NotificationEvent<{
   errors?: Partial<ResultsValidationErrors>;
   warnings?: ValidationIssue[];
   processingTimeMs?: number;
+  bookingsToReplace?: string[];
 }>;
 
 export interface AffectedOffence {

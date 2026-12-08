@@ -649,7 +649,8 @@ describe('ShareResultEffects', () => {
           validationErrors: {
             errorMessages: ['A custody time limit result is required'],
             validationIssues: resultsValidationIssues
-          }
+          },
+          bookingsToReplace: []
         })
       });
 
@@ -657,6 +658,29 @@ describe('ShareResultEffects', () => {
 
       expect(effects.onError$).toBeObservable(expected$);
       expect(router.navigate).not.toHaveBeenCalled();
+    });
+
+    it('should pass on the bookings whose session must be replaced', () => {
+      const errorAction = ShareResultsActions.setShareDraftResultError({
+        action: ShareResultsActions.shareDraftResult(),
+        error: {
+          ...resultsValidationFailedNotification,
+          originalEvent: { ...resultsValidationFailedEvent, bookingsToReplace: ['bookingId'] }
+        }
+      });
+
+      actions$ = hot('        -a----', { a: errorAction });
+      const expected$ = cold('-b----', {
+        b: ShareResultsActions.shareDraftResultValidationFailed({
+          validationErrors: {
+            errorMessages: ['A custody time limit result is required'],
+            validationIssues: resultsValidationIssues
+          },
+          bookingsToReplace: ['bookingId']
+        })
+      });
+
+      expect(effects.onError$).toBeObservable(expected$);
     });
 
     it('should not surface the validation warnings from the results validation failed event', () => {
@@ -703,7 +727,8 @@ describe('ShareResultEffects', () => {
       actions$ = hot('        -a----', { a: errorAction });
       const expected$ = cold('-b----', {
         b: ShareResultsActions.shareDraftResultValidationFailed({
-          validationErrors: { errorMessages: [], validationIssues: [] }
+          validationErrors: { errorMessages: [], validationIssues: [] },
+          bookingsToReplace: []
         })
       });
 
