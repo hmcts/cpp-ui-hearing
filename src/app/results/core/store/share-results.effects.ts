@@ -331,13 +331,14 @@ export class ShareResultsEffects {
           'originalEvent' in error &&
           error.originalEvent._metadata?.name === RESULTS_VALIDATION_FAILED_PUBLIC_EVENT
         ) {
-          const { errors } = error.originalEvent as ResultsValidationFailedEvent;
+          const { errors, bookingsToReplace } = error.originalEvent as ResultsValidationFailedEvent;
           return of(
             ShareResultsActions.shareDraftResultValidationFailed({
               validationErrors: {
                 errorMessages: errors?.errorMessages || [],
                 validationIssues: errors?.validationIssues || []
-              }
+              },
+              bookingsToReplace: bookingsToReplace || []
             })
           );
         }

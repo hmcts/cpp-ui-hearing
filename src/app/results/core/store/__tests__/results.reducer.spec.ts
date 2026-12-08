@@ -39,6 +39,7 @@ describe('ResultsReducer', () => {
 
       expect(result).toMatchInlineSnapshot(`
         {
+          "bookingsToReplace": [],
           "draftResultError": null,
           "draftResultSaving": false,
           "hasHearingSlotsBookingError": false,
@@ -60,6 +61,7 @@ describe('ResultsReducer', () => {
 
       expect(result).toMatchInlineSnapshot(`
         {
+          "bookingsToReplace": [],
           "draftResult": {
             "hearingDay": "2020-01-01",
             "hearingId": "hearingId",
@@ -89,6 +91,7 @@ describe('ResultsReducer', () => {
 
       expect(result).toMatchInlineSnapshot(`
         {
+          "bookingsToReplace": [],
           "draftResultError": null,
           "draftResultSaving": false,
           "hasHearingSlotsBookingError": false,
@@ -110,6 +113,7 @@ describe('ResultsReducer', () => {
 
       expect(result).toMatchInlineSnapshot(`
         {
+          "bookingsToReplace": [],
           "draftResult": {
             "hearingDay": "2020-01-01",
             "hearingId": "hearingId",
@@ -142,6 +146,7 @@ describe('ResultsReducer', () => {
 
       expect(result).toMatchInlineSnapshot(`
         {
+          "bookingsToReplace": [],
           "draftResultError": {
             "action": {
               "draftResult": {
@@ -176,6 +181,7 @@ describe('ResultsReducer', () => {
 
       expect(result).toMatchInlineSnapshot(`
         {
+          "bookingsToReplace": [],
           "draftResultError": null,
           "draftResultSaving": false,
           "hasHearingSlotsBookingError": false,
@@ -217,6 +223,7 @@ describe('ResultsReducer', () => {
 
       expect(result).toMatchInlineSnapshot(`
         {
+          "bookingsToReplace": [],
           "draftResultError": null,
           "draftResultSaving": false,
           "hasHearingSlotsBookingError": false,
@@ -259,6 +266,7 @@ describe('ResultsReducer', () => {
 
       expect(result).toMatchInlineSnapshot(`
         {
+          "bookingsToReplace": [],
           "draftResultError": null,
           "draftResultSaving": false,
           "hasHearingSlotsBookingError": false,
@@ -311,22 +319,30 @@ describe('ResultsReducer', () => {
     it('should store the share results validation failure on state', () => {
       const result = reducer(
         { ...initialState, draftResult },
-        ShareResultsActions.shareDraftResultValidationFailed({ validationErrors })
+        ShareResultsActions.shareDraftResultValidationFailed({
+          validationErrors,
+          bookingsToReplace: ['bookingId']
+        })
       );
 
       expect(result.shareResultsValidationFailure).toEqual(validationErrors);
+      expect(result.bookingsToReplace).toEqual(['bookingId']);
       expect(result.draftResultSaving).toBe(false);
     });
 
     it('should clear a previously stored share results validation failure when the share is re-attempted', () => {
       const populated = reducer(
         { ...initialState, draftResult },
-        ShareResultsActions.shareDraftResultValidationFailed({ validationErrors })
+        ShareResultsActions.shareDraftResultValidationFailed({
+          validationErrors,
+          bookingsToReplace: ['bookingId']
+        })
       );
 
       const result = reducer(populated, ShareResultsActions.shareDraftResult());
 
       expect(result.shareResultsValidationFailure).toBeNull();
+      expect(result.bookingsToReplace).toEqual([]);
       expect(result.manageHearingError).toBeNull();
     });
   });

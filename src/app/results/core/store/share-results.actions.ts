@@ -19,7 +19,7 @@ const requestApprovalForAmendmentsSuccess = createAction('REQUEST_APPROVAL_FOR_A
 const shareDraftResult = createAction('SHARE_DRAFT_RESULT');
 const shareDraftResultValidationFailed = createAction(
   'SHARE_DRAFT_RESULT_VALIDATION_FAILED',
-  props<{ validationErrors: ResultsValidationErrors }>()
+  props<{ validationErrors: ResultsValidationErrors; bookingsToReplace: string[] }>()
 );
 const lockHearingForAmendments = createAction(
   'LOCK_HEARING_FOR_AMENDMENTS',
