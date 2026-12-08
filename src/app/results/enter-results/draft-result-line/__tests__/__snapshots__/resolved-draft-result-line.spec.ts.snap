@@ -14,7 +14,6 @@ exports[`ResolvedDraftResultLineComponent should render 1`] = `
   groupedWithResultDefinitionIds={[Function Array]}
   handleChildResultDefinitionSelected={[Function AsyncFunction]}
   hasAmendApplication="false"
-  needsAnotherSession="false"
   oneOf={[Function Array]}
   resultPromptsChange={[Function EventEmitter_]}
   showResultLineParser={[Function EventEmitter_]}

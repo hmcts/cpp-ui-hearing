@@ -19,7 +19,6 @@ export interface State {
   invalidResultLines: ResolvedDraftResultLine[] | null;
   resultsValidation: ResultsValidationResponse | null;
   shareResultsValidationFailure: ResultsValidationErrors | null;
-  bookingsToReplace: string[];
   hasHearingSlotsBookingError: boolean;
   sessionBookedNotification: boolean;
 }
@@ -32,7 +31,6 @@ export const initialState: State = {
   invalidResultLines: null,
   resultsValidation: null,
   shareResultsValidationFailure: null,
-  bookingsToReplace: [],
   hasHearingSlotsBookingError: false,
   sessionBookedNotification: false
 };
@@ -99,18 +97,13 @@ export const results = createReducer(
   on(ShareResultsActions.shareDraftResult, state => ({
     ...state,
     manageHearingError: null as State['manageHearingError'],
-    shareResultsValidationFailure: null as State['shareResultsValidationFailure'],
-    bookingsToReplace: [] as State['bookingsToReplace']
+    shareResultsValidationFailure: null as State['shareResultsValidationFailure']
   })),
-  on(
-    ShareResultsActions.shareDraftResultValidationFailed,
-    (state, { validationErrors, bookingsToReplace }) => ({
-      ...state,
-      shareResultsValidationFailure: validationErrors,
-      bookingsToReplace,
-      draftResultSaving: false
-    })
-  ),
+  on(ShareResultsActions.shareDraftResultValidationFailed, (state, { validationErrors }) => ({
+    ...state,
+    shareResultsValidationFailure: validationErrors,
+    draftResultSaving: false
+  })),
   on(DraftResultActions.setDraftResultLineErrors, (state, { invalidResultLines }) => ({
     ...state,
     invalidResultLines,

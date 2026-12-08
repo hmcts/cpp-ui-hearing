@@ -67,8 +67,7 @@ export interface AddChildValue {
     <cpp-result-prompts-summary
       [resultPrompts]="resultLine.resultPrompts"
     ></cpp-result-prompts-summary>
-    } @if ((draftStatus === 'DRAFT' || needsAnotherSession) && resultLine.promptChoices.length > 0)
-    {
+    } @if (draftStatus === 'DRAFT' && resultLine.promptChoices.length > 0) {
     <cpp-draft-result-line-body
       [resultLine]="resultLine"
       [required]="!belongsToOptionalBranch"
@@ -143,7 +142,6 @@ export class ResolvedDraftResultLineComponent implements OnChanges {
   @Input() amendApplicationPermission: boolean;
   @Input() canAllocateRelatedHearing: boolean;
   @Input() caseStatus: string;
-  @Input() needsAnotherSession = false;
   @Output() addChild = new EventEmitter<AddChildValue>();
   @Output() amend = new EventEmitter<{
     amendmentReason: AmendmentReason;

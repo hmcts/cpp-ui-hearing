@@ -1,5 +1,4 @@
-import { HearingDetail, HearingLockState } from '../../../../core';
-import { ResolvedDraftResultLine } from '../../../results.interfaces';
+import { HearingDetail } from '../../../../core';
 import {
   ResultsValidationErrors,
   ResultsValidationResponse,
@@ -16,7 +15,6 @@ import {
   getResultsValidationErrors,
   getResultsValidationSummaryErrors,
   getResultsValidationWarnings,
-  getDraftResultLineNeedsAnotherSession,
   getShareResultsValidationFailure,
   ResultsState
 } from '..';
@@ -104,33 +102,6 @@ describe('Results validation selectors', () => {
 
     it('should return null when no share validation failure is stored', () => {
       expect(getShareResultsValidationFailure(buildShareFailureState(null))).toBeNull();
-    });
-  });
-
-  describe('getDraftResultLineNeedsAnotherSession', () => {
-    const resultLine = {
-      resultLineId: 'resultLineId',
-      resultDefinitionId: 'resultDefinitionId',
-      resultPrompts: [{ promptRef: 'bookingReference', value: 'bookingId' }]
-    } as unknown as ResolvedDraftResultLine;
-    const needsAnotherSession = getDraftResultLineNeedsAnotherSession('resultLineId');
-
-    it('should be true for a line of an approved amendment whose booking must be replaced', () => {
-      expect(
-        needsAnotherSession.projector(HearingLockState.VALIDATED, ['bookingId'], resultLine)
-      ).toBe(true);
-    });
-
-    it('should be false for a line whose booking is not to be replaced', () => {
-      expect(
-        needsAnotherSession.projector(HearingLockState.VALIDATED, ['otherBookingId'], resultLine)
-      ).toBe(false);
-    });
-
-    it('should be false when the hearing is not an approved amendment', () => {
-      expect(
-        needsAnotherSession.projector(HearingLockState.SHARED, ['bookingId'], resultLine)
-      ).toBe(false);
     });
   });
 

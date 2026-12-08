@@ -45,7 +45,6 @@ import { UnresolvedDraftResultLineComponent } from './unresolved-draft-result-li
         [amendApplicationPermission]="amendApplicationPermission"
         [caseStatus]="caseStatus"
         [canAllocateRelatedHearing]="canAllocateRelatedHearing"
-        [needsAnotherSession]="needsAnotherSession"
         (addChild)="addChild.emit($event)"
         (amend)="amend.emit($event)"
         (conditionalMandatoryValue)="conditionalMandatoryValue.emit($event)"
@@ -82,7 +81,6 @@ export class DraftResultLineComponent {
   @Input() prosecutorToBeNotified?: PromptEntry[];
   @Input() isExParteCase?: boolean;
   @Input() canAllocateRelatedHearing: boolean;
-  @Input() needsAnotherSession = false;
   @Input() isCourtApplicationFinalised?: boolean;
   @Input() isAmendmentAllowed?: boolean;
   @Input() amendApplicationPermission: boolean;

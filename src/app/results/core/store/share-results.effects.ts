@@ -1,9 +1,9 @@
 import { Injectable } from '@angular/core';
 import { Router } from '@angular/router';
-import { getUserDetails } from '@cpp/users-groups';
+import { getUserDetails, UserDetails } from '@cpp/users-groups';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
 import { select, Store } from '@ngrx/store';
-import { concat, forkJoin, from, merge, of, throwError } from 'rxjs';
+import { combineLatest, concat, forkJoin, from, merge, of, throwError } from 'rxjs';
 import {
   catchError,
   filter,
@@ -20,10 +20,12 @@ import {
   CompletedApiRequest,
   currentHearingIsBoxHearing,
   getCurrentHearing,
+  getCurrentHearingAmendedByUserDetails,
   getFirstSharedDate,
   getHearingStateDetails,
   HearingLockState,
   HearingService,
+  LoadAmendingUserDetailsAction,
   LoadHearingDetailAction,
   LoadHearingDetailSuccessAction,
   MANAGE_RESULTS_FAILED_PUBLIC_EVENT,
@@ -331,14 +333,31 @@ export class ShareResultsEffects {
           'originalEvent' in error &&
           error.originalEvent._metadata?.name === RESULTS_VALIDATION_FAILED_PUBLIC_EVENT
         ) {
-          const { errors, bookingsToReplace } = error.originalEvent as ResultsValidationFailedEvent;
-          return of(
-            ShareResultsActions.shareDraftResultValidationFailed({
-              validationErrors: {
-                errorMessages: errors?.errorMessages || [],
-                validationIssues: errors?.validationIssues || []
-              },
-              bookingsToReplace: bookingsToReplace || []
+          const { errors, bookingsToReplace, hearingState, amendedByUserId } =
+            error.originalEvent as ResultsValidationFailedEvent;
+          const validationFailed = ShareResultsActions.shareDraftResultValidationFailed({
+            validationErrors: {
+              errorMessages: errors?.errorMessages || [],
+              validationIssues: errors?.validationIssues || []
+            },
+            bookingsToReplace: bookingsToReplace || []
+          });
+          if (!hearingState) {
+            return of(validationFailed);
+          }
+          return combineLatest([
+            this.store.pipe(select(getUserDetails)),
+            this.store.pipe(select(getCurrentHearingAmendedByUserDetails))
+          ]).pipe(
+            take(1),
+            mergeMap(users => {
+              const known = users.find(user => user?.userId === amendedByUserId);
+              const amendedByUser = known || ({ userId: amendedByUserId } as UserDetails);
+              return from([
+                setHearingState({ hearingState, amendedByUser }),
+                ...(known ? [] : [new LoadAmendingUserDetailsAction(amendedByUserId)]),
+                validationFailed
+              ]);
             })
           );
         }
