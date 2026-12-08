@@ -15,6 +15,8 @@ import {
   HearingDetailResponse,
   HearingLockState,
   HearingService,
+  LoadAmendingUserDetailsAction,
+  LoadAmendingUserDetailsSuccessAction,
   LoadHearingDetailSuccessAction,
   PendingApiRequest,
   reducers,
@@ -658,6 +660,95 @@ describe('ShareResultEffects', () => {
 
       expect(effects.onError$).toBeObservable(expected$);
       expect(router.navigate).not.toHaveBeenCalled();
+    });
+
+    it('should unlock the screen when the refused share reopened an approved amendment', () => {
+      const errorAction = ShareResultsActions.setShareDraftResultError({
+        action: ShareResultsActions.shareDraftResult(),
+        error: {
+          ...resultsValidationFailedNotification,
+          originalEvent: {
+            ...resultsValidationFailedEvent,
+            bookingsToReplace: ['bookingId'],
+            hearingState: HearingLockState.SHARED_AMEND_LOCKED_USER_ERROR,
+            amendedByUserId: 'userId'
+          } as ResultsValidationFailedEvent
+        }
+      });
+
+      actions$ = hot('        -a----', { a: errorAction });
+      const expected$ = cold('-(bc)-', {
+        b: setHearingState({
+          hearingState: HearingLockState.SHARED_AMEND_LOCKED_USER_ERROR,
+          amendedByUser: userDetails
+        }),
+        c: ShareResultsActions.shareDraftResultValidationFailed({
+          validationErrors: {
+            errorMessages: ['A custody time limit result is required'],
+            validationIssues: resultsValidationIssues
+          },
+          bookingsToReplace: ['bookingId']
+        })
+      });
+
+      expect(effects.onError$).toBeObservable(expected$);
+    });
+
+    describe('when the refused share reopened the amendment for another user', () => {
+      const amender = {
+        userId: 'amenderId',
+        firstName: 'Erica',
+        lastName: 'Wilson'
+      } as UserDetails;
+      const reopenedForAmender = () =>
+        ShareResultsActions.setShareDraftResultError({
+          action: ShareResultsActions.shareDraftResult(),
+          error: {
+            ...resultsValidationFailedNotification,
+            originalEvent: {
+              ...resultsValidationFailedEvent,
+              bookingsToReplace: ['bookingId'],
+              hearingState: HearingLockState.SHARED_AMEND_LOCKED_USER_ERROR,
+              amendedByUserId: amender.userId
+            } as ResultsValidationFailedEvent
+          }
+        });
+      const validationFailed = ShareResultsActions.shareDraftResultValidationFailed({
+        validationErrors: {
+          errorMessages: ['A custody time limit result is required'],
+          validationIssues: resultsValidationIssues
+        },
+        bookingsToReplace: ['bookingId']
+      });
+
+      it('should name the amender from the details already loaded with the hearing', () => {
+        TestBed.inject(Store).dispatch(new LoadAmendingUserDetailsSuccessAction(amender));
+
+        actions$ = hot('        -a----', { a: reopenedForAmender() });
+        const expected$ = cold('-(bc)-', {
+          b: setHearingState({
+            hearingState: HearingLockState.SHARED_AMEND_LOCKED_USER_ERROR,
+            amendedByUser: amender
+          }),
+          c: validationFailed
+        });
+
+        expect(effects.onError$).toBeObservable(expected$);
+      });
+
+      it("should load the amender's details when they are not known yet", () => {
+        actions$ = hot('        -a----', { a: reopenedForAmender() });
+        const expected$ = cold('-(bcd)-', {
+          b: setHearingState({
+            hearingState: HearingLockState.SHARED_AMEND_LOCKED_USER_ERROR,
+            amendedByUser: { userId: amender.userId } as UserDetails
+          }),
+          c: new LoadAmendingUserDetailsAction(amender.userId),
+          d: validationFailed
+        });
+
+        expect(effects.onError$).toBeObservable(expected$);
+      });
     });
 
     it('should pass on the bookings whose session must be replaced', () => {

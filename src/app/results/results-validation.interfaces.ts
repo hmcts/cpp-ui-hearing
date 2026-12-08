@@ -1,6 +1,6 @@
 import { NotificationEvent } from '@cpp/core';
 import { JurisdictionType } from '../core/model/hearing-detail';
-import { Offence } from '../core';
+import { HearingLockState, Offence } from '../core';
 
 export interface ResultsValidationErrors {
   errorMessages: string[];
@@ -31,6 +31,8 @@ export type ResultsValidationFailedEvent = NotificationEvent<{
   warnings?: ValidationIssue[];
   processingTimeMs?: number;
   bookingsToReplace?: string[];
+  hearingState?: HearingLockState;
+  amendedByUserId?: string;
 }>;
 
 export interface AffectedOffence {
