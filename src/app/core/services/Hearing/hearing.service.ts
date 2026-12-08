@@ -526,7 +526,8 @@ export class HearingService {
     return this.api.commandSync({
       url: `/hearing-command-api/command/api/rest/hearing/hearings/${hearingId}`,
       requestType: 'application/vnd.hearing.add-defence-counsel+json',
-      successEvent: 'public.hearing.defence-counsel-added',
+      // CAD-2010: the check-in may be recorded as defence, applicant or respondent counsel
+      successEvent: 'public.hearing.counsel-check-in-recorded',
       errorEvent: 'public.hearing.defence-counsel-change-ignored',
       body: {
         defenceCounsel: body,
@@ -539,7 +540,7 @@ export class HearingService {
     return this.api.commandSync({
       url: `/hearing-command-api/command/api/rest/hearing/hearings/${hearingId}`,
       requestType: 'application/vnd.hearing.add-prosecution-counsel+json',
-      successEvent: 'public.hearing.prosecution-counsel-added',
+      successEvent: 'public.hearing.counsel-check-in-recorded',
       errorEvent: 'public.hearing.prosecution-counsel-change-ignored',
       body: { prosecutionCounsel: body }
     });
