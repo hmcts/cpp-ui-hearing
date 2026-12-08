@@ -17,7 +17,8 @@ import {
 import {
   getHearingLockStateByAmendmentReason,
   getCurrentHearingState,
-  getCurrentHearingDefendants
+  getCurrentHearingDefendants,
+  getElectronicMonitoringOffences
 } from '../../../core/selectors/hearing';
 import { getCurrentHearing } from '../../../core';
 import { DraftResultBuilderService } from '../services/draft-result-builder.service';
@@ -59,6 +60,12 @@ export class DraftResultEffects {
   private hearingState$ = this.store.pipe(select(getCurrentHearingState));
   private hearing$ = this.store.pipe(select(getCurrentHearing));
   private defendants$ = this.store.pipe(select(getCurrentHearingDefendants));
+  // Same EM-flagged offence set as the Enter Results EM panel: emStatus true and set before the
+  // selected hearing day. Sent to the results validator as hasActiveElectronicMonitoring (DR-EMON-017).
+  private electronicMonitoringOffenceIds$ = this.store.pipe(
+    select(getElectronicMonitoringOffences),
+    map(offences => (offences || []).map(offence => offence.id))
+  );
   private hasResultingAssistant$ = this.store.pipe(select(hasResultingAssistant));
 
   // All actions that update the draft result are handled in a single-threaded
@@ -315,10 +322,20 @@ export class DraftResultEffects {
   validate$ = createEffect(() =>
     this.actions$.pipe(
       ofType(ResultsValidationActions.validateResults),
-      withLatestFrom(this.draftResult$, this.hearing$, this.defendants$),
+      withLatestFrom(
+        this.draftResult$,
+        this.hearing$,
+        this.defendants$,
+        this.electronicMonitoringOffenceIds$
+      ),
       filter(([, draftResult]) => !!draftResult),
-      switchMap(([action, draftResult, hearing, defendants]) => {
-        const request = buildResultsValidationRequest(draftResult, hearing, defendants);
+      switchMap(([action, draftResult, hearing, defendants, electronicMonitoringOffenceIds]) => {
+        const request = buildResultsValidationRequest(
+          draftResult,
+          hearing,
+          defendants,
+          electronicMonitoringOffenceIds
+        );
         return this.resultsValidationService.validate(request).pipe(
           tap(response => {
             if (action.navigateOnSuccess && response.isValid) {

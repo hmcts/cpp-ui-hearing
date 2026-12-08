@@ -20,6 +20,14 @@ import { ResultsValidationActions } from '../results-validation.actions';
 import { ResultsValidationResponse } from '../../../results-validation.interfaces';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { hasResultingAssistant } from '../../../../core/selectors/user-groups';
+import {
+  getCurrentHearingDefendants,
+  getElectronicMonitoringOffences
+} from '../../../../core/selectors/hearing';
+import { HearingDetail } from '../../../../core/model/hearing-detail';
+import { HearingPersonDetails } from '../../../../core/model/hearing-person-details';
+import { Offence } from '../../../../core/model/offence';
+import { buildResultsValidationRequest } from '../../helpers/results-validation';
 
 jest.mock('../../services/draft-result-builder.service');
 jest.mock('../../services/results.service');
@@ -721,5 +729,77 @@ describe('DraftResultEffects validateOnDraftResultLoad$ (hasResultingAssistant e
 
     actions$ = hot('-a---', { a: requestAction });
     expect(effects.validateOnDraftResultLoad$).toBeObservable(cold('-b---', { b: expectedAction }));
+  });
+});
+
+describe('DraftResultEffects validate$ (electronic monitoring)', () => {
+  let actions$: Observable<Action>;
+  let effects: DraftResultEffects;
+  let store: MockStore;
+  let resultsValidationService: ResultsValidationService;
+  const draftResult = createDraftResult();
+  const hearing = { id: 'hearingId' } as HearingDetail;
+  const defendants: HearingPersonDetails[] = [];
+  const validResponse: ResultsValidationResponse = {
+    validationId: 'v1',
+    timestamp: '2024-01-01T00:00:00Z',
+    mode: 'STRICT',
+    rulesEvaluated: [],
+    isValid: true,
+    errors: { errorMessages: [], validationIssues: [] },
+    warnings: [],
+    processingTimeMs: 10
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideMockStore({
+          initialState: {
+            results: { draftResult },
+            hearings: { current: { hearing } }
+          }
+        }),
+        provideRouter([]),
+        DraftResultEffects,
+        DraftResultBuilderService,
+        ResultsService,
+        ReusableInfoService,
+        ResultsValidationService,
+        {
+          provide: Router,
+          useValue: { navigate: jest.fn(), navigateByUrl: jest.fn() }
+        },
+        provideMockActions(() => actions$)
+      ]
+    });
+    store = TestBed.inject(MockStore);
+    store.overrideSelector(getCurrentHearingDefendants, defendants);
+    store.overrideSelector(getElectronicMonitoringOffences, [
+      { id: 'emOffenceId1' } as Offence,
+      { id: 'emOffenceId2' } as Offence
+    ]);
+    resultsValidationService = TestBed.inject(ResultsValidationService);
+    effects = TestBed.inject(DraftResultEffects);
+  });
+
+  it('should pass the ids of EM-flagged offences to the validation request builder', () => {
+    const requestAction = ResultsValidationActions.validateResults({ navigateOnSuccess: false });
+
+    actions$ = hot('        -a----', { a: requestAction });
+    const response$ = cold(' -(r|)', { r: validResponse });
+    resultsValidationService.validate = jest.fn(() => response$);
+
+    expect(effects.validate$).toBeObservable(
+      cold('--b---', {
+        b: ResultsValidationActions.validateResultsSuccess({ response: validResponse })
+      })
+    );
+    expect(buildResultsValidationRequest).toHaveBeenCalledWith(draftResult, hearing, defendants, [
+      'emOffenceId1',
+      'emOffenceId2'
+    ]);
   });
 });

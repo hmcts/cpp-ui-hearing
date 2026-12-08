@@ -61,7 +61,8 @@ export const buildShareValidationErrorSummary = (
 export const buildResultsValidationRequest = (
   draftResult: DraftResult,
   hearing: HearingDetail,
-  defendants: HearingPersonDetails[]
+  defendants: HearingPersonDetails[],
+  electronicMonitoringOffenceIds: string[] = []
 ): ResultsValidation => {
   return {
     hearingId: draftResult.hearingId,
@@ -69,7 +70,7 @@ export const buildResultsValidationRequest = (
     courtType: hearing.jurisdictionType,
     resultLines: buildResultLines(draftResult),
     defendants: buildDefendants(defendants),
-    offences: buildOffences(hearing)
+    offences: buildOffences(hearing, new Set(electronicMonitoringOffenceIds))
   };
 };
 
@@ -182,7 +183,10 @@ const buildCaseOffences = (
   }, []);
 };
 
-const buildOffences = (hearing: HearingDetail): ResultsValidationOffence[] => {
+const buildOffences = (
+  hearing: HearingDetail,
+  electronicMonitoringOffenceIds: Set<string>
+): ResultsValidationOffence[] => {
   const uniqueOffences = new Set<string>();
   const applicationOffences: OffenceWithCaseAndDefendant[] = buildApplicationOffences(
     hearing.courtApplications || []
@@ -206,6 +210,7 @@ const buildOffences = (hearing: HearingDetail): ResultsValidationOffence[] => {
         offenceId: offence.id,
         offenceCode: offence.offenceCode,
         offenceTitle: offence.offenceTitle,
+        hasActiveElectronicMonitoring: electronicMonitoringOffenceIds.has(offence.id),
         orderIndex: offence.orderIndex,
         caseUrn,
         hasExistingCtlRecord: !!offence.custodyTimeLimit,
