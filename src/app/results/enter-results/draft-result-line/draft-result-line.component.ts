@@ -7,7 +7,8 @@ import {
   DraftResultRelation,
   ResolvedDraftResultLine,
   UnresolvedDraftResultLine,
-  PromptEntry
+  PromptEntry,
+  ForcedPromptValues
 } from '../../results.interfaces';
 import {
   AddChildValue,
@@ -39,7 +40,7 @@ import { UnresolvedDraftResultLineComponent } from './unresolved-draft-result-li
         [isApplication]="isApplication"
         [hasHmctsOrganisation]="hasHmctsOrganisation"
         [prosecutorToBeNotified]="prosecutorToBeNotified"
-        [isExParteCase]="isExParteCase"
+        [forcedPromptValues]="forcedPromptValues"
         [isCourtApplicationFinalised]="isCourtApplicationFinalised"
         [isAmendmentAllowed]="isAmendmentAllowed"
         [amendApplicationPermission]="amendApplicationPermission"
@@ -79,7 +80,7 @@ export class DraftResultLineComponent {
   @Input() isApplication?: boolean;
   @Input() hasHmctsOrganisation?: boolean;
   @Input() prosecutorToBeNotified?: PromptEntry[];
-  @Input() isExParteCase?: boolean;
+  @Input() forcedPromptValues?: ForcedPromptValues;
   @Input() canAllocateRelatedHearing: boolean;
   @Input() isCourtApplicationFinalised?: boolean;
   @Input() isAmendmentAllowed?: boolean;

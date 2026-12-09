@@ -20,9 +20,14 @@ import {
 } from '@cpp/pdk';
 import { SummonsTemplateType } from '@cpp/reference-data';
 import { AmendmentReason, CourtApplication } from '../../../core';
-import { getSortedRelations } from '../../core/helpers';
+import { getForcedPromptValuesForApplication, getSortedRelations } from '../../core/helpers';
 import { AmendmentService } from '../../common/services/amendment.service';
-import { DraftResultRelation, DraftStatus, PromptEntry } from '../../results.interfaces';
+import {
+  DraftResultRelation,
+  DraftStatus,
+  ForcedPromptValues,
+  PromptEntry
+} from '../../results.interfaces';
 import { DraftResultParserComponent } from './draft-result-parser.component';
 import { DraftResultLineContainerComponent } from '../draft-result-line/draft-result-line.container';
 import { CPPDatePipe } from '../../../shared/pipes/cpp-date.pipe';
@@ -84,7 +89,7 @@ interface ParseApplicationTextOptions {
         [ruleType]="relation.ruleType"
         [hasHmctsOrganisation]="hasHmctsOrganisation"
         [prosecutorToBeNotified]="prosecutorToBeNotified"
-        [isExParteCase]="isExParteCase"
+        [forcedPromptValues]="forcedPromptValues"
         [canAllocateRelatedHearing]="canAllocateRelatedHearing"
         [isCourtApplicationFinalised]="courtApplicationFinalised"
         [isAmendmentAllowed]="applicationAmendAllowed"
@@ -151,7 +156,6 @@ export class DraftResultApplicationComponent implements OnChanges {
   }
   @Input() hasHmctsOrganisation: boolean;
   @Input() prosecutorToBeNotified: PromptEntry[];
-  @Input() isExParteCase: boolean;
   @Input() canAllocateRelatedHearing: boolean;
   @Input() amendApplicationPermission: boolean;
   @Input() caseStatus: string;
@@ -253,5 +257,9 @@ export class DraftResultApplicationComponent implements OnChanges {
 
   get applicationAmendAllowed() {
     return this.application && this.application?.amendmentAllowed;
+  }
+
+  get forcedPromptValues(): ForcedPromptValues {
+    return getForcedPromptValuesForApplication(this.application);
   }
 }

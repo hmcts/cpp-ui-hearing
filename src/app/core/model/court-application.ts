@@ -57,6 +57,7 @@ export interface CourtApplication {
   modeOfTrial?: string;
   allocationDecision?: AllocationDecision;
   isGroupCaseApplication?: boolean;
+  courtCivilApplication?: { isCivil?: boolean };
   amendmentAllowed?: boolean;
 }
 

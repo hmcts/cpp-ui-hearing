@@ -18,6 +18,7 @@ import {
 } from '../../../core/testing';
 import {
   DraftResultPrompt,
+  ForcedPromptValues,
   NameAddressPromptChoice,
   OneOfPromptChoice,
   PromptChoice,
@@ -572,74 +573,162 @@ describe('ResultPromptsForm', () => {
     }));
   });
 
-  describe('BOOLEAN prompt – ex-parte civil case (thisSummonsWillBeServedByAProsecutor)', () => {
+  describe('BOOLEAN prompt – forced prompt values', () => {
     const SERVED_BY_PROSECUTOR = {
       ...getPromptChoiceForType('BOOLEAN'),
       promptRef: 'thisSummonsWillBeServedByAProsecutor',
       required: true
     };
+    const PERSONAL_SERVICE = {
+      ...getPromptChoiceForType('BOOLEAN'),
+      promptRef: 'tHISSUMMONSISFORPERSONALSERVICE',
+      label: 'THIS SUMMONS IS FOR PERSONAL SERVICE',
+      required: true
+    };
+    const EX_PARTE = { thisSummonsWillBeServedByAProsecutor: true };
+    const BULK = {
+      tHISSUMMONSISFORPERSONALSERVICE: false,
+      thisSummonsWillBeServedByAProsecutor: true
+    };
 
-    beforeEach(() => {
-      fixture.componentInstance.promptChoices = [SERVED_BY_PROSECUTOR];
+    const radios = () => fixture.debugElement.queryAll(By.css('pdk-radio-group'));
+    const hiddenInputs = () => fixture.debugElement.queryAll(By.css('input[type=hidden]'));
+
+    describe('when nothing is forced', () => {
+      beforeEach(() => {
+        fixture.componentInstance.promptChoices = [PERSONAL_SERVICE, SERVED_BY_PROSECUTOR];
+      });
+
+      it('should ask both questions when no forced values are given', fakeAsync(() => {
+        fixture.detectChanges();
+        tick();
+        expect(radios().length).toBe(2);
+        expect(hiddenInputs().length).toBe(0);
+      }));
+
+      it('should ask both questions when the forced values are empty', fakeAsync(() => {
+        fixture.componentInstance.forcedPromptValues = {};
+        fixture.detectChanges();
+        tick();
+        expect(radios().length).toBe(2);
+        expect(hiddenInputs().length).toBe(0);
+      }));
     });
 
-    it('should render radio group when isExParteCase is false', fakeAsync(() => {
-      fixture.componentInstance.isExParteCase = false;
-      fixture.detectChanges();
-      tick();
-      expect(fixture.debugElement.query(By.css('pdk-radio-group'))).not.toBeNull();
-      expect(fixture.debugElement.query(By.css('input[type=hidden]'))).toBeNull();
-    }));
+    describe('when the application is an ex-parte civil application', () => {
+      beforeEach(() => {
+        fixture.componentInstance.promptChoices = [SERVED_BY_PROSECUTOR];
+      });
 
-    it('should render radio group when isExParteCase is undefined', fakeAsync(() => {
-      fixture.componentInstance.isExParteCase = undefined;
-      fixture.detectChanges();
-      tick();
-      expect(fixture.debugElement.query(By.css('pdk-radio-group'))).not.toBeNull();
-      expect(fixture.debugElement.query(By.css('input[type=hidden]'))).toBeNull();
-    }));
+      it('should hide radio group and render a hidden input', fakeAsync(() => {
+        fixture.componentInstance.forcedPromptValues = EX_PARTE;
+        fixture.detectChanges();
+        tick();
+        expect(radios().length).toBe(0);
+        expect(hiddenInputs().length).toBe(1);
+      }));
 
-    it('should hide radio group and render a hidden input when isExParteCase is true', fakeAsync(() => {
-      fixture.componentInstance.isExParteCase = true;
-      fixture.detectChanges();
-      tick();
-      expect(fixture.debugElement.query(By.css('pdk-radio-group'))).toBeNull();
-      expect(fixture.debugElement.query(By.css('input[type=hidden]'))).not.toBeNull();
-    }));
+      it('should default the form value to true without user interaction', fakeAsync(() => {
+        fixture.componentInstance.forcedPromptValues = EX_PARTE;
+        fixture.detectChanges();
+        tick();
+        expect(getFormValues()).toEqual({ thisSummonsWillBeServedByAProsecutor: true });
+      }));
 
-    it('should default the form value to true without user interaction when isExParteCase is true', fakeAsync(() => {
-      fixture.componentInstance.isExParteCase = true;
-      fixture.detectChanges();
-      tick();
-      expect(getFormValues()).toEqual({ thisSummonsWillBeServedByAProsecutor: true });
-    }));
+      it('should submit the prompt with value true', fakeAsync(() => {
+        fixture.componentInstance.forcedPromptValues = EX_PARTE;
+        fixture.detectChanges();
+        tick();
+        submitForm();
+        expect(fixture.componentInstance.handleFormSubmit).toHaveBeenCalledWith(
+          expect.arrayContaining([
+            expect.objectContaining({
+              promptRef: 'thisSummonsWillBeServedByAProsecutor',
+              type: 'BOOLEAN',
+              value: true
+            })
+          ])
+        );
+      }));
 
-    it('should submit the prompt with value true when isExParteCase is true', fakeAsync(() => {
-      fixture.componentInstance.isExParteCase = true;
-      fixture.detectChanges();
-      tick();
-      submitForm();
-      expect(fixture.componentInstance.handleFormSubmit).toHaveBeenCalledWith(
-        expect.arrayContaining([
-          expect.objectContaining({
-            promptRef: 'thisSummonsWillBeServedByAProsecutor',
+      it('should still render radio group for a different boolean prompt', fakeAsync(() => {
+        fixture.componentInstance.promptChoices = [
+          { ...getPromptChoiceForType('BOOLEAN'), required: true }
+        ];
+        fixture.componentInstance.forcedPromptValues = EX_PARTE;
+        fixture.detectChanges();
+        tick();
+        expect(radios().length).toBe(1);
+        expect(hiddenInputs().length).toBe(0);
+      }));
+
+      it('should still ask personal service', fakeAsync(() => {
+        fixture.componentInstance.promptChoices = [PERSONAL_SERVICE, SERVED_BY_PROSECUTOR];
+        fixture.componentInstance.forcedPromptValues = EX_PARTE;
+        fixture.detectChanges();
+        tick();
+        expect(radios().length).toBe(1);
+        expect(hiddenInputs().length).toBe(1);
+      }));
+    });
+
+    describe('when the application is a bulk civil application', () => {
+      beforeEach(() => {
+        fixture.componentInstance.promptChoices = [PERSONAL_SERVICE, SERVED_BY_PROSECUTOR];
+        fixture.componentInstance.forcedPromptValues = BULK;
+      });
+
+      it('should hide both questions', fakeAsync(() => {
+        fixture.detectChanges();
+        tick();
+        expect(radios().length).toBe(0);
+        expect(hiddenInputs().length).toBe(2);
+      }));
+
+      it('should default personal service to No and served by a Prosecutor to Yes', fakeAsync(() => {
+        fixture.detectChanges();
+        tick();
+        expect(getFormValues()).toEqual({
+          tHISSUMMONSISFORPERSONALSERVICE: false,
+          thisSummonsWillBeServedByAProsecutor: true
+        });
+      }));
+
+      it('should submit both prompts with the forced values', fakeAsync(() => {
+        fixture.detectChanges();
+        tick();
+        submitForm();
+        expect(fixture.componentInstance.handleFormSubmit).toHaveBeenCalledWith(
+          expect.arrayContaining([
+            expect.objectContaining({
+              promptRef: 'tHISSUMMONSISFORPERSONALSERVICE',
+              type: 'BOOLEAN',
+              value: false
+            }),
+            expect.objectContaining({
+              promptRef: 'thisSummonsWillBeServedByAProsecutor',
+              type: 'BOOLEAN',
+              value: true
+            })
+          ])
+        );
+      }));
+
+      it('should replace a previously saved answer with the forced value', fakeAsync(() => {
+        fixture.componentInstance.resultPrompts = [
+          {
+            promptRef: 'tHISSUMMONSISFORPERSONALSERVICE',
             type: 'BOOLEAN',
             value: true
-          })
-        ])
-      );
-    }));
-
-    it('should still render radio group for a different boolean prompt when isExParteCase is true', fakeAsync(() => {
-      fixture.componentInstance.promptChoices = [
-        { ...getPromptChoiceForType('BOOLEAN'), required: true }
-      ];
-      fixture.componentInstance.isExParteCase = true;
-      fixture.detectChanges();
-      tick();
-      expect(fixture.debugElement.query(By.css('pdk-radio-group'))).not.toBeNull();
-      expect(fixture.debugElement.query(By.css('input[type=hidden]'))).toBeNull();
-    }));
+          } as DraftResultPrompt
+        ];
+        fixture.detectChanges();
+        tick();
+        expect(getFormValues()).toEqual(
+          expect.objectContaining({ tHISSUMMONSISFORPERSONALSERVICE: false })
+        );
+      }));
+    });
   });
 
   describe('CURR prompt', () => {
@@ -2442,7 +2531,7 @@ describe('ResultPromptsForm', () => {
       [hasHmctsOrganisation]="hasHmctsOrganisation"
       [prosecutorToBeNotified]="prosecutorToBeNotified"
       [shortCode]="shortCode"
-      [isExParteCase]="isExParteCase"
+      [forcedPromptValues]="forcedPromptValues"
       (formSubmit)="handleFormSubmit($event)"
       (errors)="handleErrors($event)"
     ></cpp-result-prompts-form>
@@ -2455,7 +2544,7 @@ class ResultPromptFormTestComponent {
   shortCode?: string;
   hasHmctsOrganisation?: boolean;
   prosecutorToBeNotified?: PromptEntry[];
-  isExParteCase?: boolean;
+  forcedPromptValues?: ForcedPromptValues;
   handleFormSubmit = jest.fn();
   handleErrors = jest.fn();
 }

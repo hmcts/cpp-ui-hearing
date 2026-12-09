@@ -24,6 +24,7 @@ import {
   DraftResultPrompt,
   DraftResultRelation,
   DraftStatus,
+  ForcedPromptValues,
   ParseChildOptions,
   PromptEntry,
   ResolvedDraftResultLine,
@@ -47,7 +48,7 @@ import { AsyncPipe } from '@angular/common';
       [isApplication]="isApplication"
       [hasHmctsOrganisation]="hasHmctsOrganisation"
       [prosecutorToBeNotified]="prosecutorToBeNotified"
-      [isExParteCase]="isExParteCase"
+      [forcedPromptValues]="forcedPromptValues"
       [isCourtApplicationFinalised]="isCourtApplicationFinalised"
       [isAmendmentAllowed]="isAmendmentAllowed"
       [amendApplicationPermission]="amendApplicationPermission"
@@ -74,7 +75,7 @@ export class DraftResultLineContainerComponent {
   @Input() isApplication?: boolean;
   @Input() hasHmctsOrganisation?: boolean;
   @Input() prosecutorToBeNotified?: PromptEntry[];
-  @Input() isExParteCase?: boolean;
+  @Input() forcedPromptValues?: ForcedPromptValues;
   @Input() isCourtApplicationFinalised?: boolean;
   @Input() canAllocateRelatedHearing: boolean;
   @Input() isAmendmentAllowed?: boolean;

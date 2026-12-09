@@ -260,17 +260,6 @@ export const getProsecutortobenotified = (state: ResultsState) => {
   return prosecutorToBeNotified;
 };
 
-export const isExParteCivilCase = createSelector(getCurrentHearing, hearing => {
-  if (!hearing) return false;
-  return (
-    hearing.courtApplications?.some(app =>
-      app.courtApplicationCases?.some(cac =>
-        cac.offences?.some(offence => offence.civilOffence?.isExParte === true)
-      )
-    ) ?? false
-  );
-});
-
 export const getResultsValidationSummaryErrors = createSelector(
   getResultsValidation,
   getCurrentHearing,

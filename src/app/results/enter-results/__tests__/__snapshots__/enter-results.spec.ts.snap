@@ -13,7 +13,6 @@ exports[`EnterResultsContainerComponent draft result validity should render the 
   electronicMonitoringOffences$={[Function _Store]}
   hearing$={[Function _Store]}
   isAmendApplicationPermission$={[Function _Store]}
-  isExParteCase$={[Function _Store]}
   isHmctsOrganisation$={[Function Observable]}
   isSelectedHearingInFuture$={[Function _Store]}
   prosecutorToBeNotified$={[Function _Store]}
@@ -145,7 +144,6 @@ exports[`EnterResultsContainerComponent draft result validity should render the 
   electronicMonitoringOffences$={[Function _Store]}
   hearing$={[Function _Store]}
   isAmendApplicationPermission$={[Function _Store]}
-  isExParteCase$={[Function _Store]}
   isHmctsOrganisation$={[Function Observable]}
   isSelectedHearingInFuture$={[Function _Store]}
   prosecutorToBeNotified$={[Function _Store]}
@@ -276,7 +274,6 @@ exports[`EnterResultsContainerComponent draft result validity should render vali
   electronicMonitoringOffences$={[Function _Store]}
   hearing$={[Function _Store]}
   isAmendApplicationPermission$={[Function _Store]}
-  isExParteCase$={[Function _Store]}
   isHmctsOrganisation$={[Function Observable]}
   isSelectedHearingInFuture$={[Function _Store]}
   prosecutorToBeNotified$={[Function _Store]}
@@ -407,7 +404,6 @@ exports[`EnterResultsContainerComponent draft result validity should render vali
   electronicMonitoringOffences$={[Function _Store]}
   hearing$={[Function _Store]}
   isAmendApplicationPermission$={[Function _Store]}
-  isExParteCase$={[Function _Store]}
   isHmctsOrganisation$={[Function Observable]}
   isSelectedHearingInFuture$={[Function _Store]}
   prosecutorToBeNotified$={[Function _Store]}
@@ -538,7 +534,6 @@ exports[`EnterResultsContainerComponent should render a draft result with a hier
   electronicMonitoringOffences$={[Function _Store]}
   hearing$={[Function _Store]}
   isAmendApplicationPermission$={[Function _Store]}
-  isExParteCase$={[Function _Store]}
   isHmctsOrganisation$={[Function Observable]}
   isSelectedHearingInFuture$={[Function _Store]}
   prosecutorToBeNotified$={[Function _Store]}
@@ -670,7 +665,6 @@ exports[`EnterResultsContainerComponent should render a draft result with shadow
   electronicMonitoringOffences$={[Function _Store]}
   hearing$={[Function _Store]}
   isAmendApplicationPermission$={[Function _Store]}
-  isExParteCase$={[Function _Store]}
   isHmctsOrganisation$={[Function Observable]}
   isSelectedHearingInFuture$={[Function _Store]}
   prosecutorToBeNotified$={[Function _Store]}
@@ -801,7 +795,6 @@ exports[`EnterResultsContainerComponent should render a draft result with shared
   electronicMonitoringOffences$={[Function _Store]}
   hearing$={[Function _Store]}
   isAmendApplicationPermission$={[Function _Store]}
-  isExParteCase$={[Function _Store]}
   isHmctsOrganisation$={[Function Observable]}
   isSelectedHearingInFuture$={[Function _Store]}
   prosecutorToBeNotified$={[Function _Store]}
@@ -932,7 +925,6 @@ exports[`EnterResultsContainerComponent should render an empty draft result 1`] 
   electronicMonitoringOffences$={[Function _Store]}
   hearing$={[Function _Store]}
   isAmendApplicationPermission$={[Function _Store]}
-  isExParteCase$={[Function _Store]}
   isHmctsOrganisation$={[Function Observable]}
   isSelectedHearingInFuture$={[Function _Store]}
   prosecutorToBeNotified$={[Function _Store]}
@@ -1063,7 +1055,6 @@ exports[`EnterResultsContainerComponent should render the delegated powers of th
   electronicMonitoringOffences$={[Function _Store]}
   hearing$={[Function _Store]}
   isAmendApplicationPermission$={[Function _Store]}
-  isExParteCase$={[Function _Store]}
   isHmctsOrganisation$={[Function Observable]}
   isSelectedHearingInFuture$={[Function _Store]}
   prosecutorToBeNotified$={[Function _Store]}
@@ -1194,7 +1185,6 @@ exports[`EnterResultsContainerComponent should render the error status of the dr
   electronicMonitoringOffences$={[Function _Store]}
   hearing$={[Function _Store]}
   isAmendApplicationPermission$={[Function _Store]}
-  isExParteCase$={[Function _Store]}
   isHmctsOrganisation$={[Function Observable]}
   isSelectedHearingInFuture$={[Function _Store]}
   prosecutorToBeNotified$={[Function _Store]}
@@ -1325,7 +1315,6 @@ exports[`EnterResultsContainerComponent should render the saving status of the d
   electronicMonitoringOffences$={[Function _Store]}
   hearing$={[Function _Store]}
   isAmendApplicationPermission$={[Function _Store]}
-  isExParteCase$={[Function _Store]}
   isHmctsOrganisation$={[Function Observable]}
   isSelectedHearingInFuture$={[Function _Store]}
   prosecutorToBeNotified$={[Function _Store]}
@@ -1456,7 +1445,6 @@ exports[`EnterResultsContainerComponent when a session has just been booked shou
   electronicMonitoringOffences$={[Function _Store]}
   hearing$={[Function _Store]}
   isAmendApplicationPermission$={[Function _Store]}
-  isExParteCase$={[Function _Store]}
   isHmctsOrganisation$={[Function Observable]}
   isSelectedHearingInFuture$={[Function _Store]}
   prosecutorToBeNotified$={[Function _Store]}
@@ -1587,7 +1575,6 @@ exports[`EnterResultsContainerComponent when a session has just been booked shou
   electronicMonitoringOffences$={[Function _Store]}
   hearing$={[Function _Store]}
   isAmendApplicationPermission$={[Function _Store]}
-  isExParteCase$={[Function _Store]}
   isHmctsOrganisation$={[Function Observable]}
   isSelectedHearingInFuture$={[Function _Store]}
   prosecutorToBeNotified$={[Function _Store]}

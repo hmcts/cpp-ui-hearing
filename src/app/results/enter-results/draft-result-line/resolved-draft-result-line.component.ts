@@ -17,6 +17,7 @@ import {
   DraftResultRelation,
   DraftStatus,
   ExtendedResolvedDraftResultLine,
+  ForcedPromptValues,
   NgChanges,
   PromptEntry
 } from '../../results.interfaces';
@@ -74,7 +75,7 @@ export interface AddChildValue {
       [isApplication]="isApplication"
       [hasHmctsOrganisation]="hasHmctsOrganisation"
       [prosecutorToBeNotified]="prosecutorToBeNotified"
-      [isExParteCase]="isExParteCase"
+      [forcedPromptValues]="forcedPromptValues"
       [canAllocateRelatedHearing]="canAllocateRelatedHearing"
       (errors)="errors.emit($event)"
       (resultPromptsChange)="handleResultPromptsChanged($event)"
@@ -136,7 +137,7 @@ export class ResolvedDraftResultLineComponent implements OnChanges {
   @Input() isApplication?: boolean;
   @Input() hasHmctsOrganisation?: boolean;
   @Input() prosecutorToBeNotified?: PromptEntry[];
-  @Input() isExParteCase?: boolean;
+  @Input() forcedPromptValues?: ForcedPromptValues;
   @Input() isCourtApplicationFinalised?: boolean;
   @Input() isAmendmentAllowed?: boolean;
   @Input() amendApplicationPermission: boolean;

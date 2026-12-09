@@ -9,6 +9,7 @@ import {
   mergeMap,
   reduce,
   switchMap,
+  take,
   tap,
   withLatestFrom
 } from 'rxjs/operators';
@@ -18,6 +19,7 @@ import {
   AppState,
   AmendmentReason,
   getCurrentHearing,
+  HearingDetail,
   omitUndefined,
   UserDetails
 } from '../../../core';
@@ -46,6 +48,7 @@ import {
 } from '../../results.interfaces';
 import {
   createDraftResultPromptsFromValueMap,
+  createForcedDraftResultPrompts,
   filterResults,
   getActiveResultLines,
   getChildResultDefinitionsForRuleType,
@@ -147,6 +150,10 @@ export class DraftResultBuilderService {
     copyTargets: CopyDraftResultsTarget[]
   ): Observable<DraftResult> {
     const invalidResultLines: ResolvedDraftResultLine[] = [];
+    let hearing: HearingDetail;
+    this.store
+      .pipe(select(getCurrentHearing), take(1))
+      .subscribe(currentHearing => (hearing = currentHearing));
     const copyResultLine = (
       originalDraftResult: DraftResult,
       options: CopyDraftResultsTarget & { belongsToResultLineId?: string }
@@ -169,6 +176,9 @@ export class DraftResultBuilderService {
           } as ResolvedDraftResultLine,
           foreignKeysForCopyTarget
         );
+        if (isExtendedResolvedDraftResultLine(copiedResultLine)) {
+          copiedResultLine = this.withForcedResultLinePrompts(copiedResultLine, hearing);
+        }
 
         if (
           ruleType === 'standalone' &&
@@ -745,21 +755,30 @@ export class DraftResultBuilderService {
     const resultLine = getResultLineById(draftResult, resultLineId);
 
     if (isExtendedResolvedDraftResultLine(resultLine)) {
-      return of(
-        produce(draftResult, ({ resultLines }) => {
-          resultLines[resultLine.resultLineId] = {
-            ...resultLine,
-            // sort the result prompts according to the prompt order found on the prompt choice
-            resultPrompts: sortBy(
-              resultPrompts,
-              ({ promptRef }) => find(resultLine.promptChoices, { promptRef }).promptOrder
-            ),
-            // Note that result prompts provided to this method should be complete,
-            // and hence it can concluded that the result line is now always valid.
-            // However, to insure against this method potentially being used to
-            // patch result prompts at some future point, we explicitly validate.
-            valid: validateDraftResultPrompts(resultLine.promptChoices, resultPrompts)
-          };
+      return this.store.pipe(
+        select(getCurrentHearing),
+        take(1),
+        map(hearing => {
+          const updatedResultPrompts = this.withForcedResultPrompts(
+            hearing,
+            resultLine,
+            resultPrompts
+          );
+          return produce(draftResult, ({ resultLines }) => {
+            resultLines[resultLine.resultLineId] = {
+              ...resultLine,
+              // sort the result prompts according to the prompt order found on the prompt choice
+              resultPrompts: sortBy(
+                updatedResultPrompts,
+                ({ promptRef }) => find(resultLine.promptChoices, { promptRef }).promptOrder
+              ),
+              // Note that result prompts provided to this method should be complete,
+              // and hence it can concluded that the result line is now always valid.
+              // However, to insure against this method potentially being used to
+              // patch result prompts at some future point, we explicitly validate.
+              valid: validateDraftResultPrompts(resultLine.promptChoices, updatedResultPrompts)
+            };
+          });
         })
       );
     }
@@ -855,13 +874,24 @@ export class DraftResultBuilderService {
                         return valueMap;
                       }, {})
                     );
+                    const forcedResultPrompts = createForcedDraftResultPrompts(
+                      hearing,
+                      unresolvedResultLine,
+                      parsedResult.resultDefinitionId,
+                      parsedResult.promptChoices
+                    );
                     // should the resolved prompts and the cached result prompts
                     // overlap (i.e. both provide a result prompt for the same
                     // prompt choice), then we prioritize the result prompt resolved
-                    // via the parser, as it's considered more recent
+                    // via the parser, as it's considered more recent. Values fixed
+                    // for the application take priority over both.
                     const resultPrompts = sortBy(
                       uniqBy(
-                        [...resolvedResultPrompts, ...resultPromptsFromCache],
+                        [
+                          ...forcedResultPrompts,
+                          ...resolvedResultPrompts,
+                          ...resultPromptsFromCache
+                        ],
                         draftResultPrompt => draftResultPrompt.promptRef
                       ),
                       ({ promptRef }) => find(parsedResult.promptChoices, { promptRef }).promptOrder
@@ -1408,6 +1438,50 @@ export class DraftResultBuilderService {
       return nextDraftResult;
     }, draftResult);
   };
+
+  private withForcedResultPrompts(
+    hearing: HearingDetail,
+    resultLine: ExtendedResolvedDraftResultLine,
+    resultPrompts: DraftResultPrompt[]
+  ): DraftResultPrompt[] {
+    const forcedResultPrompts = createForcedDraftResultPrompts(
+      hearing,
+      getForeignKeysForTarget(resultLine),
+      resultLine.resultDefinitionId,
+      resultLine.promptChoices
+    );
+    return forcedResultPrompts.length === 0
+      ? resultPrompts
+      : uniqBy([...forcedResultPrompts, ...resultPrompts], 'promptRef');
+  }
+
+  private withForcedResultLinePrompts(
+    resultLine: ExtendedResolvedDraftResultLine,
+    hearing: HearingDetail
+  ): ExtendedResolvedDraftResultLine {
+    const { promptChoices } = resultLine;
+    const forcedResultPrompts = this.withForcedResultPrompts(
+      hearing,
+      resultLine,
+      resultLine.resultPrompts
+    );
+
+    if (forcedResultPrompts === resultLine.resultPrompts) {
+      return resultLine;
+    }
+    const resultPrompts = sortBy(
+      forcedResultPrompts,
+      ({ promptRef }) => find(promptChoices, { promptRef }).promptOrder
+    );
+
+    return {
+      ...resultLine,
+      resultPrompts,
+      valid:
+        validateDraftResultPrompts(promptChoices, resultPrompts) &&
+        (!isConditionalMandatoryDraftResultLine(resultLine) || resultLine.valid)
+    };
+  }
 
   private replaceForeignKeysForTarget = <T extends AnyDraftResultLine>(
     resultLine: T,

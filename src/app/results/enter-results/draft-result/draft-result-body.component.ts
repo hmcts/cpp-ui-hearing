@@ -128,7 +128,6 @@ export type ParseTextValue =
             [relations]="relationsByTargetId[applicationItem.applicationId] || noRelations"
             [hasHmctsOrganisation]="hasHmctsOrganisation"
             [prosecutorToBeNotified]="prosecutorToBeNotified"
-            [isExParteCase]="isExParteCase"
             [canAllocateRelatedHearing]="canAllocateRelatedHearing"
             [amendApplicationPermission]="amendApplicationPermission"
             [caseStatus]="caseStatus"
@@ -200,7 +199,6 @@ export class DraftResultBodyComponent implements OnInit {
   @Input() warrantOfArrestOffences: Offence[];
   @Input() hasHmctsOrganisation: boolean;
   @Input() prosecutorToBeNotified: PromptEntry[];
-  @Input() isExParteCase: boolean;
   @Input() canAllocateRelatedHearing: boolean;
   @Input() amendApplicationPermission: boolean;
   @Input() caseStatus: string;

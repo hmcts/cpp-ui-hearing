@@ -1,5 +1,10 @@
 import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
-import { DraftResultPrompt, PromptChoice, PromptEntry } from '../../results.interfaces';
+import {
+  DraftResultPrompt,
+  ForcedPromptValues,
+  PromptChoice,
+  PromptEntry
+} from '../../results.interfaces';
 import { AddressPromptChoiceComponent } from './prompt-choices/address.component';
 import { BooleanPromptChoiceComponent } from './prompt-choices/boolean.component';
 import { CurrPromptChoiceComponent } from './prompt-choices/curr.component';
@@ -35,7 +40,7 @@ import { YesboxPromptChoiceComponent } from './prompt-choices/yesbox.component';
       <cpp-boolean-prompt-choice
         [promptChoice]="promptChoice"
         [value]="resultPrompt?.value"
-        [isExParteCase]="isExParteCase"
+        [forcedPromptValues]="forcedPromptValues"
       >
       </cpp-boolean-prompt-choice>
       }
@@ -197,5 +202,5 @@ export class ResultPromptsFormControlComponent {
   @Input() resultPrompt?: DraftResultPrompt;
   @Input() hasHmctsOrganisation?: boolean;
   @Input() prosecutorToBeNotified?: PromptEntry[];
-  @Input() isExParteCase?: boolean;
+  @Input() forcedPromptValues?: ForcedPromptValues;
 }

@@ -6,6 +6,9 @@ export type BailStatusCode = 'C' | 'P' | 'L' | 'S' | 'B' | 'U';
 
 export type DraftStatus = 'DRAFT' | 'SHARED' | 'READONLY';
 
+/** Answers fixed for an application's result, keyed by promptRef: not asked on the form, still submitted. */
+export type ForcedPromptValues = Readonly<Record<string, boolean>>;
+
 export interface DraftResult<R extends AnyDraftResultLine = AnyDraftResultLine> {
   hearingId: string;
   hearingDay: string;
