@@ -18,9 +18,32 @@ import { BulkResultEnforcementStore } from '../../state';
 import {
   BulkResultEnforcementCourtRoomSection,
   BulkResultEnforcementFilters,
-  BulkResultEnforcementHearing
+  BulkResultEnforcementHearing,
+  BulkResultEnforcementHearingGroup
 } from '../../model';
 import { BulkResultEnforcementService } from '../../services/bulk-result-enforcement.service';
+
+function toGroups(hearings: BulkResultEnforcementHearing[]): BulkResultEnforcementHearingGroup[] {
+  return hearings.map(hearing => ({
+    courtRoomId: hearing.courtRoomId,
+    courtRoomName: hearing.courtRoomName,
+    hearingDate: hearing.hearingDate,
+    hearings: [
+      {
+        hearingId: hearing.id,
+        cases: [{ caseId: hearing.caseId }],
+        hearingType: hearing.hearingType,
+        businessType: hearing.businessType,
+        defendantName: hearing.defendantName,
+        dateOfBirth: hearing.dateOfBirth,
+        accountNumber: hearing.accountNumber,
+        urn: hearing.urn,
+        offenceTitles: hearing.offences,
+        failedToShare: hearing.failedToShare
+      }
+    ]
+  }));
+}
 
 @Component({ selector: 'bulk-result-enforcement-filters', template: '' })
 class MockBulkResultEnforcementFiltersComponent {
@@ -66,7 +89,7 @@ describe('BulkResultEnforcementContainer', () => {
 
   const setup = () => {
     navigate = jest.fn().mockResolvedValue(true);
-    getHearings = jest.fn().mockReturnValue(of({ hearings: [], totalPages: 0, totalMatched: 0 }));
+    getHearings = jest.fn().mockReturnValue(of({ groups: [], totalPages: 0, totalMatched: 0 }));
 
     TestBed.configureTestingModule({
       imports: [BulkResultEnforcementContainer],
@@ -127,7 +150,9 @@ describe('BulkResultEnforcementContainer', () => {
 
   it('should show the table and hide the message when the search returns hearings', waitForAsync(() => {
     setup();
-    getHearings.mockReturnValue(of({ hearings: [hearing], totalPages: 1, totalMatched: 1 }));
+    getHearings.mockReturnValue(
+      of({ groups: toGroups([hearing]), totalPages: 1, totalMatched: 1 })
+    );
     component.onSubmitFormFilters({ courtSession: 'ANY' });
     fixture.detectChanges();
 
@@ -141,7 +166,9 @@ describe('BulkResultEnforcementContainer', () => {
 
   it('should show the total matched count from the search, not just the current page size', waitForAsync(() => {
     setup();
-    getHearings.mockReturnValue(of({ hearings: [hearing], totalPages: 1, totalMatched: 237 }));
+    getHearings.mockReturnValue(
+      of({ groups: toGroups([hearing]), totalPages: 1, totalMatched: 237 })
+    );
     component.onSubmitFormFilters({ courtSession: 'ANY' });
     fixture.detectChanges();
 
@@ -160,7 +187,9 @@ describe('BulkResultEnforcementContainer', () => {
 
   it('should preserve the selection when changing page', waitForAsync(() => {
     setup();
-    getHearings.mockReturnValue(of({ hearings: [hearing], totalPages: 2, totalMatched: 2 }));
+    getHearings.mockReturnValue(
+      of({ groups: toGroups([hearing]), totalPages: 2, totalMatched: 2 })
+    );
     component.onSubmitFormFilters({ courtSession: 'ANY' });
     component.store.setHearingsSelection(['1'], true);
 

@@ -4,21 +4,15 @@ import { CppHttp } from '@cpp/core';
 import { RotaBusinessType } from '@cpp/reference-data';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
-import {
-  BulkResultEnforcementFilters,
-  BulkResultEnforcementHearing,
-  BulkResultEnforcementHearingsResponse
-} from '../model';
+import { BulkResultEnforcementFilters, BulkResultEnforcementHearingsResponse } from '../model';
 
 @Injectable({ providedIn: 'root' })
 export class BulkResultEnforcementService {
   constructor(private api: CppHttp) {}
 
-  getHearings(filterOptions: BulkResultEnforcementFilters): Observable<{
-    hearings: BulkResultEnforcementHearing[];
-    totalPages: number;
-    totalMatched: number;
-  }> {
+  getHearings(
+    filterOptions: BulkResultEnforcementFilters
+  ): Observable<BulkResultEnforcementHearingsResponse> {
     let params = new HttpParams()
       .set('ouCode', filterOptions.courtCentre?.oucode ?? '')
       .set('hearingDate', filterOptions.hearingDate ?? '');
@@ -36,39 +30,11 @@ export class BulkResultEnforcementService {
       params = params.set('page', filterOptions.pageNumber);
     }
 
-    return this.api
-      .query<BulkResultEnforcementHearingsResponse>({
-        url: '/bulkresulting/hearings',
-        requestType: 'application/json',
-        params
-      })
-      .pipe(
-        map(res => ({
-          hearings: res.groups.reduce<BulkResultEnforcementHearing[]>(
-            (hearings, group) =>
-              hearings.concat(
-                group.hearings.map(hearing => ({
-                  id: hearing.hearingId,
-                  caseId: hearing.cases[0]?.caseId ?? '',
-                  hearingDate: group.hearingDate,
-                  courtRoomId: group.courtRoomId,
-                  courtRoomName: group.courtRoomName,
-                  hearingType: hearing.hearingType,
-                  businessType: hearing.businessType,
-                  defendantName: hearing.defendantName,
-                  dateOfBirth: hearing.dateOfBirth,
-                  accountNumber: hearing.accountNumber,
-                  urn: hearing.urn,
-                  offences: hearing.offenceTitles,
-                  failedToShare: hearing.failedToShare
-                }))
-              ),
-            []
-          ),
-          totalPages: res.totalPages,
-          totalMatched: res.totalMatched
-        }))
-      );
+    return this.api.query<BulkResultEnforcementHearingsResponse>({
+      url: '/bulkresulting/hearings',
+      requestType: 'application/json',
+      params
+    });
   }
 
   getBusinessTypes(): Observable<RotaBusinessType[]> {

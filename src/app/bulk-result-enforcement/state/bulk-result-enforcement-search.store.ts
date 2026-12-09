@@ -9,13 +9,21 @@ import {
 import { rxMethod } from '@ngrx/signals/rxjs-interop';
 import { tapResponse } from '@ngrx/operators';
 import { pipe, switchMap, tap } from 'rxjs';
-import { BulkResultEnforcementFilters, BulkResultEnforcementHearing } from '../model';
+import {
+  BulkResultEnforcementFilters,
+  BulkResultEnforcementHearing,
+  BulkResultEnforcementHearingGroup
+} from '../model';
 import { BulkResultEnforcementService } from '../services/bulk-result-enforcement.service';
-import { toHearingsById, updateHearingsSelection } from '../utils/bulk-result-enforcement.helper';
+import {
+  toHearings,
+  toHearingsById,
+  updateHearingsSelection
+} from '../utils/bulk-result-enforcement.helper';
 
 export interface BulkResultEnforcementSearchState {
   filterOptions: BulkResultEnforcementFilters;
-  hearings: BulkResultEnforcementHearing[];
+  groups: BulkResultEnforcementHearingGroup[];
   hearingsById: Record<string, BulkResultEnforcementHearing>;
   totalPages: number;
   totalMatched: number;
@@ -29,7 +37,7 @@ export const initialBulkResultEnforcementSearchState: BulkResultEnforcementSearc
     pageNumber: 1,
     pageSize: 100
   },
-  hearings: [],
+  groups: [],
   hearingsById: {},
   totalPages: 0,
   totalMatched: 0,
@@ -43,7 +51,7 @@ export interface SearchBulkResultEnforcement {
 }
 
 interface SearchBulkResultEnforcementResult {
-  hearings: BulkResultEnforcementHearing[];
+  groups: BulkResultEnforcementHearingGroup[];
   totalPages?: number;
   totalMatched?: number;
   resetSelection?: boolean;
@@ -52,6 +60,10 @@ interface SearchBulkResultEnforcementResult {
 export const withBulkResultEnforcementSearch = () =>
   signalStoreFeature(
     withState(initialBulkResultEnforcementSearchState),
+    withComputed(({ groups }) => ({
+      // Selector: derives the flat, table-ready hearings from the raw backend groups.
+      hearings: computed(() => toHearings(groups()))
+    })),
     withComputed(({ hearings, hearingsById, selectedHearingIds }) => ({
       selectedHearings: computed(() => {
         const hearingsLookup = hearingsById();
@@ -66,18 +78,23 @@ export const withBulkResultEnforcementSearch = () =>
       )
     })),
     withMethods((store, bulkResultEnforcementService = inject(BulkResultEnforcementService)) => {
-      const applySearchResult = (result: SearchBulkResultEnforcementResult) =>
-        patchState(store, state => ({
-          hearings: result.hearings,
+      const applySearchResult = (result: SearchBulkResultEnforcementResult) => {
+        patchState(store, () => ({
+          groups: result.groups,
           totalPages: result.totalPages ?? 0,
-          totalMatched: result.totalMatched ?? 0,
+          totalMatched: result.totalMatched ?? 0
+        }));
+
+        const hearings = store.hearings();
+        patchState(store, state => ({
           selectedHearingIds: result.resetSelection ?? true ? [] : state.selectedHearingIds,
           hearingsById:
             result.resetSelection ?? true
-              ? toHearingsById(result.hearings)
-              : { ...state.hearingsById, ...toHearingsById(result.hearings) },
+              ? toHearingsById(hearings)
+              : { ...state.hearingsById, ...toHearingsById(hearings) },
           hasSearched: true
         }));
+      };
 
       return {
         setHearingsSelection: (hearingIds: string[], selected: boolean) =>
@@ -94,11 +111,11 @@ export const withBulkResultEnforcementSearch = () =>
             switchMap(({ filterOptions, resetSelection }) =>
               bulkResultEnforcementService.getHearings(filterOptions).pipe(
                 tapResponse({
-                  next: ({ hearings, totalPages, totalMatched }) =>
-                    applySearchResult({ hearings, totalPages, totalMatched, resetSelection }),
+                  next: ({ groups, totalPages, totalMatched }) =>
+                    applySearchResult({ groups, totalPages, totalMatched, resetSelection }),
                   error: () =>
                     applySearchResult({
-                      hearings: [],
+                      groups: [],
                       totalPages: 0,
                       totalMatched: 0,
                       resetSelection

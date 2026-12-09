@@ -8,11 +8,11 @@ import {
   PdkRadio,
   PdkSelectComponent,
   PdkButton,
+  PdkDateInputComponent,
   SelectOption,
   ValidationError
 } from '@cpp/pdk';
 import { OrganisationUnit, OrganisationUnitAutosuggestComponent } from '@cpp/reference-data';
-import { DatePickerComponent } from '../../../shared/components/date-picker/date-picker.component';
 import { BulkResultEnforcementFilters } from '../../model';
 
 @Component({
@@ -28,7 +28,7 @@ import { BulkResultEnforcementFilters } from '../../model';
     PdkRadio,
     PdkSelectComponent,
     PdkButton,
-    DatePickerComponent,
+    PdkDateInputComponent,
     OrganisationUnitAutosuggestComponent
   ]
 })

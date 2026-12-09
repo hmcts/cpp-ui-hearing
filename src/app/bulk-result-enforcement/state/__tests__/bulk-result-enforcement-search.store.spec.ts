@@ -1,12 +1,38 @@
 import { TestBed } from '@angular/core/testing';
 import { signalStore } from '@ngrx/signals';
 import { of, throwError } from 'rxjs';
-import { BulkResultEnforcementHearing, MAX_BULK_RESULT_ENFORCEMENT_SELECTION } from '../../model';
+import {
+  BulkResultEnforcementHearing,
+  BulkResultEnforcementHearingGroup,
+  MAX_BULK_RESULT_ENFORCEMENT_SELECTION
+} from '../../model';
 import { BulkResultEnforcementService } from '../../services/bulk-result-enforcement.service';
 import {
   initialBulkResultEnforcementSearchState,
   withBulkResultEnforcementSearch
 } from '../bulk-result-enforcement-search.store';
+
+function toGroups(hearings: BulkResultEnforcementHearing[]): BulkResultEnforcementHearingGroup[] {
+  return hearings.map(hearing => ({
+    courtRoomId: hearing.courtRoomId,
+    courtRoomName: hearing.courtRoomName,
+    hearingDate: hearing.hearingDate,
+    hearings: [
+      {
+        hearingId: hearing.id,
+        cases: [{ caseId: hearing.caseId }],
+        hearingType: hearing.hearingType,
+        businessType: hearing.businessType,
+        defendantName: hearing.defendantName,
+        dateOfBirth: hearing.dateOfBirth,
+        accountNumber: hearing.accountNumber,
+        urn: hearing.urn,
+        offenceTitles: hearing.offences,
+        failedToShare: hearing.failedToShare
+      }
+    ]
+  }));
+}
 
 describe('withBulkResultEnforcementSearch', () => {
   const StoreClass = signalStore(withBulkResultEnforcementSearch());
@@ -14,7 +40,7 @@ describe('withBulkResultEnforcementSearch', () => {
   let store: SearchTestStore;
   let bulkResultEnforcementService: jest.Mocked<Pick<BulkResultEnforcementService, 'getHearings'>>;
 
-  const hearing = { id: '1' } as BulkResultEnforcementHearing;
+  const hearing = { id: '1', caseId: '' } as BulkResultEnforcementHearing;
 
   beforeEach(() => {
     bulkResultEnforcementService = { getHearings: jest.fn() } as any;
@@ -44,7 +70,7 @@ describe('withBulkResultEnforcementSearch', () => {
 
     it('should not select any hearings on search success', () => {
       bulkResultEnforcementService.getHearings.mockReturnValue(
-        of({ hearings: [hearing], totalPages: 0, totalMatched: 0 })
+        of({ groups: toGroups([hearing]), totalPages: 0, totalMatched: 0 })
       );
 
       store.search({ filterOptions: {} });
@@ -56,34 +82,34 @@ describe('withBulkResultEnforcementSearch', () => {
 
     it('should retain the current selection when a search success is for a page change', () => {
       bulkResultEnforcementService.getHearings.mockReturnValueOnce(
-        of({ hearings: [hearing], totalPages: 0, totalMatched: 0 })
+        of({ groups: toGroups([hearing]), totalPages: 0, totalMatched: 0 })
       );
       store.search({ filterOptions: {} });
       store.setHearingsSelection(['1'], true);
 
       bulkResultEnforcementService.getHearings.mockReturnValueOnce(
         of({
-          hearings: [{ id: '2' } as BulkResultEnforcementHearing],
+          groups: toGroups([{ id: '2', caseId: '' } as BulkResultEnforcementHearing]),
           totalPages: 0,
           totalMatched: 0
         })
       );
       store.search({ filterOptions: {}, resetSelection: false });
 
-      expect(store.hearings()).toEqual([{ id: '2' }]);
+      expect(store.hearings()).toEqual([{ id: '2', caseId: '' }]);
       expect(store.selectedHearingIds()).toEqual(['1']);
     });
 
     it('should keep selected hearings from earlier pages available after navigating to another page', () => {
       bulkResultEnforcementService.getHearings.mockReturnValueOnce(
-        of({ hearings: [hearing], totalPages: 0, totalMatched: 0 })
+        of({ groups: toGroups([hearing]), totalPages: 0, totalMatched: 0 })
       );
       store.search({ filterOptions: {} });
       store.setHearingsSelection(['1'], true);
 
       bulkResultEnforcementService.getHearings.mockReturnValueOnce(
         of({
-          hearings: [{ id: '2' } as BulkResultEnforcementHearing],
+          groups: toGroups([{ id: '2', caseId: '' } as BulkResultEnforcementHearing]),
           totalPages: 0,
           totalMatched: 0
         })
@@ -93,30 +119,30 @@ describe('withBulkResultEnforcementSearch', () => {
 
       expect(store.selectedHearingIds()).toEqual(['1', '2']);
       expect(store.hearingsById()['1']).toEqual(hearing);
-      expect(store.hearingsById()['2']).toEqual({ id: '2' });
+      expect(store.hearingsById()['2']).toEqual({ id: '2', caseId: '' });
     });
 
     it('should discard the cached hearings when the selection is reset for a new search', () => {
       bulkResultEnforcementService.getHearings.mockReturnValueOnce(
-        of({ hearings: [hearing], totalPages: 0, totalMatched: 0 })
+        of({ groups: toGroups([hearing]), totalPages: 0, totalMatched: 0 })
       );
       store.search({ filterOptions: {} });
 
       bulkResultEnforcementService.getHearings.mockReturnValueOnce(
         of({
-          hearings: [{ id: '2' } as BulkResultEnforcementHearing],
+          groups: toGroups([{ id: '2', caseId: '' } as BulkResultEnforcementHearing]),
           totalPages: 0,
           totalMatched: 0
         })
       );
       store.search({ filterOptions: {}, resetSelection: true });
 
-      expect(store.hearingsById()).toEqual({ '2': { id: '2' } });
+      expect(store.hearingsById()).toEqual({ '2': { id: '2', caseId: '' } });
     });
 
     it('should store the totalMatched count returned by the search', () => {
       bulkResultEnforcementService.getHearings.mockReturnValue(
-        of({ hearings: [hearing], totalPages: 0, totalMatched: 237 })
+        of({ groups: toGroups([hearing]), totalPages: 0, totalMatched: 237 })
       );
 
       store.search({ filterOptions: {} });
@@ -126,7 +152,7 @@ describe('withBulkResultEnforcementSearch', () => {
 
     it('should default totalMatched to 0 when the search does not return one', () => {
       bulkResultEnforcementService.getHearings.mockReturnValue(
-        of({ hearings: [hearing], totalPages: 0 } as any)
+        of({ groups: toGroups([hearing]), totalPages: 0 } as any)
       );
 
       store.search({ filterOptions: {} });
@@ -136,7 +162,7 @@ describe('withBulkResultEnforcementSearch', () => {
 
     it('should mark hasSearched even when the search returns no hearings', () => {
       bulkResultEnforcementService.getHearings.mockReturnValue(
-        of({ hearings: [], totalPages: 0, totalMatched: 0 })
+        of({ groups: [], totalPages: 0, totalMatched: 0 })
       );
 
       store.search({ filterOptions: {} });
@@ -158,7 +184,7 @@ describe('withBulkResultEnforcementSearch', () => {
 
     it('should update the filterOptions as soon as a search is triggered', () => {
       bulkResultEnforcementService.getHearings.mockReturnValue(
-        of({ hearings: [], totalPages: 0, totalMatched: 0 })
+        of({ groups: [], totalPages: 0, totalMatched: 0 })
       );
 
       store.search({ filterOptions: { courtSession: 'AM' } });
@@ -209,16 +235,16 @@ describe('withBulkResultEnforcementSearch', () => {
 
   describe('selectedHearings', () => {
     it('should get selected hearings from the hearings cache, even for hearings not on the current page', () => {
-      const otherPageHearing = { id: '2' } as BulkResultEnforcementHearing;
+      const otherPageHearing = { id: '2', caseId: '' } as BulkResultEnforcementHearing;
 
       bulkResultEnforcementService.getHearings.mockReturnValueOnce(
-        of({ hearings: [hearing], totalPages: 0, totalMatched: 0 })
+        of({ groups: toGroups([hearing]), totalPages: 0, totalMatched: 0 })
       );
       store.search({ filterOptions: {} });
       store.setHearingsSelection(['1'], true);
 
       bulkResultEnforcementService.getHearings.mockReturnValueOnce(
-        of({ hearings: [otherPageHearing], totalPages: 0, totalMatched: 0 })
+        of({ groups: toGroups([otherPageHearing]), totalPages: 0, totalMatched: 0 })
       );
       store.search({ filterOptions: {}, resetSelection: false });
       store.setHearingsSelection(['2'], true);
@@ -234,7 +260,7 @@ describe('withBulkResultEnforcementSearch', () => {
 
     it('should be true once every hearing on the page is selected', () => {
       bulkResultEnforcementService.getHearings.mockReturnValue(
-        of({ hearings: [hearing], totalPages: 0, totalMatched: 0 })
+        of({ groups: toGroups([hearing]), totalPages: 0, totalMatched: 0 })
       );
       store.search({ filterOptions: {} });
 

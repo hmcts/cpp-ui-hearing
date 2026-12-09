@@ -49,14 +49,14 @@
             labelType="small"
             [errorMessages]="[{ rule: 'required', message: 'Enter a hearing date' }]"
           >
-            <date-picker
-              #hearingDate="ngModel"
-              [preselectedValue]="values?.hearingDate | date : 'yyyy-MM-dd'"
-              [ngModel]="values?.hearingDate | date : 'yyyy-MM-dd'"
+            <pdk-date-input
               name="hearingDate"
               [id]="'hearingDate'"
+              [ngModel]="values?.hearingDate | date : 'yyyy-MM-dd'"
+              picker
               required
-            ></date-picker>
+            >
+            </pdk-date-input>
           </pdk-form-field>
         </pdk-grid>
       </pdk-grid>

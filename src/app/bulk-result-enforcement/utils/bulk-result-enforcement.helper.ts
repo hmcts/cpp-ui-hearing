@@ -1,8 +1,35 @@
 import {
   BulkResultEnforcementCourtRoomSection,
   BulkResultEnforcementHearing,
+  BulkResultEnforcementHearingGroup,
   MAX_BULK_RESULT_ENFORCEMENT_SELECTION
 } from '../model';
+
+export function toHearings(
+  groups: BulkResultEnforcementHearingGroup[]
+): BulkResultEnforcementHearing[] {
+  return groups.reduce<BulkResultEnforcementHearing[]>(
+    (hearings, group) =>
+      hearings.concat(
+        group.hearings.map(hearing => ({
+          id: hearing.hearingId,
+          caseId: hearing.cases[0]?.caseId ?? '',
+          hearingDate: group.hearingDate,
+          courtRoomId: group.courtRoomId,
+          courtRoomName: group.courtRoomName,
+          hearingType: hearing.hearingType,
+          businessType: hearing.businessType,
+          defendantName: hearing.defendantName,
+          dateOfBirth: hearing.dateOfBirth,
+          accountNumber: hearing.accountNumber,
+          urn: hearing.urn,
+          offences: hearing.offenceTitles,
+          failedToShare: hearing.failedToShare
+        }))
+      ),
+    []
+  );
+}
 
 export function groupHearingsIntoSections(
   hearings: BulkResultEnforcementHearing[]

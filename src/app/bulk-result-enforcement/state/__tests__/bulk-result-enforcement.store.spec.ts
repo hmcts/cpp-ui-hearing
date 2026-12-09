@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { RotaBusinessType, RotaBusinessTypeCode } from '@cpp/reference-data';
-import { BulkResultEnforcementHearing } from '../../model';
+import { BulkResultEnforcementHearing, BulkResultEnforcementHearingGroup } from '../../model';
 import { BulkResultEnforcementService } from '../../services/bulk-result-enforcement.service';
 import { BulkResultEnforcementStore } from '../bulk-result-enforcement.store';
 
@@ -20,6 +20,28 @@ function buildBusinessType(
   };
 }
 
+function toGroups(hearings: BulkResultEnforcementHearing[]): BulkResultEnforcementHearingGroup[] {
+  return hearings.map(hearing => ({
+    courtRoomId: hearing.courtRoomId,
+    courtRoomName: hearing.courtRoomName,
+    hearingDate: hearing.hearingDate,
+    hearings: [
+      {
+        hearingId: hearing.id,
+        cases: [{ caseId: hearing.caseId }],
+        hearingType: hearing.hearingType,
+        businessType: hearing.businessType,
+        defendantName: hearing.defendantName,
+        dateOfBirth: hearing.dateOfBirth,
+        accountNumber: hearing.accountNumber,
+        urn: hearing.urn,
+        offenceTitles: hearing.offences,
+        failedToShare: hearing.failedToShare
+      }
+    ]
+  }));
+}
+
 describe('BulkResultEnforcementStore', () => {
   type TestStore = InstanceType<typeof BulkResultEnforcementStore>;
   let store: TestStore;
@@ -29,6 +51,7 @@ describe('BulkResultEnforcementStore', () => {
 
   const hearing = {
     id: '1',
+    caseId: '',
     hearingDate: '2024-08-13',
     courtRoomId: 'room-1',
     courtRoomName: 'Courtroom 1',
@@ -59,7 +82,7 @@ describe('BulkResultEnforcementStore', () => {
 
   it('should group hearings into sections for the view model', () => {
     bulkResultEnforcementService.getHearings.mockReturnValue(
-      of({ hearings: [hearing], totalPages: 1, totalMatched: 237 })
+      of({ groups: toGroups([hearing]), totalPages: 1, totalMatched: 237 })
     );
 
     store.search({ filterOptions: {} });
@@ -84,7 +107,7 @@ describe('BulkResultEnforcementStore', () => {
       of([buildBusinessType('ENF', 'Enforcement', 1)])
     );
     bulkResultEnforcementService.getHearings.mockReturnValue(
-      of({ hearings: [hearing], totalPages: 1, totalMatched: 1 })
+      of({ groups: toGroups([hearing]), totalPages: 1, totalMatched: 1 })
     );
 
     store.loadBusinessTypes().subscribe();
@@ -98,7 +121,7 @@ describe('BulkResultEnforcementStore', () => {
       of([buildBusinessType('ENF', 'Enforcement', 1)])
     );
     bulkResultEnforcementService.getHearings.mockReturnValue(
-      of({ hearings: [hearing], totalPages: 1, totalMatched: 1 })
+      of({ groups: toGroups([hearing]), totalPages: 1, totalMatched: 1 })
     );
 
     store.loadBusinessTypes().subscribe();
