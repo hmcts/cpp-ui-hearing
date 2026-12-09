@@ -3,17 +3,28 @@ import { HearingDetail } from '../../../core/model/hearing-detail';
 import { Offence } from '../../../core/model/offence';
 import { CourtApplication } from '../../../core/model/court-application';
 import { ProsecutionCaseDetails } from '../../../core/model/shared/prosecution-case-details';
-import { DraftResult, DraftResultPromptValue, OffenceLike } from '../../results.interfaces';
+import {
+  AnyDraftResultLine,
+  DraftResult,
+  DraftResultPromptValue,
+  OffenceLike
+} from '../../results.interfaces';
 import {
   ResultsValidation,
   ResultsValidationDefendant,
   ResultsValidationErrors,
   ResultsValidationOffence,
+  ResultsValidationPrompt,
   ResultsLineValidation,
   OffenceWithCaseAndDefendant
 } from '../../results-validation.interfaces';
 import { serializeDurationValue } from '../prompt-choices';
-import { isActiveDraftResultLine, isResolvedDraftResultLine } from './result-line';
+import {
+  isActiveDraftResultLine,
+  isConditionalMandatoryDraftResultLine,
+  isResolvedDraftResultLine
+} from './result-line';
+import { getChildResults } from './draft-result';
 import { getApplicationSubjectAsCaseDefendant, HearingPersonDetails } from '../../../core';
 
 export const RESULTS_VALIDATION_ERROR_ANCHOR_PREFIX = 'results-validation-error';
@@ -105,7 +116,7 @@ const buildResultLines = (draftResult: DraftResult): ResultsLineValidation[] => 
         result.category = line.category;
       }
 
-      const prompts = (line.resultPrompts || [])
+      const prompts: ResultsValidationPrompt[] = (line.resultPrompts || [])
         .filter(
           p =>
             typeof p.value === 'string' ||
@@ -120,12 +131,47 @@ const buildResultLines = (draftResult: DraftResult): ResultsLineValidation[] => 
               ? serializeDurationValue(p.value as DraftResultPromptValue[])
               : String(p.value)
         }));
+      const conditionalAnswer = buildConditionalMandatoryAnswer(draftResult, line);
+      if (conditionalAnswer) {
+        prompts.push(conditionalAnswer);
+      }
       if (prompts.length > 0) {
         result.prompts = prompts;
       }
 
       return result;
     });
+};
+
+/**
+ * A conditional-mandatory result (e.g. ELMONDET "Is electronic monitoring required (bail)") is a
+ * Yes/No question. The UI records the answer only as the presence of the child result line whose
+ * definition is the "Yes" child (`childOfTrueResponse !== false`), see
+ * `DraftResultBuilderService.toggleConditionalMandatoryChild`. The validator sees a flat list of
+ * result lines with no parent/child links, so the answer is sent as a prompt keyed by the line's
+ * own short code, e.g. `{ promptRef: 'ELMONDET', promptValue: 'Yes' }` (DR-EMON-017).
+ */
+const buildConditionalMandatoryAnswer = (
+  draftResult: DraftResult,
+  line: AnyDraftResultLine
+): ResultsValidationPrompt | undefined => {
+  if (!isConditionalMandatoryDraftResultLine(line)) {
+    return undefined;
+  }
+  const yesChild = (line.childResultDefinitions || []).find(
+    child => child.childOfTrueResponse !== false
+  );
+  const isYes =
+    !!yesChild &&
+    getChildResults(draftResult, line.resultLineId)
+      .map(child => child?.resultLine)
+      .some(
+        childLine =>
+          !!childLine &&
+          !childLine.deleted &&
+          childLine.shortCode?.toUpperCase() === yesChild.shortCode?.toUpperCase()
+      );
+  return { promptRef: line.shortCode.toUpperCase(), promptValue: isYes ? 'Yes' : 'No' };
 };
 
 const buildDefendants = (defendants: HearingPersonDetails[]): ResultsValidationDefendant[] => {

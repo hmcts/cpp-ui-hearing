@@ -531,6 +531,145 @@ describe('buildResultsValidationRequest', () => {
       });
     });
 
+    // A conditional-mandatory result (e.g. ELMONDET "Is electronic monitoring required (bail)") is a
+    // Yes/No question whose answer the UI only records as the presence of its "Yes" child result
+    // line. The validator cannot see parent/child links, so the answer is sent as a prompt keyed by
+    // the parent's short code (DR-EMON-017 continuing-EM check).
+    describe('conditional-mandatory Yes/No answer', () => {
+      const yesChildDefinition = {
+        code: 'nordrDefinitionId',
+        shortCode: 'NORDR',
+        label: 'Notification of electronic monitoring order (bail)',
+        ruleType: 'mandatory',
+        excludedFromResults: false
+      };
+      const noChildDefinition = {
+        code: 'noChildDefinitionId',
+        shortCode: 'NOEM',
+        label: 'No electronic monitoring',
+        ruleType: 'mandatory',
+        excludedFromResults: false,
+        childOfTrueResponse: false
+      };
+
+      const createConditionalLine = (childResultDefinitions: object[]) =>
+        createResolvedResultLine({
+          resultLineId: 'elmondetLineId',
+          shortCode: 'elmondet',
+          label: 'Is electronic monitoring required (bail)',
+          category: 'A',
+          conditionalMandatory: true,
+          childResultDefinitions,
+          promptChoices: []
+        } as Partial<ResolvedDraftResultLine>);
+
+      const createChildLine = (
+        shortCode: string,
+        overrides: Partial<ResolvedDraftResultLine> = {}
+      ) =>
+        createResolvedResultLine({
+          resultLineId: `${shortCode}LineId`,
+          shortCode,
+          label: shortCode,
+          category: 'A',
+          ...overrides
+        });
+
+      const buildDraftResult = (
+        lines: ResolvedDraftResultLine[],
+        childResultLineIds: string[]
+      ): DraftResult =>
+        createDraftResult(
+          lines.reduce<Record<string, ResolvedDraftResultLine>>(
+            (acc, line) => ({ ...acc, [line.resultLineId]: line }),
+            {}
+          ),
+          {
+            relations: [
+              { resultLineId: 'elmondetLineId', ruleType: 'standalone', childResultLineIds },
+              ...childResultLineIds.map(id => ({
+                resultLineId: id,
+                ruleType: 'mandatory' as const,
+                childResultLineIds: [] as string[]
+              }))
+            ]
+          }
+        );
+
+      const elmondetLine = (request: { resultLines: ResultsLineValidation[] }) =>
+        request.resultLines.find(line => line.resultLineId === 'elmondetLineId');
+
+      it('should send Yes when the "Yes" child result line is present', () => {
+        const draftResult = buildDraftResult(
+          [createConditionalLine([yesChildDefinition]), createChildLine('nordr')],
+          ['nordrLineId']
+        );
+
+        const request = buildResultsValidationRequest(draftResult, createMinimalHearing(), [
+          createHearingPersonDetails()
+        ]);
+
+        expect(elmondetLine(request).prompts).toEqual([
+          { promptRef: 'ELMONDET', promptValue: 'Yes' }
+        ]);
+      });
+
+      it('should send No when no child result line is present', () => {
+        const draftResult = buildDraftResult([createConditionalLine([yesChildDefinition])], []);
+
+        const request = buildResultsValidationRequest(draftResult, createMinimalHearing(), [
+          createHearingPersonDetails()
+        ]);
+
+        expect(elmondetLine(request).prompts).toEqual([
+          { promptRef: 'ELMONDET', promptValue: 'No' }
+        ]);
+      });
+
+      it('should send No when the "Yes" child result line has been deleted', () => {
+        const draftResult = buildDraftResult(
+          [
+            createConditionalLine([yesChildDefinition]),
+            createChildLine('nordr', { deleted: true } as Partial<ResolvedDraftResultLine>)
+          ],
+          ['nordrLineId']
+        );
+
+        const request = buildResultsValidationRequest(draftResult, createMinimalHearing(), [
+          createHearingPersonDetails()
+        ]);
+
+        expect(elmondetLine(request).prompts).toEqual([
+          { promptRef: 'ELMONDET', promptValue: 'No' }
+        ]);
+      });
+
+      it('should send No when the "No" child result line is present', () => {
+        const draftResult = buildDraftResult(
+          [createConditionalLine([yesChildDefinition, noChildDefinition]), createChildLine('NOEM')],
+          ['NOEMLineId']
+        );
+
+        const request = buildResultsValidationRequest(draftResult, createMinimalHearing(), [
+          createHearingPersonDetails()
+        ]);
+
+        expect(elmondetLine(request).prompts).toEqual([
+          { promptRef: 'ELMONDET', promptValue: 'No' }
+        ]);
+      });
+
+      it('should NOT add an answer prompt to a result line that is not conditional-mandatory', () => {
+        const draftResult = createDraftResult({ resultLineId1: createResolvedResultLine() });
+
+        const request = buildResultsValidationRequest(draftResult, createMinimalHearing(), [
+          createHearingPersonDetails()
+        ]);
+
+        expect(request.resultLines[0]).not.toHaveProperty('prompts');
+      });
+    });
+
     describe('filtering', () => {
       it('should exclude deleted result lines', () => {
         const activeLine = createResolvedResultLine({ resultLineId: 'resultLineId1' });
