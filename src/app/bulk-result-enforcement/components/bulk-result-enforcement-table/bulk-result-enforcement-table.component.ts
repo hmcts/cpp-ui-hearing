@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, input, output } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
@@ -54,18 +54,18 @@ export interface BulkResultEnforcementColumn {
   ]
 })
 export class BulkResultEnforcementTableComponent {
-  @Input() sections: BulkResultEnforcementCourtRoomSection[] = [];
-  @Input() selectedHearingIds: string[] = [];
-  @Input() allSelected = false;
-  @Input() currentPage = 1;
-  @Input() pageSize = 100;
-  @Input() totalPages = 0;
-  @Input() caseAtAGlanceBaseUrl = '';
+  sections = input<BulkResultEnforcementCourtRoomSection[]>([]);
+  selectedHearingIds = input<string[]>([]);
+  allSelected = input(false);
+  currentPage = input(1);
+  pageSize = input(100);
+  totalPages = input(0);
+  caseAtAGlanceBaseUrl = input('');
 
-  @Output() toggleHearing = new EventEmitter<HearingSelectionEvent>();
-  @Output() toggleSection = new EventEmitter<SectionSelectionEvent>();
-  @Output() toggleAll = new EventEmitter<boolean>();
-  @Output() pageChange = new EventEmitter<number>();
+  toggleHearing = output<HearingSelectionEvent>();
+  toggleSection = output<SectionSelectionEvent>();
+  toggleAll = output<boolean>();
+  pageChange = output<number>();
 
   readonly columnConfig: BulkResultEnforcementColumn[] = [
     { key: 'businessType', label: 'Business type' },
@@ -81,15 +81,15 @@ export class BulkResultEnforcementTableComponent {
   }
 
   caseAtAGlanceUrl(caseId: string): string {
-    return `${this.caseAtAGlanceBaseUrl}/prosecution-casefile/case-at-a-glance/${caseId}`;
+    return `${this.caseAtAGlanceBaseUrl()}/prosecution-casefile/case-at-a-glance/${caseId}`;
   }
 
   get selectionLimitReached(): boolean {
-    return this.selectedHearingIds.length >= MAX_BULK_RESULT_ENFORCEMENT_SELECTION;
+    return this.selectedHearingIds().length >= MAX_BULK_RESULT_ENFORCEMENT_SELECTION;
   }
 
   isHearingSelected(hearingId: string): boolean {
-    return this.selectedHearingIds.includes(hearingId);
+    return this.selectedHearingIds().includes(hearingId);
   }
 
   isHearingDisabled(hearingId: string): boolean {
@@ -97,7 +97,7 @@ export class BulkResultEnforcementTableComponent {
   }
 
   isSectionSelected(section: BulkResultEnforcementCourtRoomSection): boolean {
-    return section.hearings.every(hearing => this.selectedHearingIds.includes(hearing.id));
+    return section.hearings.every(hearing => this.selectedHearingIds().includes(hearing.id));
   }
 
   isSectionDisabled(section: BulkResultEnforcementCourtRoomSection): boolean {
@@ -105,7 +105,7 @@ export class BulkResultEnforcementTableComponent {
   }
 
   get isSelectAllDisabled(): boolean {
-    return this.selectionLimitReached && !this.allSelected;
+    return this.selectionLimitReached && !this.allSelected();
   }
 
   onToggleHearing(hearingId: string, selected: boolean): void {

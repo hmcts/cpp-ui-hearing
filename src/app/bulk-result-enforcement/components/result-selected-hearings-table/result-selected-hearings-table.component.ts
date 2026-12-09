@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, input, output } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import {
   PdkCore,
@@ -32,15 +32,15 @@ import { BulkResultEnforcementColumn } from '../bulk-result-enforcement-table/bu
   ]
 })
 export class ResultSelectedHearingsTableComponent {
-  @Input() columnConfig: BulkResultEnforcementColumn[] = [];
-  @Input() sections: BulkResultEnforcementCourtRoomSection[] = [];
-  @Input() currentPage = 1;
-  @Input() pageSize = 10;
-  @Input() totalPages = 0;
-  @Input() totalNumber = 0;
+  columnConfig = input<BulkResultEnforcementColumn[]>([]);
+  sections = input<BulkResultEnforcementCourtRoomSection[]>([]);
+  currentPage = input(1);
+  pageSize = input(10);
+  totalPages = input(0);
+  totalNumber = input(0);
 
-  @Output() removeHearing = new EventEmitter<string>();
-  @Output() pageChange = new EventEmitter<number>();
+  removeHearing = output<string>();
+  pageChange = output<number>();
 
   onRemoveHearing(hearingId: string): void {
     this.removeHearing.emit(hearingId);

@@ -6,9 +6,9 @@
   hintText="Start typing to view results you can apply"
 >
   <pdk-select
-    [ngModel]="selectedResult"
+    [ngModel]="selectedResult()"
     [ngModelOptions]="{ standalone: true }"
-    [options]="resultOptions"
+    [options]="resultOptions()"
     placeholder="Select results"
     justified
     (ngModelChange)="onSelectResult($event)"

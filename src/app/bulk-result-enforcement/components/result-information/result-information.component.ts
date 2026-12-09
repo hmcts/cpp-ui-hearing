@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, input, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
   PdkButton,
@@ -14,12 +14,12 @@ import {
   imports: [FormsModule, PdkCore, PdkButton, PdkFormFieldComponent, PdkSelectComponent]
 })
 export class ResultInformationComponent {
-  @Input() resultOptions: SelectOption<string>[] = [];
-  @Input() selectedResult: string | null = null;
+  resultOptions = input<SelectOption<string>[]>([]);
+  selectedResult = input<string | null>(null);
 
-  @Output() selectResult = new EventEmitter<string>();
-  @Output() addAnotherResult = new EventEmitter<void>();
-  @Output() continueClicked = new EventEmitter<void>();
+  selectResult = output<string>();
+  addAnotherResult = output<void>();
+  continueClicked = output<void>();
 
   onSelectResult(selectedResult: string): void {
     this.selectResult.emit(selectedResult);

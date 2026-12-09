@@ -5,7 +5,7 @@
         <pdk-checkbox
           name="selectAllHearings"
           checkboxType="small"
-          [ngModel]="allSelected"
+          [ngModel]="allSelected()"
           (ngModelChange)="toggleAll.emit($event)"
           [ngModelOptions]="{ standalone: true }"
           [disabled]="isSelectAllDisabled"
@@ -19,7 +19,7 @@
     </tr>
   </thead>
   <tbody pdk-table-body>
-    @for (section of sections; track section.key) {
+    @for (section of sections(); track section.key) {
     <tr data-test-id="sectionHeaderRow" pdk-table-row>
       <td pdk-table-cell pdk-fill-colour="light-grey">
         <pdk-checkbox
@@ -79,12 +79,12 @@
     } }
   </tbody>
 </table>
-@if (totalPages > 1) {
+@if (totalPages() > 1) {
 <pdk-pagination
   pdk-margin-top="4"
-  [currentPage]="currentPage"
-  [totalResults]="totalPages * pageSize"
-  [pageSize]="pageSize"
+  [currentPage]="currentPage()"
+  [totalResults]="totalPages() * pageSize()"
+  [pageSize]="pageSize()"
   [maxPages]="7"
   (pageChange)="onPageChange($event)"
 >
