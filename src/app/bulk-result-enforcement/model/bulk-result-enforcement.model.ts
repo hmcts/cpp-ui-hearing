@@ -1,4 +1,4 @@
-import { OrganisationUnit, RotaBusinessType } from '@cpp/reference-data';
+import { OrganisationUnit } from '@cpp/reference-data';
 
 export type BulkResultEnforcementSessionType = 'ANY' | 'AM' | 'PM' | 'AD';
 
@@ -46,17 +46,6 @@ export interface BulkResultEnforcementVM {
   totalPages: number;
   selectedHearingIds: string[];
   hasSearched: boolean;
-}
-
-export interface BulkResultEnforcementState {
-  filterOptions: BulkResultEnforcementFilters;
-  hearings: BulkResultEnforcementHearing[];
-  hearingsById: Record<string, BulkResultEnforcementHearing>;
-  totalPages: number;
-  totalMatched: number;
-  selectedHearingIds: string[];
-  hasSearched: boolean;
-  businessTypes: RotaBusinessType[];
 }
 
 export interface BulkResultEnforcementApiCase {

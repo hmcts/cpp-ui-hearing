@@ -1,9 +1,10 @@
 import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
-import { MockStore, provideMockStore } from '@ngrx/store/testing';
+import { of } from 'rxjs';
 import { ResultSelectedHearingsContainer } from '../result-selected-hearings.container';
-import { BulkResultEnforcementActions, BulkResultEnforcementFeatureState } from '../../state';
-import { BulkResultEnforcementHearing, BulkResultEnforcementState } from '../../model';
+import { BulkResultEnforcementStore } from '../../state';
+import { BulkResultEnforcementHearing } from '../../model';
+import { BulkResultEnforcementService } from '../../services/bulk-result-enforcement.service';
 
 const hearing = {
   id: '1',
@@ -22,31 +23,17 @@ describe('ResultSelectedHearingsContainer', () => {
   let component: ResultSelectedHearingsContainer;
   let fixture: ComponentFixture<ResultSelectedHearingsContainer>;
   let navigate: jest.Mock;
+  let getHearings: jest.Mock;
 
-  const buildState = (overrides: Partial<BulkResultEnforcementState>) => {
-    const hearings = overrides.hearings ?? [];
-    return {
-      bulkResultEnforcement: {
-        filterOptions: { courtSession: 'ANY' },
-        hearings,
-        hearingsById: hearings.reduce<Record<string, BulkResultEnforcementHearing>>((byId, h) => {
-          byId[h.id] = h;
-          return byId;
-        }, {}),
-        selectedHearingIds: [],
-        hasSearched: false,
-        ...overrides
-      }
-    } as BulkResultEnforcementFeatureState;
-  };
-
-  const setup = (initialState: BulkResultEnforcementFeatureState) => {
+  const setup = () => {
     navigate = jest.fn().mockResolvedValue(true);
+    getHearings = jest.fn().mockReturnValue(of({ hearings: [], totalPages: 0, totalMatched: 0 }));
 
     TestBed.configureTestingModule({
       imports: [ResultSelectedHearingsContainer],
       providers: [
-        provideMockStore({ initialState }),
+        BulkResultEnforcementStore,
+        { provide: BulkResultEnforcementService, useValue: { getHearings } },
         { provide: ActivatedRoute, useValue: {} },
         { provide: Router, useValue: { navigate } }
       ],
@@ -54,28 +41,29 @@ describe('ResultSelectedHearingsContainer', () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(ResultSelectedHearingsContainer);
-    TestBed.inject(MockStore);
     component = fixture.componentInstance;
     fixture.detectChanges();
   };
 
   it('should create', waitForAsync(() => {
-    setup(buildState({}));
+    setup();
     expect(component).toBeTruthy();
   }));
 
   it('should show only the hearings that are selected, grouped into sections', waitForAsync(() => {
-    setup(
-      buildState({
+    setup();
+    getHearings.mockReturnValue(
+      of({
         hearings: [hearing, { ...hearing, id: '2' }],
-        selectedHearingIds: ['1']
+        totalPages: 1,
+        totalMatched: 2
       })
     );
+    component.store.search({ filterOptions: {} });
+    component.store.setHearingsSelection(['1'], true);
+    fixture.detectChanges();
 
-    let sections: unknown[] = [];
-    component.vm$.subscribe(vm => (sections = vm.sections));
-
-    expect(sections).toEqual([
+    expect(component.sections()).toEqual([
       {
         key: `${hearing.hearingDate}|${hearing.courtRoomId}`,
         hearingDate: hearing.hearingDate,
@@ -87,19 +75,18 @@ describe('ResultSelectedHearingsContainer', () => {
   }));
 
   it('should dispatch setHearingsSelection with selected false when removing a hearing', waitForAsync(() => {
-    setup(buildState({ hearings: [hearing], selectedHearingIds: ['1'] }));
-    const store = TestBed.inject(MockStore);
-    const dispatchSpy = jest.spyOn(store, 'dispatch');
+    setup();
+    getHearings.mockReturnValue(of({ hearings: [hearing], totalPages: 1, totalMatched: 1 }));
+    component.store.search({ filterOptions: {} });
+    component.store.setHearingsSelection(['1'], true);
 
     component.onRemoveHearing('1');
 
-    expect(dispatchSpy).toHaveBeenCalledWith(
-      BulkResultEnforcementActions.setHearingsSelection({ hearingIds: ['1'], selected: false })
-    );
+    expect(component.store.selectedHearingIds()).toEqual([]);
   }));
 
   it('should navigate back when the back link is used', waitForAsync(() => {
-    setup(buildState({}));
+    setup();
 
     component.onBack();
 

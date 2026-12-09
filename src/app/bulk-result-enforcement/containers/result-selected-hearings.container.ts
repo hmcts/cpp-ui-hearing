@@ -1,17 +1,8 @@
-import { Component } from '@angular/core';
-import { AsyncPipe } from '@angular/common';
+import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { select, Store } from '@ngrx/store';
-import { BehaviorSubject, combineLatest, Observable } from 'rxjs';
-import { map } from 'rxjs/operators';
 import { PdkBackLink, PdkCore, PdkGrid, SelectOption } from '@cpp/pdk';
-import { BulkResultEnforcementCourtRoomSection } from '../model';
 import { groupHearingsIntoSections } from '../utils/bulk-result-enforcement.helper';
-import {
-  BulkResultEnforcementActions,
-  BulkResultEnforcementFeatureState,
-  getSelectedHearingsWithBusinessTypeDescription
-} from '../state';
+import { BulkResultEnforcementStore } from '../state';
 import {
   BulkResultEnforcementColumn,
   ResultInformationComponent,
@@ -20,18 +11,10 @@ import {
 
 const PAGE_SIZE = 10;
 
-interface ResultSelectedHearingsVM {
-  sections: BulkResultEnforcementCourtRoomSection[];
-  totalNumber: number;
-  currentPage: number;
-  totalPages: number;
-}
-
 @Component({
   selector: 'result-selected-hearings-container',
   templateUrl: './result-selected-hearings.container.html',
   imports: [
-    AsyncPipe,
     PdkGrid,
     PdkCore,
     PdkBackLink,
@@ -40,8 +23,13 @@ interface ResultSelectedHearingsVM {
   ]
 })
 export class ResultSelectedHearingsContainer {
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+
+  readonly store = inject(BulkResultEnforcementStore);
+
   readonly pageSize = PAGE_SIZE;
-  readonly vm$: Observable<ResultSelectedHearingsVM>;
+  readonly currentPage = signal(1);
 
   readonly columnConfig: BulkResultEnforcementColumn[] = [
     { key: 'businessType', label: 'Business type' },
@@ -55,45 +43,26 @@ export class ResultSelectedHearingsContainer {
   readonly resultOptions: SelectOption<string>[] = [];
   selectedResult: string | null = null;
 
-  private readonly currentPage$ = new BehaviorSubject<number>(1);
-
-  constructor(
-    private store: Store<BulkResultEnforcementFeatureState>,
-    private route: ActivatedRoute,
-    private router: Router
-  ) {
-    this.vm$ = combineLatest([
-      this.store.pipe(select(getSelectedHearingsWithBusinessTypeDescription)),
-      this.currentPage$
-    ]).pipe(
-      map(([selectedHearings, currentPage]) => {
-        const totalPages = Math.max(1, Math.ceil(selectedHearings.length / PAGE_SIZE));
-        const pageHearings = selectedHearings.slice(
-          (currentPage - 1) * PAGE_SIZE,
-          currentPage * PAGE_SIZE
-        );
-
-        return {
-          sections: groupHearingsIntoSections(pageHearings),
-          totalNumber: selectedHearings.length,
-          currentPage,
-          totalPages
-        };
-      })
+  readonly totalNumber = computed(
+    () => this.store.selectedHearingsWithBusinessTypeDescription().length
+  );
+  readonly totalPages = computed(() => Math.max(1, Math.ceil(this.totalNumber() / PAGE_SIZE)));
+  readonly sections = computed(() => {
+    const selectedHearings = this.store.selectedHearingsWithBusinessTypeDescription();
+    const currentPage = this.currentPage();
+    const pageHearings = selectedHearings.slice(
+      (currentPage - 1) * PAGE_SIZE,
+      currentPage * PAGE_SIZE
     );
-  }
+    return groupHearingsIntoSections(pageHearings);
+  });
 
   onPageChange(page: number): void {
-    this.currentPage$.next(page);
+    this.currentPage.set(page);
   }
 
   onRemoveHearing(hearingId: string): void {
-    this.store.dispatch(
-      BulkResultEnforcementActions.setHearingsSelection({
-        hearingIds: [hearingId],
-        selected: false
-      })
-    );
+    this.store.setHearingsSelection([hearingId], false);
   }
 
   onBack(): void {

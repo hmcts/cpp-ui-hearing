@@ -1,8 +1,8 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, input, output } from '@angular/core';
 import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
-import { MockStore, provideMockStore } from '@ngrx/store/testing';
+import { of } from 'rxjs';
 import { SelectOption } from '@cpp/pdk';
 import { AppConfigService } from '../../../config';
 import { BulkResultEnforcementContainer } from '../bulk-result-enforcement.container';
@@ -14,33 +14,34 @@ import {
   HearingSelectionEvent,
   SectionSelectionEvent
 } from '../../components/bulk-result-enforcement-table/bulk-result-enforcement-table.component';
-import { BulkResultEnforcementActions, BulkResultEnforcementFeatureState } from '../../state';
+import { BulkResultEnforcementStore } from '../../state';
 import {
   BulkResultEnforcementCourtRoomSection,
   BulkResultEnforcementFilters,
-  BulkResultEnforcementHearing,
-  BulkResultEnforcementState
+  BulkResultEnforcementHearing
 } from '../../model';
+import { BulkResultEnforcementService } from '../../services/bulk-result-enforcement.service';
 
 @Component({ selector: 'bulk-result-enforcement-filters', template: '' })
 class MockBulkResultEnforcementFiltersComponent {
-  @Input() initialValues: BulkResultEnforcementFilters | null;
-  @Input() businessTypeOptions: SelectOption<string>[] = [];
-  @Output() submitForm = new EventEmitter<BulkResultEnforcementFilters>();
+  initialValues = input<BulkResultEnforcementFilters | null>(null);
+  businessTypeOptions = input<SelectOption<string>[]>([]);
+  submitForm = output<BulkResultEnforcementFilters>();
 }
 
 @Component({ selector: 'bulk-result-enforcement-table', template: '' })
 class MockBulkResultEnforcementTableComponent {
-  @Input() sections: BulkResultEnforcementCourtRoomSection[] = [];
-  @Input() selectedHearingIds: string[] = [];
-  @Input() allSelected: boolean | null;
-  @Input() currentPage = 1;
-  @Input() pageSize = 10;
-  @Input() totalPages = 0;
-  @Output() toggleHearing = new EventEmitter<HearingSelectionEvent>();
-  @Output() toggleSection = new EventEmitter<SectionSelectionEvent>();
-  @Output() toggleAll = new EventEmitter<boolean>();
-  @Output() pageChange = new EventEmitter<number>();
+  sections = input<BulkResultEnforcementCourtRoomSection[]>([]);
+  selectedHearingIds = input<string[]>([]);
+  allSelected = input(false);
+  currentPage = input(1);
+  pageSize = input(10);
+  totalPages = input(0);
+  caseAtAGlanceBaseUrl = input('');
+  toggleHearing = output<HearingSelectionEvent>();
+  toggleSection = output<SectionSelectionEvent>();
+  toggleAll = output<boolean>();
+  pageChange = output<number>();
 }
 
 const hearing = {
@@ -49,6 +50,7 @@ const hearing = {
   courtRoomId: 'room-1',
   courtRoomName: 'Courtroom 1',
   hearingType: 'First hearing',
+  businessType: 'ENF',
   defendantName: 'Alan TESTENFONE',
   dateOfBirth: '1975-03-14',
   accountNumber: '0100100001C',
@@ -60,25 +62,17 @@ describe('BulkResultEnforcementContainer', () => {
   let component: BulkResultEnforcementContainer;
   let fixture: ComponentFixture<BulkResultEnforcementContainer>;
   let navigate: jest.Mock;
+  let getHearings: jest.Mock;
 
-  const buildState = (overrides: Partial<BulkResultEnforcementState>) =>
-    ({
-      bulkResultEnforcement: {
-        filterOptions: { courtSession: 'ANY' },
-        hearings: [],
-        selectedHearingIds: [],
-        hasSearched: false,
-        ...overrides
-      }
-    } as BulkResultEnforcementFeatureState);
-
-  const setup = (initialState: BulkResultEnforcementFeatureState) => {
+  const setup = () => {
     navigate = jest.fn().mockResolvedValue(true);
+    getHearings = jest.fn().mockReturnValue(of({ hearings: [], totalPages: 0, totalMatched: 0 }));
 
     TestBed.configureTestingModule({
       imports: [BulkResultEnforcementContainer],
       providers: [
-        provideMockStore({ initialState }),
+        BulkResultEnforcementStore,
+        { provide: BulkResultEnforcementService, useValue: { getHearings } },
         { provide: ActivatedRoute, useValue: {} },
         { provide: Router, useValue: { navigate } },
         { provide: AppConfigService, useValue: { appUrl: 'appUrl' } }
@@ -99,18 +93,17 @@ describe('BulkResultEnforcementContainer', () => {
       .compileComponents();
 
     fixture = TestBed.createComponent(BulkResultEnforcementContainer);
-    TestBed.inject(MockStore);
     component = fixture.componentInstance;
     fixture.detectChanges();
   };
 
   it('should create', waitForAsync(() => {
-    setup(buildState({}));
+    setup();
     expect(component).toBeTruthy();
   }));
 
   it('should show neither the message nor the table before a search is performed', waitForAsync(() => {
-    setup(buildState({ hasSearched: false }));
+    setup();
 
     expect(
       fixture.debugElement.query(By.css('[data-test-id="noHearingsFoundMessage"]'))
@@ -121,7 +114,9 @@ describe('BulkResultEnforcementContainer', () => {
   }));
 
   it('should show "No hearings found for selected filters" when the search returns none', waitForAsync(() => {
-    setup(buildState({ hasSearched: true, hearings: [] }));
+    setup();
+    component.onSubmitFormFilters({ courtSession: 'ANY' });
+    fixture.detectChanges();
 
     const message = fixture.debugElement.query(By.css('[data-test-id="noHearingsFoundMessage"]'));
     expect(message.nativeElement.textContent).toContain('No hearings found for selected filters');
@@ -131,7 +126,10 @@ describe('BulkResultEnforcementContainer', () => {
   }));
 
   it('should show the table and hide the message when the search returns hearings', waitForAsync(() => {
-    setup(buildState({ hasSearched: true, hearings: [hearing], selectedHearingIds: ['1'] }));
+    setup();
+    getHearings.mockReturnValue(of({ hearings: [hearing], totalPages: 1, totalMatched: 1 }));
+    component.onSubmitFormFilters({ courtSession: 'ANY' });
+    fixture.detectChanges();
 
     expect(
       fixture.debugElement.query(By.css('[data-test-id="noHearingsFoundMessage"]'))
@@ -142,51 +140,38 @@ describe('BulkResultEnforcementContainer', () => {
   }));
 
   it('should show the total matched count from the search, not just the current page size', waitForAsync(() => {
-    setup(
-      buildState({
-        hasSearched: true,
-        hearings: [hearing],
-        selectedHearingIds: ['1'],
-        totalMatched: 237
-      })
-    );
+    setup();
+    getHearings.mockReturnValue(of({ hearings: [hearing], totalPages: 1, totalMatched: 237 }));
+    component.onSubmitFormFilters({ courtSession: 'ANY' });
+    fixture.detectChanges();
 
     const message = fixture.debugElement.query(By.css('[data-test-id="hearingsSummaryMessage"]'));
     expect(message.nativeElement.textContent).toContain('Showing 1 of 237 hearings on');
   }));
 
   it('should reset the selection when new filters are submitted', waitForAsync(() => {
-    setup(buildState({}));
-    const store = TestBed.inject(MockStore);
-    const dispatchSpy = jest.spyOn(store, 'dispatch');
+    setup();
 
     component.onSubmitFormFilters({ courtSession: 'ANY' });
 
-    expect(dispatchSpy).toHaveBeenCalledWith(
-      BulkResultEnforcementActions.searchBulkResultEnforcement({
-        filterOptions: { courtSession: 'ANY', pageNumber: 1 },
-        resetSelection: true
-      })
-    );
+    expect(getHearings).toHaveBeenCalledWith({ courtSession: 'ANY', pageNumber: 1 });
+    expect(component.store.selectedHearingIds()).toEqual([]);
   }));
 
   it('should preserve the selection when changing page', waitForAsync(() => {
-    setup(buildState({ filterOptions: { courtSession: 'ANY', pageNumber: 1 } }));
-    const store = TestBed.inject(MockStore);
-    const dispatchSpy = jest.spyOn(store, 'dispatch');
+    setup();
+    getHearings.mockReturnValue(of({ hearings: [hearing], totalPages: 2, totalMatched: 2 }));
+    component.onSubmitFormFilters({ courtSession: 'ANY' });
+    component.store.setHearingsSelection(['1'], true);
 
     component.onPageChange(2);
 
-    expect(dispatchSpy).toHaveBeenCalledWith(
-      BulkResultEnforcementActions.searchBulkResultEnforcement({
-        filterOptions: { courtSession: 'ANY', pageNumber: 2 },
-        resetSelection: false
-      })
-    );
+    expect(getHearings).toHaveBeenCalledWith({ courtSession: 'ANY', pageNumber: 2 });
+    expect(component.store.selectedHearingIds()).toEqual(['1']);
   }));
 
   it('should navigate to result-selected-hearings', waitForAsync(() => {
-    setup(buildState({ hasSearched: true, hearings: [hearing], selectedHearingIds: ['1'] }));
+    setup();
 
     component.onResultSelectedCases();
 

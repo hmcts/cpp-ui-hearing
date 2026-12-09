@@ -7,17 +7,16 @@
     <h1 pdk-typography="heading-xlarge">Result multiple cases</h1>
   </pdk-grid>
 
-  @if (vm$ | async; as vm) {
   <pdk-grid full>
     <h2 pdk-typography="heading-medium">Selected hearings</h2>
 
     <result-selected-hearings-table
       [columnConfig]="columnConfig"
-      [sections]="vm.sections"
-      [currentPage]="vm.currentPage"
+      [sections]="sections()"
+      [currentPage]="currentPage()"
       [pageSize]="pageSize"
-      [totalPages]="vm.totalPages"
-      [totalNumber]="vm.totalNumber"
+      [totalPages]="totalPages()"
+      [totalNumber]="totalNumber()"
       (removeHearing)="onRemoveHearing($event)"
       (pageChange)="onPageChange($event)"
     >
@@ -34,5 +33,4 @@
     >
     </result-information>
   </pdk-grid>
-  }
 </pdk-grid>

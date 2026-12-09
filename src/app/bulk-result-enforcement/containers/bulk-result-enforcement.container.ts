@@ -1,10 +1,7 @@
-import { Component } from '@angular/core';
-import { AsyncPipe, DatePipe } from '@angular/common';
+import { Component, inject } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
-import { select, Store } from '@ngrx/store';
-import { Observable } from 'rxjs';
-import { map, take } from 'rxjs/operators';
-import { PdkButton, PdkCore, PdkGrid, PdkTagComponent, SelectOption } from '@cpp/pdk';
+import { PdkButton, PdkCore, PdkGrid, PdkTagComponent } from '@cpp/pdk';
 import { AppConfigService } from '../../config';
 import {
   BulkResultEnforcementFiltersComponent,
@@ -14,21 +11,13 @@ import {
   HearingSelectionEvent,
   SectionSelectionEvent
 } from '../components/bulk-result-enforcement-table/bulk-result-enforcement-table.component';
-import { BulkResultEnforcementFilters, BulkResultEnforcementVM } from '../model';
-import {
-  BulkResultEnforcementActions,
-  BulkResultEnforcementFeatureState,
-  getAllHearingsSelected,
-  getBulkResultEnforcementBusinessTypeOptions,
-  getBulkResultEnforcementFilters,
-  getBulkResultEnforcementVM
-} from '../state';
+import { BulkResultEnforcementFilters } from '../model';
+import { BulkResultEnforcementStore } from '../state';
 
 @Component({
   selector: 'bulk-result-enforcement-container',
   templateUrl: './bulk-result-enforcement.container.html',
   imports: [
-    AsyncPipe,
     DatePipe,
     PdkGrid,
     PdkCore,
@@ -39,73 +28,42 @@ import {
   ]
 })
 export class BulkResultEnforcementContainer {
-  readonly filterOptions$: Observable<BulkResultEnforcementFilters>;
-  readonly bulkResultEnforcementVM$: Observable<BulkResultEnforcementVM>;
-  readonly allSelected$: Observable<boolean>;
-  readonly businessTypeOptions$: Observable<SelectOption<string>[]>;
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly configService = inject(AppConfigService);
 
-  constructor(
-    private store: Store<BulkResultEnforcementFeatureState>,
-    private route: ActivatedRoute,
-    private router: Router,
-    private configService: AppConfigService
-  ) {
-    this.filterOptions$ = this.store.pipe(select(getBulkResultEnforcementFilters));
-    this.bulkResultEnforcementVM$ = this.store.pipe(select(getBulkResultEnforcementVM));
-    this.allSelected$ = this.store.pipe(select(getAllHearingsSelected));
-    this.businessTypeOptions$ = this.store.pipe(
-      select(getBulkResultEnforcementBusinessTypeOptions)
-    );
-  }
+  readonly store = inject(BulkResultEnforcementStore);
 
   onSubmitFormFilters(filterOptions: BulkResultEnforcementFilters): void {
-    this.store.dispatch(
-      BulkResultEnforcementActions.searchBulkResultEnforcement({
-        filterOptions: { ...filterOptions, pageNumber: 1 },
-        resetSelection: true
-      })
-    );
+    this.store.search({
+      filterOptions: { ...filterOptions, pageNumber: 1 },
+      resetSelection: true
+    });
   }
 
   onPageChange(pageNumber: number): void {
-    this.filterOptions$.pipe(take(1)).subscribe(filterOptions =>
-      this.store.dispatch(
-        BulkResultEnforcementActions.searchBulkResultEnforcement({
-          filterOptions: { ...filterOptions, pageNumber },
-          resetSelection: false
-        })
-      )
-    );
+    this.store.search({
+      filterOptions: { ...this.store.filterOptions(), pageNumber },
+      resetSelection: false
+    });
   }
 
   onToggleHearing({ hearingId, selected }: HearingSelectionEvent): void {
-    this.store.dispatch(
-      BulkResultEnforcementActions.setHearingsSelection({ hearingIds: [hearingId], selected })
-    );
+    this.store.setHearingsSelection([hearingId], selected);
   }
 
   onToggleSection({ hearingIds, selected }: SectionSelectionEvent): void {
-    this.store.dispatch(
-      BulkResultEnforcementActions.setHearingsSelection({ hearingIds, selected })
-    );
+    this.store.setHearingsSelection(hearingIds, selected);
   }
 
   onToggleAll(selected: boolean): void {
-    this.bulkResultEnforcementVM$
-      .pipe(
-        take(1),
-        map(vm =>
-          vm.sections.reduce<string[]>(
-            (hearingIds, section) => hearingIds.concat(section.hearings.map(hearing => hearing.id)),
-            []
-          )
-        )
-      )
-      .subscribe(hearingIds =>
-        this.store.dispatch(
-          BulkResultEnforcementActions.setHearingsSelection({ hearingIds, selected })
-        )
+    const hearingIds = this.store
+      .vm()
+      .sections.reduce<string[]>(
+        (ids, section) => ids.concat(section.hearings.map(hearing => hearing.id)),
+        []
       );
+    this.store.setHearingsSelection(hearingIds, selected);
   }
 
   get caseAtAGlanceBaseUrl(): string {
