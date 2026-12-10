@@ -4,6 +4,7 @@ import { of, throwError } from 'rxjs';
 import {
   BulkResultEnforcementHearing,
   BulkResultEnforcementHearingGroup,
+  BulkResultEnforcementHearingsResponse,
   MAX_BULK_RESULT_ENFORCEMENT_SELECTION
 } from '../../model';
 import { BulkResultEnforcementService } from '../../services/bulk-result-enforcement.service';
@@ -43,7 +44,7 @@ describe('withBulkResultEnforcementSearch', () => {
   const hearing = { id: '1', caseId: '' } as BulkResultEnforcementHearing;
 
   beforeEach(() => {
-    bulkResultEnforcementService = { getHearings: jest.fn() } as any;
+    bulkResultEnforcementService = { getHearings: jest.fn() };
 
     TestBed.configureTestingModule({
       providers: [
@@ -152,7 +153,10 @@ describe('withBulkResultEnforcementSearch', () => {
 
     it('should default totalMatched to 0 when the search does not return one', () => {
       bulkResultEnforcementService.getHearings.mockReturnValue(
-        of({ groups: toGroups([hearing]), totalPages: 0 } as any)
+        of({
+          groups: toGroups([hearing]),
+          totalPages: 0
+        } as BulkResultEnforcementHearingsResponse)
       );
 
       store.search({ filterOptions: {} });

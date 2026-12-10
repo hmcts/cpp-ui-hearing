@@ -62,7 +62,7 @@ describe('BulkResultEnforcementStore', () => {
     bulkResultEnforcementService = {
       getHearings: jest.fn(),
       getBusinessTypes: jest.fn()
-    } as any;
+    };
 
     TestBed.configureTestingModule({
       providers: [

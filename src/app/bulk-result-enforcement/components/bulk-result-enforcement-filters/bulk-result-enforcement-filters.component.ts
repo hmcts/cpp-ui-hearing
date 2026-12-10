@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, input, model, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, input, output } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
@@ -33,7 +33,7 @@ import { BulkResultEnforcementFilters } from '../../model';
   ]
 })
 export class BulkResultEnforcementFiltersComponent implements OnInit {
-  readonly initialValues = model.required<BulkResultEnforcementFilters>();
+  readonly initialValues = input.required<BulkResultEnforcementFilters>();
   readonly businessTypeOptions = input<SelectOption<string>[]>([]);
 
   readonly submitForm = output<BulkResultEnforcementFilters>();

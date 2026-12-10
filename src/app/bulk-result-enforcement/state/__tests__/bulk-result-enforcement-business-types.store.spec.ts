@@ -29,7 +29,7 @@ describe('withBulkResultEnforcementBusinessTypes', () => {
   >;
 
   beforeEach(() => {
-    bulkResultEnforcementService = { getBusinessTypes: jest.fn() } as any;
+    bulkResultEnforcementService = { getBusinessTypes: jest.fn() };
 
     TestBed.configureTestingModule({
       providers: [
