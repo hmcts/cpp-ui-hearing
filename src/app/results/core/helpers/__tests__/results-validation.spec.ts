@@ -762,7 +762,8 @@ describe('buildResultsValidationRequest', () => {
           hasExistingCtlRecord: false,
           isConvicted: false,
           defendantId: 'defendantId1',
-          isCivil: false
+          isCivil: false,
+          hasActiveElectronicMonitoring: false
         }
       ]);
     });
@@ -948,6 +949,74 @@ describe('buildResultsValidationRequest', () => {
 
         expect(request.offences[0]).toEqual(
           expect.objectContaining({ hasExistingCtlRecord: true, isConvicted: true })
+        );
+      });
+    });
+
+    describe('hasActiveElectronicMonitoring field', () => {
+      const buildHearingWithOffence = (offence: Partial<Offence>) =>
+        createMinimalHearing({
+          prosecutionCases: [
+            {
+              id: 'prosecutionCaseId1',
+              prosecutionCaseIdentifier: { caseURN: 'caseURN1' },
+              defendants: [createDefendant({ offences: [offence as Offence] })]
+            } as ProsecutionCaseDetails
+          ]
+        });
+
+      it('should set hasActiveElectronicMonitoring=false when no electronic monitoring offences are passed', () => {
+        const hearing = buildHearingWithOffence({
+          id: 'offenceId1',
+          offenceCode: 'TH68001',
+          offenceTitle: 'Theft',
+          orderIndex: 1
+        });
+
+        const request = buildResultsValidationRequest(createDraftResult({}), hearing, []);
+
+        expect(request.offences[0]).toEqual(
+          expect.objectContaining({ hasActiveElectronicMonitoring: false })
+        );
+      });
+
+      it('should set hasActiveElectronicMonitoring=true when the offence id is in the electronic monitoring offences', () => {
+        const hearing = buildHearingWithOffence({
+          id: 'offenceId1',
+          offenceCode: 'TH68001',
+          offenceTitle: 'Theft',
+          orderIndex: 1
+        });
+
+        const request = buildResultsValidationRequest(
+          createDraftResult({}),
+          hearing,
+          [],
+          [{ id: 'offenceId1' } as Offence]
+        );
+
+        expect(request.offences[0]).toEqual(
+          expect.objectContaining({ hasActiveElectronicMonitoring: true })
+        );
+      });
+
+      it('should set hasActiveElectronicMonitoring=false when the offence id is not in the electronic monitoring offences', () => {
+        const hearing = buildHearingWithOffence({
+          id: 'offenceId1',
+          offenceCode: 'TH68001',
+          offenceTitle: 'Theft',
+          orderIndex: 1
+        });
+
+        const request = buildResultsValidationRequest(
+          createDraftResult({}),
+          hearing,
+          [],
+          [{ id: 'offenceId2' } as Offence]
+        );
+
+        expect(request.offences[0]).toEqual(
+          expect.objectContaining({ hasActiveElectronicMonitoring: false })
         );
       });
     });

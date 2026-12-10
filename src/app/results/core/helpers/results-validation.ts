@@ -61,7 +61,8 @@ export const buildShareValidationErrorSummary = (
 export const buildResultsValidationRequest = (
   draftResult: DraftResult,
   hearing: HearingDetail,
-  defendants: HearingPersonDetails[]
+  defendants: HearingPersonDetails[],
+  electronicMonitoringOffences: Offence[] = []
 ): ResultsValidation => {
   return {
     hearingId: draftResult.hearingId,
@@ -69,7 +70,7 @@ export const buildResultsValidationRequest = (
     courtType: hearing.jurisdictionType,
     resultLines: buildResultLines(draftResult),
     defendants: buildDefendants(defendants),
-    offences: buildOffences(hearing)
+    offences: buildOffences(hearing, electronicMonitoringOffences)
   };
 };
 
@@ -182,12 +183,16 @@ const buildCaseOffences = (
   }, []);
 };
 
-const buildOffences = (hearing: HearingDetail): ResultsValidationOffence[] => {
+const buildOffences = (
+  hearing: HearingDetail,
+  electronicMonitoringOffences: Offence[] = []
+): ResultsValidationOffence[] => {
   const uniqueOffences = new Set<string>();
   const applicationOffences: OffenceWithCaseAndDefendant[] = buildApplicationOffences(
     hearing.courtApplications || []
   );
   const caseOffences = buildCaseOffences(hearing.prosecutionCases);
+  const electronicMonitoringOffenceIds = new Set(electronicMonitoringOffences.map(({ id }) => id));
 
   return caseOffences
     .concat(applicationOffences)
@@ -211,7 +216,8 @@ const buildOffences = (hearing: HearingDetail): ResultsValidationOffence[] => {
         hasExistingCtlRecord: !!offence.custodyTimeLimit,
         isConvicted,
         defendantId,
-        isCivil
+        isCivil,
+        hasActiveElectronicMonitoring: electronicMonitoringOffenceIds.has(offence.id)
       };
 
       if (offence?.bailStatus) {
