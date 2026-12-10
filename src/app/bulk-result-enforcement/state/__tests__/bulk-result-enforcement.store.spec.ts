@@ -1,0 +1,135 @@
+import { TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
+import { RotaBusinessType, RotaBusinessTypeCode } from '@cpp/reference-data';
+import { BulkResultEnforcementHearing, BulkResultEnforcementHearingGroup } from '../../model';
+import { BulkResultEnforcementService } from '../../services/bulk-result-enforcement.service';
+import { BulkResultEnforcementStore } from '../bulk-result-enforcement.store';
+
+function buildBusinessType(
+  typeCode: string,
+  typeDescription: string,
+  seqNum: number
+): RotaBusinessType {
+  return {
+    id: typeCode,
+    typeCode: typeCode as RotaBusinessTypeCode,
+    typeDescription,
+    seqNum,
+    slot: false,
+    duration: false
+  };
+}
+
+function toGroups(hearings: BulkResultEnforcementHearing[]): BulkResultEnforcementHearingGroup[] {
+  return hearings.map(hearing => ({
+    courtRoomId: hearing.courtRoomId,
+    courtRoomName: hearing.courtRoomName,
+    hearingDate: hearing.hearingDate,
+    hearings: [
+      {
+        hearingId: hearing.id,
+        cases: [{ caseId: hearing.caseId }],
+        hearingType: hearing.hearingType,
+        businessType: hearing.businessType,
+        defendantName: hearing.defendantName,
+        dateOfBirth: hearing.dateOfBirth,
+        accountNumber: hearing.accountNumber,
+        urn: hearing.urn,
+        offenceTitles: hearing.offences,
+        failedToShare: hearing.failedToShare
+      }
+    ]
+  }));
+}
+
+describe('BulkResultEnforcementStore', () => {
+  type TestStore = InstanceType<typeof BulkResultEnforcementStore>;
+  let store: TestStore;
+  let bulkResultEnforcementService: jest.Mocked<
+    Pick<BulkResultEnforcementService, 'getHearings' | 'getBusinessTypes'>
+  >;
+
+  const hearing = {
+    id: '1',
+    caseId: '',
+    hearingDate: '2024-08-13',
+    courtRoomId: 'room-1',
+    courtRoomName: 'Courtroom 1',
+    businessType: 'ENF'
+  } as BulkResultEnforcementHearing;
+
+  beforeEach(() => {
+    bulkResultEnforcementService = {
+      getHearings: jest.fn(),
+      getBusinessTypes: jest.fn()
+    };
+
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: BulkResultEnforcementService, useValue: bulkResultEnforcementService },
+        BulkResultEnforcementStore
+      ],
+      teardown: { destroyAfterEach: false }
+    });
+
+    store = TestBed.inject(BulkResultEnforcementStore);
+  });
+
+  it('should report an empty, unsearched view model before a search is performed', () => {
+    expect(store.vm().totalNumber).toBe(0);
+    expect(store.vm().hasSearched).toBe(false);
+  });
+
+  it('should group hearings into sections for the view model', () => {
+    bulkResultEnforcementService.getHearings.mockReturnValue(
+      of({ groups: toGroups([hearing]), totalPages: 1, totalMatched: 237 })
+    );
+
+    store.search({ filterOptions: {} });
+
+    const vm = store.vm();
+    expect(vm.totalNumber).toBe(1);
+    expect(vm.totalMatched).toBe(237);
+    expect(vm.hasSearched).toBe(true);
+    expect(vm.sections).toEqual([
+      {
+        key: '2024-08-13|room-1',
+        hearingDate: '2024-08-13',
+        courtRoomName: 'Courtroom 1',
+        judiciary: undefined,
+        hearings: [{ ...hearing, businessType: 'ENF' }]
+      }
+    ]);
+  });
+
+  it('should show the business type description, not the code, in the view model sections once business types are loaded', () => {
+    bulkResultEnforcementService.getBusinessTypes.mockReturnValue(
+      of([buildBusinessType('ENF', 'Enforcement', 1)])
+    );
+    bulkResultEnforcementService.getHearings.mockReturnValue(
+      of({ groups: toGroups([hearing]), totalPages: 1, totalMatched: 1 })
+    );
+
+    store.loadBusinessTypes().subscribe();
+    store.search({ filterOptions: {} });
+
+    expect(store.vm().sections[0].hearings[0].businessType).toBe('Enforcement');
+  });
+
+  it('should resolve the business type description on selected hearings', () => {
+    bulkResultEnforcementService.getBusinessTypes.mockReturnValue(
+      of([buildBusinessType('ENF', 'Enforcement', 1)])
+    );
+    bulkResultEnforcementService.getHearings.mockReturnValue(
+      of({ groups: toGroups([hearing]), totalPages: 1, totalMatched: 1 })
+    );
+
+    store.loadBusinessTypes().subscribe();
+    store.search({ filterOptions: {} });
+    store.setHearingsSelection(['1'], true);
+
+    expect(store.selectedHearingsWithBusinessTypeDescription()).toEqual([
+      { ...hearing, businessType: 'Enforcement' }
+    ]);
+  });
+});

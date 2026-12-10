@@ -1,0 +1,107 @@
+@let values = initialValues();
+
+<div pdk-margin-bottom="6">
+  <form
+    #form="ngForm"
+    data-test-id="bulkResultEnforcementFiltersForm"
+    pdk-form
+    (errors)="errors.emit($event)"
+    (validSubmit)="handleSubmitForm(form.value)"
+  >
+    <fieldset class="filter-container">
+      <h2 pdk-typography="heading-medium">Filter hearings</h2>
+      <pdk-grid container>
+        <pdk-grid one-third>
+          <pdk-form-field
+            label="Court"
+            labelType="small"
+            [errorMessages]="[{ rule: 'required', message: 'Select a court' }]"
+          >
+            <cpp-organisation-unit-autosuggest
+              [id]="'courtCentreFilter'"
+              name="courtCentre"
+              [ngModel]="values?.courtCentre"
+              (ngModelChange)="handleCourtCentreChange($event)"
+              [jurisdictionCode]="'B'"
+              required
+              data-role="bulk-result-enforcement-court-centre-input"
+            >
+            </cpp-organisation-unit-autosuggest>
+          </pdk-form-field>
+        </pdk-grid>
+
+        <pdk-grid one-third>
+          <pdk-form-field label="Courtroom (optional)" labelType="small">
+            <pdk-select
+              [ngModel]="values?.courtRoomId"
+              [name]="'courtRoomId'"
+              [options]="courtroomOptions"
+              justified
+              placeholder="Any"
+            >
+            </pdk-select>
+          </pdk-form-field>
+        </pdk-grid>
+
+        <pdk-grid one-third>
+          <pdk-form-field
+            label="Hearing date"
+            labelType="small"
+            [errorMessages]="[{ rule: 'required', message: 'Enter a hearing date' }]"
+          >
+            <pdk-date-input
+              name="hearingDate"
+              [id]="'hearingDate'"
+              [ngModel]="values?.hearingDate | date : 'yyyy-MM-dd'"
+              picker
+              required
+            >
+            </pdk-date-input>
+          </pdk-form-field>
+        </pdk-grid>
+      </pdk-grid>
+
+      <pdk-grid container>
+        <pdk-grid one-third>
+          <pdk-form-field label="Business type (optional)" labelType="small">
+            <pdk-select
+              [ngModel]="values?.businessType"
+              [name]="'businessType'"
+              [options]="businessTypeOptions()"
+              justified
+              placeholder=""
+            >
+            </pdk-select>
+          </pdk-form-field>
+        </pdk-grid>
+
+        <pdk-grid two-thirds>
+          <pdk-form-field label="Session type" labelType="small">
+            <pdk-radio-group
+              name="courtSession"
+              [ngModel]="values?.courtSession || 'ANY'"
+              [options]="courtSessionOptions"
+              inline
+            >
+            </pdk-radio-group>
+          </pdk-form-field>
+        </pdk-grid>
+      </pdk-grid>
+
+      <div class="actions" pdk-padding-top="2" pdk-margin-bottom="2">
+        <button type="submit" aria-label="Apply filters" pdk-button pdk-margin-bottom="0">
+          Apply filters
+        </button>
+        <a
+          data-test-id="reset-form"
+          aria-label="Reset the filters"
+          href="javascript:void(0)"
+          pdk-link
+          pdk-margin-left="4"
+          (click)="form.reset()"
+          >Reset filters</a
+        >
+      </div>
+    </fieldset>
+  </form>
+</div>

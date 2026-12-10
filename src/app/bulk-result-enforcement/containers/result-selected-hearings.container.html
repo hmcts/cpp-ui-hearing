@@ -1,0 +1,36 @@
+<pdk-grid container pdk-padding-top="6">
+  <pdk-grid full>
+    <div pdk-margin-bottom="4">
+      <a pdk-back-link href="javascript:void(0)" (click)="onBack()" data-test-id="backLink">Back</a>
+    </div>
+
+    <h1 pdk-typography="heading-xlarge">Result multiple cases</h1>
+  </pdk-grid>
+
+  <pdk-grid full>
+    <h2 pdk-typography="heading-medium">Selected hearings</h2>
+
+    <result-selected-hearings-table
+      [columnConfig]="columnConfig"
+      [sections]="sections()"
+      [currentPage]="currentPage()"
+      [pageSize]="pageSize"
+      [totalPages]="totalPages()"
+      [totalNumber]="totalNumber()"
+      (removeHearing)="onRemoveHearing($event)"
+      (pageChange)="onPageChange($event)"
+    >
+    </result-selected-hearings-table>
+  </pdk-grid>
+
+  <pdk-grid one-half>
+    <result-information
+      [resultOptions]="resultOptions"
+      [selectedResult]="selectedResult"
+      (selectResult)="onSelectResult($event)"
+      (addAnotherResult)="onAddAnotherResult()"
+      (continueClicked)="onContinue()"
+    >
+    </result-information>
+  </pdk-grid>
+</pdk-grid>

@@ -1,0 +1,211 @@
+import { Component, input, output } from '@angular/core';
+import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { ActivatedRoute, Router } from '@angular/router';
+import { of } from 'rxjs';
+import { SelectOption } from '@cpp/pdk';
+import { AppConfigService } from '../../../config';
+import { BulkResultEnforcementContainer } from '../bulk-result-enforcement.container';
+import {
+  BulkResultEnforcementFiltersComponent,
+  BulkResultEnforcementTableComponent
+} from '../../components';
+import {
+  HearingSelectionEvent,
+  SectionSelectionEvent
+} from '../../components/bulk-result-enforcement-table/bulk-result-enforcement-table.component';
+import { BulkResultEnforcementStore } from '../../state';
+import {
+  BulkResultEnforcementCourtRoomSection,
+  BulkResultEnforcementFilters,
+  BulkResultEnforcementHearing,
+  BulkResultEnforcementHearingGroup
+} from '../../model';
+import { BulkResultEnforcementService } from '../../services/bulk-result-enforcement.service';
+
+function toGroups(hearings: BulkResultEnforcementHearing[]): BulkResultEnforcementHearingGroup[] {
+  return hearings.map(hearing => ({
+    courtRoomId: hearing.courtRoomId,
+    courtRoomName: hearing.courtRoomName,
+    hearingDate: hearing.hearingDate,
+    hearings: [
+      {
+        hearingId: hearing.id,
+        cases: [{ caseId: hearing.caseId }],
+        hearingType: hearing.hearingType,
+        businessType: hearing.businessType,
+        defendantName: hearing.defendantName,
+        dateOfBirth: hearing.dateOfBirth,
+        accountNumber: hearing.accountNumber,
+        urn: hearing.urn,
+        offenceTitles: hearing.offences,
+        failedToShare: hearing.failedToShare
+      }
+    ]
+  }));
+}
+
+@Component({ selector: 'bulk-result-enforcement-filters', template: '' })
+class MockBulkResultEnforcementFiltersComponent {
+  initialValues = input<BulkResultEnforcementFilters | null>(null);
+  businessTypeOptions = input<SelectOption<string>[]>([]);
+  submitForm = output<BulkResultEnforcementFilters>();
+}
+
+@Component({ selector: 'bulk-result-enforcement-table', template: '' })
+class MockBulkResultEnforcementTableComponent {
+  sections = input<BulkResultEnforcementCourtRoomSection[]>([]);
+  selectedHearingIds = input<string[]>([]);
+  allSelected = input(false);
+  currentPage = input(1);
+  pageSize = input(10);
+  totalPages = input(0);
+  caseAtAGlanceBaseUrl = input('');
+  toggleHearing = output<HearingSelectionEvent>();
+  toggleSection = output<SectionSelectionEvent>();
+  toggleAll = output<boolean>();
+  pageChange = output<number>();
+}
+
+const hearing = {
+  id: '1',
+  hearingDate: '2024-08-13',
+  courtRoomId: 'room-1',
+  courtRoomName: 'Courtroom 1',
+  hearingType: 'First hearing',
+  businessType: 'ENF',
+  defendantName: 'Alan TESTENFONE',
+  dateOfBirth: '1975-03-14',
+  accountNumber: '0100100001C',
+  urn: 'ENF30110001',
+  offences: ['Referral by fines officer to court']
+} as BulkResultEnforcementHearing;
+
+describe('BulkResultEnforcementContainer', () => {
+  let component: BulkResultEnforcementContainer;
+  let fixture: ComponentFixture<BulkResultEnforcementContainer>;
+  let navigate: jest.Mock;
+  let getHearings: jest.Mock;
+
+  const setup = () => {
+    navigate = jest.fn().mockResolvedValue(true);
+    getHearings = jest.fn().mockReturnValue(of({ groups: [], totalPages: 0, totalMatched: 0 }));
+
+    TestBed.configureTestingModule({
+      imports: [BulkResultEnforcementContainer],
+      providers: [
+        BulkResultEnforcementStore,
+        { provide: BulkResultEnforcementService, useValue: { getHearings } },
+        { provide: ActivatedRoute, useValue: {} },
+        { provide: Router, useValue: { navigate } },
+        { provide: AppConfigService, useValue: { appUrl: 'appUrl' } }
+      ],
+      teardown: { destroyAfterEach: false }
+    })
+      .overrideComponent(BulkResultEnforcementContainer, {
+        remove: {
+          imports: [BulkResultEnforcementFiltersComponent, BulkResultEnforcementTableComponent]
+        },
+        add: {
+          imports: [
+            MockBulkResultEnforcementFiltersComponent,
+            MockBulkResultEnforcementTableComponent
+          ]
+        }
+      })
+      .compileComponents();
+
+    fixture = TestBed.createComponent(BulkResultEnforcementContainer);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  };
+
+  it('should create', waitForAsync(() => {
+    setup();
+    expect(component).toBeTruthy();
+  }));
+
+  it('should show neither the message nor the table before a search is performed', waitForAsync(() => {
+    setup();
+
+    expect(
+      fixture.debugElement.query(By.css('[data-test-id="noHearingsFoundMessage"]'))
+    ).toBeNull();
+    expect(
+      fixture.debugElement.query(By.directive(MockBulkResultEnforcementTableComponent))
+    ).toBeNull();
+  }));
+
+  it('should show "No hearings found for selected filters" when the search returns none', waitForAsync(() => {
+    setup();
+    component.onSubmitFormFilters({ courtSession: 'ANY' });
+    fixture.detectChanges();
+
+    const message = fixture.debugElement.query(By.css('[data-test-id="noHearingsFoundMessage"]'));
+    expect(message.nativeElement.textContent).toContain('No hearings found for selected filters');
+    expect(
+      fixture.debugElement.query(By.directive(MockBulkResultEnforcementTableComponent))
+    ).toBeNull();
+  }));
+
+  it('should show the table and hide the message when the search returns hearings', waitForAsync(() => {
+    setup();
+    getHearings.mockReturnValue(
+      of({ groups: toGroups([hearing]), totalPages: 1, totalMatched: 1 })
+    );
+    component.onSubmitFormFilters({ courtSession: 'ANY' });
+    fixture.detectChanges();
+
+    expect(
+      fixture.debugElement.query(By.css('[data-test-id="noHearingsFoundMessage"]'))
+    ).toBeNull();
+    expect(
+      fixture.debugElement.query(By.directive(MockBulkResultEnforcementTableComponent))
+    ).toBeTruthy();
+  }));
+
+  it('should show the total matched count from the search, not just the current page size', waitForAsync(() => {
+    setup();
+    getHearings.mockReturnValue(
+      of({ groups: toGroups([hearing]), totalPages: 1, totalMatched: 237 })
+    );
+    component.onSubmitFormFilters({ courtSession: 'ANY' });
+    fixture.detectChanges();
+
+    const message = fixture.debugElement.query(By.css('[data-test-id="hearingsSummaryMessage"]'));
+    expect(message.nativeElement.textContent).toContain('Showing 1 of 237 hearings on');
+  }));
+
+  it('should reset the selection when new filters are submitted', waitForAsync(() => {
+    setup();
+
+    component.onSubmitFormFilters({ courtSession: 'ANY' });
+
+    expect(getHearings).toHaveBeenCalledWith({ courtSession: 'ANY', pageNumber: 1 });
+    expect(component.store.selectedHearingIds()).toEqual([]);
+  }));
+
+  it('should preserve the selection when changing page', waitForAsync(() => {
+    setup();
+    getHearings.mockReturnValue(
+      of({ groups: toGroups([hearing]), totalPages: 2, totalMatched: 2 })
+    );
+    component.onSubmitFormFilters({ courtSession: 'ANY' });
+    component.store.setHearingsSelection(['1'], true);
+
+    component.onPageChange(2);
+
+    expect(getHearings).toHaveBeenCalledWith({ courtSession: 'ANY', pageNumber: 2 });
+    expect(component.store.selectedHearingIds()).toEqual(['1']);
+  }));
+
+  it('should navigate to result-selected-hearings', waitForAsync(() => {
+    setup();
+
+    component.onResultSelectedCases();
+
+    expect(navigate).toHaveBeenCalledWith(['result-selected-hearings'], {
+      relativeTo: expect.anything()
+    });
+  }));
+});

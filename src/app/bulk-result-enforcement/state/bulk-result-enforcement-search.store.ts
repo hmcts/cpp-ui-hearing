@@ -1,0 +1,130 @@
+import { computed, inject } from '@angular/core';
+import {
+  patchState,
+  signalStoreFeature,
+  withComputed,
+  withMethods,
+  withState
+} from '@ngrx/signals';
+import { rxMethod } from '@ngrx/signals/rxjs-interop';
+import { tapResponse } from '@ngrx/operators';
+import { pipe, switchMap, tap } from 'rxjs';
+import {
+  BulkResultEnforcementFilters,
+  BulkResultEnforcementHearing,
+  BulkResultEnforcementHearingGroup
+} from '../model';
+import { BulkResultEnforcementService } from '../services/bulk-result-enforcement.service';
+import {
+  toHearings,
+  toHearingsById,
+  updateHearingsSelection
+} from '../utils/bulk-result-enforcement.helper';
+
+export interface BulkResultEnforcementSearchState {
+  filterOptions: BulkResultEnforcementFilters;
+  groups: BulkResultEnforcementHearingGroup[];
+  hearingsById: Record<string, BulkResultEnforcementHearing>;
+  totalPages: number;
+  totalMatched: number;
+  selectedHearingIds: string[];
+  hasSearched: boolean;
+}
+
+export const initialBulkResultEnforcementSearchState: BulkResultEnforcementSearchState = {
+  filterOptions: {
+    courtSession: 'ANY',
+    pageNumber: 1,
+    pageSize: 100
+  },
+  groups: [],
+  hearingsById: {},
+  totalPages: 0,
+  totalMatched: 0,
+  selectedHearingIds: [],
+  hasSearched: false
+};
+
+export interface SearchBulkResultEnforcement {
+  filterOptions: BulkResultEnforcementFilters;
+  resetSelection?: boolean;
+}
+
+interface SearchBulkResultEnforcementResult {
+  groups: BulkResultEnforcementHearingGroup[];
+  totalPages?: number;
+  totalMatched?: number;
+  resetSelection?: boolean;
+}
+
+export const withBulkResultEnforcementSearch = () =>
+  signalStoreFeature(
+    withState(initialBulkResultEnforcementSearchState),
+    withComputed(({ groups }) => ({
+      // Selector: derives the flat, table-ready hearings from the raw backend groups.
+      hearings: computed(() => toHearings(groups()))
+    })),
+    withComputed(({ hearings, hearingsById, selectedHearingIds }) => ({
+      selectedHearings: computed(() => {
+        const hearingsLookup = hearingsById();
+        return selectedHearingIds()
+          .map(hearingId => hearingsLookup[hearingId])
+          .filter((hearing): hearing is BulkResultEnforcementHearing => !!hearing);
+      }),
+      allHearingsSelected: computed(
+        () =>
+          hearings().length > 0 &&
+          hearings().every(hearing => selectedHearingIds().includes(hearing.id))
+      )
+    })),
+    withMethods((store, bulkResultEnforcementService = inject(BulkResultEnforcementService)) => {
+      const applySearchResult = (result: SearchBulkResultEnforcementResult) => {
+        patchState(store, () => ({
+          groups: result.groups,
+          totalPages: result.totalPages ?? 0,
+          totalMatched: result.totalMatched ?? 0
+        }));
+
+        const hearings = store.hearings();
+        patchState(store, state => ({
+          selectedHearingIds: result.resetSelection ?? true ? [] : state.selectedHearingIds,
+          hearingsById:
+            result.resetSelection ?? true
+              ? toHearingsById(hearings)
+              : { ...state.hearingsById, ...toHearingsById(hearings) },
+          hasSearched: true
+        }));
+      };
+
+      return {
+        setHearingsSelection: (hearingIds: string[], selected: boolean) =>
+          patchState(store, state => ({
+            selectedHearingIds: updateHearingsSelection(
+              state.selectedHearingIds,
+              hearingIds,
+              selected
+            )
+          })),
+        search: rxMethod<SearchBulkResultEnforcement>(
+          pipe(
+            tap(({ filterOptions }) => patchState(store, () => ({ filterOptions }))),
+            switchMap(({ filterOptions, resetSelection }) =>
+              bulkResultEnforcementService.getHearings(filterOptions).pipe(
+                tapResponse({
+                  next: ({ groups, totalPages, totalMatched }) =>
+                    applySearchResult({ groups, totalPages, totalMatched, resetSelection }),
+                  error: () =>
+                    applySearchResult({
+                      groups: [],
+                      totalPages: 0,
+                      totalMatched: 0,
+                      resetSelection
+                    })
+                })
+              )
+            )
+          )
+        )
+      };
+    })
+  );

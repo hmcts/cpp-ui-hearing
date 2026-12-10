@@ -1,0 +1,25 @@
+<h2 pdk-typography="heading-medium" pdk-margin-top="6">Result information</h2>
+
+<pdk-form-field
+  label="Select result"
+  labelType="small"
+  hintText="Start typing to view results you can apply"
+>
+  <pdk-select
+    [ngModel]="selectedResult()"
+    [ngModelOptions]="{ standalone: true }"
+    [options]="resultOptions()"
+    placeholder="Select results"
+    justified
+    (ngModelChange)="onSelectResult($event)"
+  >
+  </pdk-select>
+</pdk-form-field>
+
+<button pdk-button="secondary" pdk-margin-top="4" (click)="onAddAnotherResult()">
+  Add another result
+</button>
+
+<div pdk-margin-top="4">
+  <button pdk-button type="button" (click)="onContinue()">Continue</button>
+</div>

@@ -66,7 +66,11 @@ describe('MagistratesHearingListContainer', () => {
     userGrantAccess: { object: 'GrantExtendedHearingAccess', action: 'GrantAccess' },
     viewCpSearch: { object: 'CP Search', action: 'View' },
     viewHearing: { object: 'CaseAccess', action: 'View' },
-    viewIntelligence: { object: 'AI search', action: 'View' }
+    viewIntelligence: { object: 'AI search', action: 'View' },
+    viewBulkResultEnforcement: {
+      object: 'Bulk resulting for Enforcement',
+      action: 'Home page link'
+    }
   };
 
   beforeEach(async () => {
