@@ -3,5 +3,6 @@
   "idamProfilePage": "http://localhost:81/idam/manageaccount",
   "idamLogoutPage": "/gateway/SPInitiatedSLO",
   "proxy": false,
-  "appUrl": "http://localhost"
+  "appUrl": "http://localhost",
+  "bulkResultEnforcementMaxSelection": 100
 }

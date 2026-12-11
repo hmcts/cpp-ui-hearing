@@ -1,5 +1,6 @@
 import { Component, input, output } from '@angular/core';
 import { DatePipe } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import {
   PdkCore,
   PdkLinkDirective,
@@ -9,7 +10,8 @@ import {
   PdkTableHeaderDirective,
   PdkTableBodyDirective,
   PdkTableRowDirective,
-  PdkTableCellDirective
+  PdkTableCellDirective,
+  PdkTagComponent
 } from '@cpp/pdk';
 import { BulkResultEnforcementCourtRoomSection } from '../../model';
 import { BulkResultEnforcementColumn } from '../bulk-result-enforcement-table/bulk-result-enforcement-table.component';
@@ -20,6 +22,7 @@ import { BulkResultEnforcementColumn } from '../bulk-result-enforcement-table/bu
   styleUrls: ['./result-selected-hearings-table.component.scss'],
   imports: [
     DatePipe,
+    RouterLink,
     PdkCore,
     PdkLinkDirective,
     PdkPaginationComponent,
@@ -28,7 +31,8 @@ import { BulkResultEnforcementColumn } from '../bulk-result-enforcement-table/bu
     PdkTableHeaderDirective,
     PdkTableBodyDirective,
     PdkTableRowDirective,
-    PdkTableCellDirective
+    PdkTableCellDirective,
+    PdkTagComponent
   ]
 })
 export class ResultSelectedHearingsTableComponent {

@@ -35,6 +35,9 @@ function toGroups(hearings: BulkResultEnforcementHearing[]): BulkResultEnforceme
         hearingType: hearing.hearingType,
         businessType: hearing.businessType,
         defendantName: hearing.defendantName,
+        firstName: hearing.firstName,
+        lastName: hearing.lastName,
+        organisationName: hearing.organisationName,
         dateOfBirth: hearing.dateOfBirth,
         accountNumber: hearing.accountNumber,
         urn: hearing.urn,
@@ -61,6 +64,7 @@ class MockBulkResultEnforcementTableComponent {
   pageSize = input(10);
   totalPages = input(0);
   caseAtAGlanceBaseUrl = input('');
+  maxSelection = input(100);
   toggleHearing = output<HearingSelectionEvent>();
   toggleSection = output<SectionSelectionEvent>();
   toggleAll = output<boolean>();
@@ -89,7 +93,9 @@ describe('BulkResultEnforcementContainer', () => {
 
   const setup = () => {
     navigate = jest.fn().mockResolvedValue(true);
-    getHearings = jest.fn().mockReturnValue(of({ groups: [], totalPages: 0, totalMatched: 0 }));
+    getHearings = jest
+      .fn()
+      .mockReturnValue(of({ groups: [], totalPages: 0, totalMatched: 0, inFlightCount: 0 }));
 
     TestBed.configureTestingModule({
       imports: [BulkResultEnforcementContainer],
@@ -98,7 +104,10 @@ describe('BulkResultEnforcementContainer', () => {
         { provide: BulkResultEnforcementService, useValue: { getHearings } },
         { provide: ActivatedRoute, useValue: {} },
         { provide: Router, useValue: { navigate } },
-        { provide: AppConfigService, useValue: { appUrl: 'appUrl' } }
+        {
+          provide: AppConfigService,
+          useValue: { appUrl: 'appUrl', bulkResultEnforcementMaxSelection: 100 }
+        }
       ],
       teardown: { destroyAfterEach: false }
     })
@@ -151,7 +160,7 @@ describe('BulkResultEnforcementContainer', () => {
   it('should show the table and hide the message when the search returns hearings', waitForAsync(() => {
     setup();
     getHearings.mockReturnValue(
-      of({ groups: toGroups([hearing]), totalPages: 1, totalMatched: 1 })
+      of({ groups: toGroups([hearing]), totalPages: 1, totalMatched: 1, inFlightCount: 0 })
     );
     component.onSubmitFormFilters({ courtSession: 'ANY' });
     fixture.detectChanges();
@@ -167,13 +176,47 @@ describe('BulkResultEnforcementContainer', () => {
   it('should show the total matched count from the search, not just the current page size', waitForAsync(() => {
     setup();
     getHearings.mockReturnValue(
-      of({ groups: toGroups([hearing]), totalPages: 1, totalMatched: 237 })
+      of({ groups: toGroups([hearing]), totalPages: 1, totalMatched: 237, inFlightCount: 0 })
     );
     component.onSubmitFormFilters({ courtSession: 'ANY' });
     fixture.detectChanges();
 
     const message = fixture.debugElement.query(By.css('[data-test-id="hearingsSummaryMessage"]'));
     expect(message.nativeElement.textContent).toContain('Showing 1 of 237 hearings on');
+  }));
+
+  it('should show a pluralised sharing-status message when cases are being shared', waitForAsync(() => {
+    setup();
+    getHearings.mockReturnValue(
+      of({ groups: [], totalPages: 0, totalMatched: 0, inFlightCount: 1 })
+    );
+    component.onSubmitFormFilters({ courtSession: 'ANY' });
+    fixture.detectChanges();
+
+    const message = fixture.debugElement.query(By.css('[data-test-id="inFlightSharingMessage"]'));
+    expect(message.nativeElement.textContent).toContain('Results for 1 case are being shared');
+  }));
+
+  it('should pluralise the sharing-status message for more than one case', waitForAsync(() => {
+    setup();
+    getHearings.mockReturnValue(
+      of({ groups: [], totalPages: 0, totalMatched: 0, inFlightCount: 3 })
+    );
+    component.onSubmitFormFilters({ courtSession: 'ANY' });
+    fixture.detectChanges();
+
+    const message = fixture.debugElement.query(By.css('[data-test-id="inFlightSharingMessage"]'));
+    expect(message.nativeElement.textContent).toContain('Results for 3 cases are being shared');
+  }));
+
+  it('should not show the sharing-status message when no cases are being shared', waitForAsync(() => {
+    setup();
+    component.onSubmitFormFilters({ courtSession: 'ANY' });
+    fixture.detectChanges();
+
+    expect(
+      fixture.debugElement.query(By.css('[data-test-id="inFlightSharingMessage"]'))
+    ).toBeNull();
   }));
 
   it('should reset the selection when new filters are submitted', waitForAsync(() => {
@@ -188,7 +231,7 @@ describe('BulkResultEnforcementContainer', () => {
   it('should preserve the selection when changing page', waitForAsync(() => {
     setup();
     getHearings.mockReturnValue(
-      of({ groups: toGroups([hearing]), totalPages: 2, totalMatched: 2 })
+      of({ groups: toGroups([hearing]), totalPages: 2, totalMatched: 2, inFlightCount: 0 })
     );
     component.onSubmitFormFilters({ courtSession: 'ANY' });
     component.store.setHearingsSelection(['1'], true);

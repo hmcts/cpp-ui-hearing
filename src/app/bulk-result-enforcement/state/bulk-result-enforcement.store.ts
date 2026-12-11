@@ -40,7 +40,8 @@ export const BulkResultEnforcementStore = signalStore(
         totalMatched: store.totalMatched(),
         totalPages: store.totalPages(),
         selectedHearingIds: store.selectedHearingIds(),
-        hasSearched: store.hasSearched()
+        hasSearched: store.hasSearched(),
+        inFlightCount: store.inFlightCount()
       })
     )
   }))
