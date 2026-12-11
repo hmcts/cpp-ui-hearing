@@ -104,6 +104,7 @@ export interface ResultsValidationOffence {
   bailStatus?: string;
   defendantId: string;
   caseMarkers?: string[];
+  isCivil: boolean;
 }
 
 export interface ResultsValidation {
@@ -121,4 +122,5 @@ export interface OffenceWithCaseAndDefendant {
   caseUrn?: string;
   defendantId: string;
   caseMarkers?: string[];
+  isCivil: boolean;
 }
