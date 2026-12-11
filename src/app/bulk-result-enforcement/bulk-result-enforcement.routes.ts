@@ -1,6 +1,10 @@
 import { Routes } from '@angular/router';
 import { OrganisationUnitsGuard } from '@cpp/reference-data';
-import { BulkResultEnforcementStore, bulkResultEnforcementBusinessTypesGuard } from './state';
+import {
+  BulkResultEnforcementStore,
+  bulkResultEnforcementBusinessTypesGuard,
+  resultSelectedHearingsGuard
+} from './state';
 import { ERROR_ROUTE_PATHS } from '@cpp/application';
 import { permissionsExist, RolePermission, UserPermissionsExistGuard } from '@cpp/users-groups';
 import { userPermissions } from '../config';
@@ -12,6 +16,15 @@ export const routes: Routes = [
   {
     path: '',
     providers: [BulkResultEnforcementStore],
+    canActivate: [
+      UserPermissionsExistGuard,
+      OrganisationUnitsGuard,
+      bulkResultEnforcementBusinessTypesGuard
+    ],
+    data: {
+      userPermissionsExistsPredicate: manageBulkResultEnforcementGuardHelper,
+      userPermissionsExistsErrorRedirectTo: `/${ERROR_ROUTE_PATHS.unauthorised}`
+    },
     children: [
       {
         path: '',
@@ -19,15 +32,8 @@ export const routes: Routes = [
           import('./containers/bulk-result-enforcement.container').then(
             c => c.BulkResultEnforcementContainer
           ),
-        canActivate: [
-          UserPermissionsExistGuard,
-          OrganisationUnitsGuard,
-          bulkResultEnforcementBusinessTypesGuard
-        ],
         data: {
-          title: 'Bulk Result Enforcement | Common Platform | GOV.UK',
-          userPermissionsExistsPredicate: manageBulkResultEnforcementGuardHelper,
-          userPermissionsExistsErrorRedirectTo: `/${ERROR_ROUTE_PATHS.unauthorised}`
+          title: 'Bulk Result Enforcement | Common Platform | GOV.UK'
         }
       },
       {
@@ -36,6 +42,7 @@ export const routes: Routes = [
           import('./containers/result-selected-hearings.container').then(
             c => c.ResultSelectedHearingsContainer
           ),
+        canActivate: [resultSelectedHearingsGuard],
         data: {
           title: 'Result Selected Hearings | Common Platform | GOV.UK'
         }

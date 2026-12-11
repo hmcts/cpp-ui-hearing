@@ -9,7 +9,12 @@
     >
     </bulk-result-enforcement-filters>
 
-    @if (store.hasSearched()) { @if (store.vm().totalNumber === 0) {
+    @if (store.hasSearched()) { @if (store.vm().inFlightCount > 0) {
+    <p pdk-margin-top="4" data-test-id="inFlightSharingMessage">
+      Results for {{ store.vm().inFlightCount }} case{{ store.vm().inFlightCount === 1 ? '' : 's' }}
+      are being shared
+    </p>
+    } @if (store.vm().totalNumber === 0) {
     <p pdk-margin-top="4" pdk-margin-bottom="4" data-test-id="noHearingsFoundMessage">
       No hearings found for selected filters
     </p>
@@ -31,7 +36,8 @@
       </button>
 
       <p class="text-right" data-test-id="selectionLimitMessage">
-        Up to 100 cases are shown on each page. You can select up to 100 cases at a time.
+        Up to 100 cases are shown on each page. You can select up to {{ maxSelection }} cases at a
+        time.
       </p>
     </div>
 
@@ -47,6 +53,7 @@
       [pageSize]="store.filterOptions().pageSize ?? 100"
       [totalPages]="store.vm().totalPages"
       [caseAtAGlanceBaseUrl]="caseAtAGlanceBaseUrl"
+      [maxSelection]="maxSelection"
       (toggleHearing)="onToggleHearing($event)"
       (toggleSection)="onToggleSection($event)"
       (toggleAll)="onToggleAll($event)"

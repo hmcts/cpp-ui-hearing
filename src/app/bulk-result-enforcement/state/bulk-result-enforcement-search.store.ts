@@ -9,6 +9,7 @@ import {
 import { rxMethod } from '@ngrx/signals/rxjs-interop';
 import { tapResponse } from '@ngrx/operators';
 import { pipe, switchMap, tap } from 'rxjs';
+import { AppConfigService } from '../../config';
 import {
   BulkResultEnforcementFilters,
   BulkResultEnforcementHearing,
@@ -29,6 +30,7 @@ export interface BulkResultEnforcementSearchState {
   totalMatched: number;
   selectedHearingIds: string[];
   hasSearched: boolean;
+  inFlightCount: number;
 }
 
 export const initialBulkResultEnforcementSearchState: BulkResultEnforcementSearchState = {
@@ -42,7 +44,8 @@ export const initialBulkResultEnforcementSearchState: BulkResultEnforcementSearc
   totalPages: 0,
   totalMatched: 0,
   selectedHearingIds: [],
-  hasSearched: false
+  hasSearched: false,
+  inFlightCount: 0
 };
 
 export interface SearchBulkResultEnforcement {
@@ -54,6 +57,7 @@ interface SearchBulkResultEnforcementResult {
   groups: BulkResultEnforcementHearingGroup[];
   totalPages?: number;
   totalMatched?: number;
+  inFlightCount?: number;
   resetSelection?: boolean;
 }
 
@@ -77,54 +81,69 @@ export const withBulkResultEnforcementSearch = () =>
           hearings().every(hearing => selectedHearingIds().includes(hearing.id))
       )
     })),
-    withMethods((store, bulkResultEnforcementService = inject(BulkResultEnforcementService)) => {
-      const applySearchResult = (result: SearchBulkResultEnforcementResult) => {
-        patchState(store, () => ({
-          groups: result.groups,
-          totalPages: result.totalPages ?? 0,
-          totalMatched: result.totalMatched ?? 0
-        }));
+    withMethods(
+      (
+        store,
+        bulkResultEnforcementService = inject(BulkResultEnforcementService),
+        configService = inject(AppConfigService)
+      ) => {
+        const applySearchResult = (result: SearchBulkResultEnforcementResult) => {
+          patchState(store, () => ({
+            groups: result.groups,
+            totalPages: result.totalPages ?? 0,
+            totalMatched: result.totalMatched ?? 0,
+            inFlightCount: result.inFlightCount ?? 0
+          }));
 
-        const hearings = store.hearings();
-        patchState(store, state => ({
-          selectedHearingIds: result.resetSelection ?? true ? [] : state.selectedHearingIds,
-          hearingsById:
-            result.resetSelection ?? true
-              ? toHearingsById(hearings)
-              : { ...state.hearingsById, ...toHearingsById(hearings) },
-          hasSearched: true
-        }));
-      };
-
-      return {
-        setHearingsSelection: (hearingIds: string[], selected: boolean) =>
+          const hearings = store.hearings();
           patchState(store, state => ({
-            selectedHearingIds: updateHearingsSelection(
-              state.selectedHearingIds,
-              hearingIds,
-              selected
-            )
-          })),
-        search: rxMethod<SearchBulkResultEnforcement>(
-          pipe(
-            tap(({ filterOptions }) => patchState(store, () => ({ filterOptions }))),
-            switchMap(({ filterOptions, resetSelection }) =>
-              bulkResultEnforcementService.getHearings(filterOptions).pipe(
-                tapResponse({
-                  next: ({ groups, totalPages, totalMatched }) =>
-                    applySearchResult({ groups, totalPages, totalMatched, resetSelection }),
-                  error: () =>
-                    applySearchResult({
-                      groups: [],
-                      totalPages: 0,
-                      totalMatched: 0,
-                      resetSelection
-                    })
-                })
+            selectedHearingIds: result.resetSelection ?? true ? [] : state.selectedHearingIds,
+            hearingsById:
+              result.resetSelection ?? true
+                ? toHearingsById(hearings)
+                : { ...state.hearingsById, ...toHearingsById(hearings) },
+            hasSearched: true
+          }));
+        };
+
+        return {
+          setHearingsSelection: (hearingIds: string[], selected: boolean) =>
+            patchState(store, state => ({
+              selectedHearingIds: updateHearingsSelection(
+                state.selectedHearingIds,
+                hearingIds,
+                selected,
+                configService.bulkResultEnforcementMaxSelection
+              )
+            })),
+          search: rxMethod<SearchBulkResultEnforcement>(
+            pipe(
+              tap(({ filterOptions }) => patchState(store, () => ({ filterOptions }))),
+              switchMap(({ filterOptions, resetSelection }) =>
+                bulkResultEnforcementService.getHearings(filterOptions).pipe(
+                  tapResponse({
+                    next: ({ groups, totalPages, totalMatched, inFlightCount }) =>
+                      applySearchResult({
+                        groups,
+                        totalPages,
+                        totalMatched,
+                        inFlightCount,
+                        resetSelection
+                      }),
+                    error: () =>
+                      applySearchResult({
+                        groups: [],
+                        totalPages: 0,
+                        totalMatched: 0,
+                        inFlightCount: 0,
+                        resetSelection
+                      })
+                  })
+                )
               )
             )
           )
-        )
-      };
-    })
+        };
+      }
+    )
   );

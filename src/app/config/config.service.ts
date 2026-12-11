@@ -16,6 +16,7 @@ export class AppConfigService implements CppHttpConfig {
   accountUrl: string;
   appUrl: string;
   baseUrl: string;
+  bulkResultEnforcementMaxSelection: number;
   compressionEnabled = false;
   cppHomeUrl?: string;
   logoutUrl: string;
@@ -27,6 +28,7 @@ export class AppConfigService implements CppHttpConfig {
   private readonly defaultFeedbackUrl = `https://forms.office.com/pages/responsepage.aspx?id=KEeHxuZx_kGp4S6MNndq2CzEj
   _HFSxpKoqBZAvjaEIRUMTRCRFpORVlPUlRHRDhDRTBTMzRWUjlFViQlQCN0PWcu`;
   private readonly defaultGuidanceUrl = `https://justiceuk.sharepoint.com/sites/HMCTSLandDHub/SitePages/Common-Platform.aspx`;
+  private readonly defaultBulkResultEnforcementMaxSelection = 100;
 
   constructor(private http: HttpClient, private store: Store<AppState>, private ngZone: NgZone) {}
 
@@ -39,6 +41,9 @@ export class AppConfigService implements CppHttpConfig {
             this.accountUrl = config.idamProfilePage;
             this.appUrl = config.appUrl;
             this.baseUrl = config.apiRoot;
+            this.bulkResultEnforcementMaxSelection =
+              config.bulkResultEnforcementMaxSelection ||
+              this.defaultBulkResultEnforcementMaxSelection;
             this.compressionEnabled = Boolean(config.compressionEnabled);
             this.cppHomeUrl = config.cppHomeUrl;
             this.logoutUrl = config.idamLogoutPage;

@@ -2,8 +2,6 @@ import { OrganisationUnit } from '@cpp/reference-data';
 
 export type BulkResultEnforcementSessionType = 'ANY' | 'AM' | 'PM' | 'AD';
 
-export const MAX_BULK_RESULT_ENFORCEMENT_SELECTION = 100;
-
 export interface BulkResultEnforcementFilters {
   courtCentre?: OrganisationUnit;
   courtRoomId?: string;
@@ -24,6 +22,9 @@ export interface BulkResultEnforcementHearing {
   hearingType: string;
   businessType: string;
   defendantName: string;
+  firstName?: string;
+  lastName?: string;
+  organisationName?: string;
   dateOfBirth: string;
   accountNumber: string;
   urn: string;
@@ -36,6 +37,7 @@ export interface BulkResultEnforcementCourtRoomSection {
   hearingDate: string;
   courtRoomName: string;
   judiciary?: string;
+  failedToShare: boolean;
   hearings: BulkResultEnforcementHearing[];
 }
 
@@ -46,6 +48,7 @@ export interface BulkResultEnforcementVM {
   totalPages: number;
   selectedHearingIds: string[];
   hasSearched: boolean;
+  inFlightCount: number;
 }
 
 export interface BulkResultEnforcementApiCase {
@@ -58,6 +61,9 @@ export interface BulkResultEnforcementApiHearing {
   hearingType: string;
   businessType: string;
   defendantName: string;
+  firstName?: string;
+  lastName?: string;
+  organisationName?: string;
   dateOfBirth: string;
   accountNumber: string;
   urn: string;
@@ -76,4 +82,5 @@ export interface BulkResultEnforcementHearingsResponse {
   groups: BulkResultEnforcementHearingGroup[];
   totalPages: number;
   totalMatched: number;
+  inFlightCount: number;
 }

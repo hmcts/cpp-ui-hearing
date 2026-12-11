@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { RotaBusinessType } from '@cpp/reference-data';
+import { AppConfigService } from '../../../config';
 import { bulkResultEnforcementBusinessTypesGuard } from '../bulk-result-enforcement-business-types.guard';
 import { BulkResultEnforcementStore } from '../bulk-result-enforcement.store';
 import { BulkResultEnforcementService } from '../../services/bulk-result-enforcement.service';
@@ -29,7 +30,8 @@ describe('bulkResultEnforcementBusinessTypesGuard', () => {
         {
           provide: Router,
           useValue: { navigateByUrl }
-        }
+        },
+        { provide: AppConfigService, useValue: { bulkResultEnforcementMaxSelection: 100 } }
       ],
       teardown: { destroyAfterEach: false }
     });

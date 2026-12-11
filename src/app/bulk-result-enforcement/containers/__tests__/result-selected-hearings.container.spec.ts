@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
 import { of } from 'rxjs';
+import { AppConfigService } from '../../../config';
 import { ResultSelectedHearingsContainer } from '../result-selected-hearings.container';
 import { BulkResultEnforcementStore } from '../../state';
 import { BulkResultEnforcementHearing, BulkResultEnforcementHearingGroup } from '../../model';
@@ -18,6 +19,9 @@ function toGroups(hearings: BulkResultEnforcementHearing[]): BulkResultEnforceme
         hearingType: hearing.hearingType,
         businessType: hearing.businessType,
         defendantName: hearing.defendantName,
+        firstName: hearing.firstName,
+        lastName: hearing.lastName,
+        organisationName: hearing.organisationName,
         dateOfBirth: hearing.dateOfBirth,
         accountNumber: hearing.accountNumber,
         urn: hearing.urn,
@@ -50,7 +54,9 @@ describe('ResultSelectedHearingsContainer', () => {
 
   const setup = () => {
     navigate = jest.fn().mockResolvedValue(true);
-    getHearings = jest.fn().mockReturnValue(of({ groups: [], totalPages: 0, totalMatched: 0 }));
+    getHearings = jest
+      .fn()
+      .mockReturnValue(of({ groups: [], totalPages: 0, totalMatched: 0, inFlightCount: 0 }));
 
     TestBed.configureTestingModule({
       imports: [ResultSelectedHearingsContainer],
@@ -58,7 +64,8 @@ describe('ResultSelectedHearingsContainer', () => {
         BulkResultEnforcementStore,
         { provide: BulkResultEnforcementService, useValue: { getHearings } },
         { provide: ActivatedRoute, useValue: {} },
-        { provide: Router, useValue: { navigate } }
+        { provide: Router, useValue: { navigate } },
+        { provide: AppConfigService, useValue: { bulkResultEnforcementMaxSelection: 100 } }
       ],
       teardown: { destroyAfterEach: false }
     }).compileComponents();
@@ -79,7 +86,8 @@ describe('ResultSelectedHearingsContainer', () => {
       of({
         groups: toGroups([hearing, { ...hearing, id: '2' }]),
         totalPages: 1,
-        totalMatched: 2
+        totalMatched: 2,
+        inFlightCount: 0
       })
     );
     component.store.search({ filterOptions: {} });
@@ -92,6 +100,7 @@ describe('ResultSelectedHearingsContainer', () => {
         hearingDate: hearing.hearingDate,
         courtRoomName: hearing.courtRoomName,
         judiciary: hearing.judiciary,
+        failedToShare: false,
         hearings: [hearing]
       }
     ]);
@@ -100,7 +109,7 @@ describe('ResultSelectedHearingsContainer', () => {
   it('should dispatch setHearingsSelection with selected false when removing a hearing', waitForAsync(() => {
     setup();
     getHearings.mockReturnValue(
-      of({ groups: toGroups([hearing]), totalPages: 1, totalMatched: 1 })
+      of({ groups: toGroups([hearing]), totalPages: 1, totalMatched: 1, inFlightCount: 0 })
     );
     component.store.search({ filterOptions: {} });
     component.store.setHearingsSelection(['1'], true);

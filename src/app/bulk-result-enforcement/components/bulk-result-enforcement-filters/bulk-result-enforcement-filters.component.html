@@ -11,10 +11,11 @@
     <fieldset class="filter-container">
       <h2 pdk-typography="heading-medium">Filter hearings</h2>
       <pdk-grid container>
-        <pdk-grid one-third>
+        <pdk-grid one-third pdk-padding-top="1">
           <pdk-form-field
             label="Court"
             labelType="small"
+            pdk-padding-top="6"
             [errorMessages]="[{ rule: 'required', message: 'Select a court' }]"
           >
             <cpp-organisation-unit-autosuggest
@@ -30,8 +31,8 @@
           </pdk-form-field>
         </pdk-grid>
 
-        <pdk-grid one-third>
-          <pdk-form-field label="Courtroom (optional)" labelType="small">
+        <pdk-grid one-third pdk-padding-top="1">
+          <pdk-form-field label="Courtroom (optional)" labelType="small" pdk-padding-top="6">
             <pdk-select
               [ngModel]="values?.courtRoomId"
               [name]="'courtRoomId'"
@@ -52,7 +53,7 @@
             <pdk-date-input
               name="hearingDate"
               [id]="'hearingDate'"
-              [ngModel]="values?.hearingDate | date : 'yyyy-MM-dd'"
+              [ngModel]="values?.hearingDate ?? today | date : 'yyyy-MM-dd'"
               picker
               required
             >

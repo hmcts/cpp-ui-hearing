@@ -1,6 +1,7 @@
 import { Component, input, output } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import {
   PdkCheckBox,
   PdkCore,
@@ -11,13 +12,10 @@ import {
   PdkTableHeaderDirective,
   PdkTableBodyDirective,
   PdkTableRowDirective,
-  PdkTableCellDirective
+  PdkTableCellDirective,
+  PdkTagComponent
 } from '@cpp/pdk';
-import {
-  BulkResultEnforcementCourtRoomSection,
-  BulkResultEnforcementHearing,
-  MAX_BULK_RESULT_ENFORCEMENT_SELECTION
-} from '../../model';
+import { BulkResultEnforcementCourtRoomSection, BulkResultEnforcementHearing } from '../../model';
 
 export interface HearingSelectionEvent {
   hearingId: string;
@@ -41,6 +39,7 @@ export interface BulkResultEnforcementColumn {
   imports: [
     DatePipe,
     FormsModule,
+    RouterLink,
     PdkCheckBox,
     PdkCore,
     PdkLinkDirective,
@@ -50,7 +49,8 @@ export interface BulkResultEnforcementColumn {
     PdkTableHeaderDirective,
     PdkTableBodyDirective,
     PdkTableRowDirective,
-    PdkTableCellDirective
+    PdkTableCellDirective,
+    PdkTagComponent
   ]
 })
 export class BulkResultEnforcementTableComponent {
@@ -61,6 +61,7 @@ export class BulkResultEnforcementTableComponent {
   pageSize = input(100);
   totalPages = input(0);
   caseAtAGlanceBaseUrl = input('');
+  maxSelection = input(100);
 
   toggleHearing = output<HearingSelectionEvent>();
   toggleSection = output<SectionSelectionEvent>();
@@ -85,7 +86,7 @@ export class BulkResultEnforcementTableComponent {
   }
 
   get selectionLimitReached(): boolean {
-    return this.selectedHearingIds().length >= MAX_BULK_RESULT_ENFORCEMENT_SELECTION;
+    return this.selectedHearingIds().length >= this.maxSelection();
   }
 
   isHearingSelected(hearingId: string): boolean {

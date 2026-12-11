@@ -1,8 +1,7 @@
 import {
   BulkResultEnforcementCourtRoomSection,
   BulkResultEnforcementHearing,
-  BulkResultEnforcementHearingGroup,
-  MAX_BULK_RESULT_ENFORCEMENT_SELECTION
+  BulkResultEnforcementHearingGroup
 } from '../model';
 
 export function toHearings(
@@ -20,6 +19,9 @@ export function toHearings(
           hearingType: hearing.hearingType,
           businessType: hearing.businessType,
           defendantName: hearing.defendantName,
+          firstName: hearing.firstName,
+          lastName: hearing.lastName,
+          organisationName: hearing.organisationName,
           dateOfBirth: hearing.dateOfBirth,
           accountNumber: hearing.accountNumber,
           urn: hearing.urn,
@@ -31,12 +33,24 @@ export function toHearings(
   );
 }
 
+function compareByDefendantSurnameOrBusinessName(
+  a: BulkResultEnforcementHearing,
+  b: BulkResultEnforcementHearing
+): number {
+  const aSortKey = a.organisationName ?? a.lastName ?? '';
+  const bSortKey = b.organisationName ?? b.lastName ?? '';
+  return aSortKey.localeCompare(bSortKey, undefined, { sensitivity: 'base' });
+}
+
 export function groupHearingsIntoSections(
   hearings: BulkResultEnforcementHearing[]
 ): BulkResultEnforcementCourtRoomSection[] {
+  const failedHearings = hearings.filter(hearing => hearing.failedToShare);
+  const normalHearings = hearings.filter(hearing => !hearing.failedToShare);
+
   const sectionsByKey = new Map<string, BulkResultEnforcementCourtRoomSection>();
 
-  hearings.forEach(hearing => {
+  normalHearings.forEach(hearing => {
     const key = `${hearing.hearingDate}|${hearing.courtRoomId}`;
     const section = sectionsByKey.get(key);
     if (section) {
@@ -48,11 +62,29 @@ export function groupHearingsIntoSections(
       hearingDate: hearing.hearingDate,
       courtRoomName: hearing.courtRoomName,
       judiciary: hearing.judiciary,
+      failedToShare: false,
       hearings: [hearing]
     });
   });
 
-  return Array.from(sectionsByKey.values());
+  const sections = Array.from(sectionsByKey.values());
+
+  if (failedHearings.length === 0) {
+    return sections;
+  }
+
+  // Failed-to-share hearings can arrive as separate API groups per courtroom; they're
+  // merged into a single section here (no courtroom), sorted by surname/business name,
+  // and always shown first, per CRA-399.
+  const failedSection: BulkResultEnforcementCourtRoomSection = {
+    key: `${failedHearings[0].hearingDate}|failed`,
+    hearingDate: failedHearings[0].hearingDate,
+    courtRoomName: '',
+    failedToShare: true,
+    hearings: [...failedHearings].sort(compareByDefendantSurnameOrBusinessName)
+  };
+
+  return [failedSection, ...sections];
 }
 
 export function toHearingsById(
@@ -67,7 +99,8 @@ export function toHearingsById(
 export function updateHearingsSelection(
   selectedHearingIds: string[],
   hearingIds: string[],
-  selected: boolean
+  selected: boolean,
+  maxSelection: number
 ): string[] {
   const updatedSelection = new Set(selectedHearingIds);
 
@@ -77,7 +110,7 @@ export function updateHearingsSelection(
   }
 
   for (const hearingId of hearingIds) {
-    if (updatedSelection.size >= MAX_BULK_RESULT_ENFORCEMENT_SELECTION) {
+    if (updatedSelection.size >= maxSelection) {
       break;
     }
     updatedSelection.add(hearingId);

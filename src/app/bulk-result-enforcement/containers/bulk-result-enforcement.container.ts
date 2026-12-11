@@ -70,6 +70,10 @@ export class BulkResultEnforcementContainer {
     return this.configService.appUrl;
   }
 
+  get maxSelection(): number {
+    return this.configService.bulkResultEnforcementMaxSelection;
+  }
+
   onResultSelectedCases(): void {
     this.router.navigate(['result-selected-hearings'], { relativeTo: this.route });
   }
