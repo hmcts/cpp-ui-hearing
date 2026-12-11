@@ -154,7 +154,8 @@ const buildApplicationOffences = (
       hearingPersonDetails.offences.map(offence => ({
         offence,
         caseUrn: hearingPersonDetails.caseURN,
-        defendantId: hearingPersonDetails.defendantId
+        defendantId: hearingPersonDetails.defendantId,
+        isCivil: hearingPersonDetails.isCivil
       }))
     );
   }, []);
@@ -166,6 +167,10 @@ const buildCaseOffences = (
   return (prosecutionCases || []).reduce<OffenceWithCaseAndDefendant[]>((acc, kase) => {
     const caseUrn = kase.prosecutionCaseIdentifier?.caseURN;
     const caseMarkers = (kase.caseMarkers || []).map(marker => marker.markerTypeCode);
+    let isCivil = false;
+    if (kase.isCivil) {
+      isCivil = kase.isCivil;
+    }
     return acc.concat(
       (kase.defendants || [])
         .reduce<{ offence: Offence; defendantId: string }[]>(
@@ -173,7 +178,13 @@ const buildCaseOffences = (
             offAcc.concat((d.offences || []).map(offence => ({ offence, defendantId: d.id }))),
           []
         )
-        .map(({ offence, defendantId }) => ({ offence, caseUrn, defendantId, caseMarkers }))
+        .map(({ offence, defendantId }) => ({
+          offence,
+          caseUrn,
+          defendantId,
+          caseMarkers,
+          isCivil
+        }))
     );
   }, []);
 };
@@ -192,7 +203,7 @@ const buildOffences = (hearing: HearingDetail): ResultsValidationOffence[] => {
       uniqueOffences.add(offence.id);
       return true;
     })
-    .map(({ offence, caseUrn, defendantId, caseMarkers }) => {
+    .map(({ offence, caseUrn, defendantId, caseMarkers, isCivil }) => {
       let isConvicted = !!offence.convictionDate;
       if (isConvicted && offence?.verdict?.isDeleted) {
         isConvicted = false;
@@ -206,7 +217,8 @@ const buildOffences = (hearing: HearingDetail): ResultsValidationOffence[] => {
         caseUrn,
         hasExistingCtlRecord: !!offence.custodyTimeLimit,
         isConvicted,
-        defendantId
+        defendantId,
+        isCivil
       };
 
       if (offence?.bailStatus) {
