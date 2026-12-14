@@ -749,7 +749,7 @@ export class HearingEffects {
               .join(',');
 
             const numberOfSuccessfulHearings = results
-              .filter(result => !isNullOrUndefined(result.defenceCounsel))
+              .filter(result => !isNullOrUndefined(result?.hearingId))
               .map(result => result.hearingId)
               .reduce(
                 (unique, item) => (unique.includes(item) ? unique : [...unique, item]),
@@ -798,7 +798,7 @@ export class HearingEffects {
                     .join(',');
 
                   const numberOfSuccessfulHearings = results
-                    .filter(result => !isNullOrUndefined(result.defenceCounsel))
+                    .filter(result => !isNullOrUndefined(result?.hearingId))
                     .map(result => result.hearingId)
                     .reduce(
                       (unique, item) => (unique.includes(item) ? unique : [...unique, item]),

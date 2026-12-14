@@ -853,7 +853,7 @@ describe('HearingService', () => {
         url,
         requestType: 'application/vnd.hearing.add-defence-counsel+json',
         body: { defenceCounsel: (mockData as any).mockDefenceCounsel, hearingId: '123' },
-        successEvent: 'public.hearing.defence-counsel-added',
+        successEvent: 'public.hearing.counsel-check-in-recorded',
         errorEvent: 'public.hearing.defence-counsel-change-ignored'
       });
     });
@@ -876,7 +876,7 @@ describe('HearingService', () => {
         url,
         requestType: 'application/vnd.hearing.add-prosecution-counsel+json',
         body: { prosecutionCounsel: (mockData as any).mockProsecutionCounsel },
-        successEvent: 'public.hearing.prosecution-counsel-added',
+        successEvent: 'public.hearing.counsel-check-in-recorded',
         errorEvent: 'public.hearing.prosecution-counsel-change-ignored'
       });
     });
