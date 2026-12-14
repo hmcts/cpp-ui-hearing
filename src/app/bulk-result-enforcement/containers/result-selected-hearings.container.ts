@@ -1,10 +1,11 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { PdkBackLink, PdkCore, PdkGrid, SelectOption } from '@cpp/pdk';
+import { PdkBackLink, PdkCore, PdkGrid } from '@cpp/pdk';
 import { groupHearingsIntoSections } from '../utils/bulk-result-enforcement.helper';
 import { BulkResultEnforcementStore } from '../state';
 import {
   BulkResultEnforcementColumn,
+  CapturedResultPrompts,
   ResultInformationComponent,
   ResultSelectedHearingsTableComponent
 } from '../components';
@@ -40,8 +41,9 @@ export class ResultSelectedHearingsContainer {
     { key: 'offences', label: 'Offences' }
   ];
 
-  readonly resultOptions: SelectOption<string>[] = [];
-  selectedResult: string | null = null;
+  readonly resultOptions = computed(() => this.store.resultDefinitionOptions());
+  readonly results = computed(() => this.store.resolvedResultEntries());
+  readonly canContinue = computed(() => this.store.canContinue());
 
   readonly totalNumber = computed(
     () => this.store.selectedHearingsWithBusinessTypeDescription().length
@@ -69,11 +71,23 @@ export class ResultSelectedHearingsContainer {
     this.router.navigate(['..'], { relativeTo: this.route });
   }
 
-  onSelectResult(selectedResult: string): void {
-    this.selectedResult = selectedResult;
+  onSelectResult(id: string, shortCode: string): void {
+    this.store.selectResult(id, shortCode);
   }
 
-  onAddAnotherResult(): void {}
+  onDeleteResult(id: string): void {
+    this.store.removeResult(id);
+  }
 
-  onContinue(): void {}
+  onAddAnotherResult(): void {
+    this.store.addResult();
+  }
+
+  onContinue(capturedResults: CapturedResultPrompts[]): void {
+    capturedResults.forEach(({ id, resultPrompts, children }) => {
+      this.store.setResultPrompts(id, resultPrompts);
+      children.forEach(child => this.store.setResultPrompts(id, child.resultPrompts, child.path));
+    });
+    this.router.navigate(['..', 'check-result-selection'], { relativeTo: this.route });
+  }
 }

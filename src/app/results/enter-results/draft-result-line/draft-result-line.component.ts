@@ -15,10 +15,12 @@ import {
 } from './resolved-draft-result-line.component';
 import { DraftResultLineParserComponent } from './draft-result-line-parser.component';
 import { UnresolvedDraftResultLineComponent } from './unresolved-draft-result-line.component';
+import { DRAFT_RESULT_LINE_CONTEXT } from './draft-result-line-context.token';
 
 @Component({
   selector: 'cpp-draft-result-line',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [{ provide: DRAFT_RESULT_LINE_CONTEXT, useExisting: DraftResultLineComponent }],
   template: `
     @if (showResultLineParser) {
     <cpp-draft-result-line-parser

@@ -1,12 +1,17 @@
 import {
+  AfterViewInit,
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   EventEmitter,
+  inject,
   Input,
   OnInit,
   Output,
+  ViewChild,
   ViewEncapsulation
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   PdkButtonDirective,
   PdkButtonGroupComponent,
@@ -22,7 +27,7 @@ import {
   isRequiredPromptChoice
 } from '../../core/helpers';
 import { DraftResultPrompt, PromptChoice, PromptEntry } from '../../results.interfaces';
-import { FormsModule } from '@angular/forms';
+import { FormsModule, NgForm } from '@angular/forms';
 import { ResultPromptsFormControlComponent } from './result-prompts-form-control.component';
 
 @Component({
@@ -52,7 +57,7 @@ import { ResultPromptsFormControlComponent } from './result-prompts-form-control
       }
       <!-- Optional prompt choices -->
 
-      @if (optionalPromptChoices.length > 0) {
+      @if (optionalPromptChoices.length > 0 && !compact) {
       <details pdk-details [open]="openOptionalResultPrompts">
         <summary>Optional result details</summary>
         <pdk-details-text pdk-padding-bottom="0">
@@ -69,10 +74,11 @@ import { ResultPromptsFormControlComponent } from './result-prompts-form-control
           }
         </pdk-details-text>
       </details>
-      }
+      } @if (!compact) {
       <pdk-button-group>
         <button pdk-button type="submit">Save result details</button>
       </pdk-button-group>
+      }
     </form>
   `,
   encapsulation: ViewEncapsulation.None,
@@ -94,7 +100,7 @@ import { ResultPromptsFormControlComponent } from './result-prompts-form-control
     PdkDetailsSummary
   ]
 })
-export class ResultPromptsFormComponent implements OnInit {
+export class ResultPromptsFormComponent implements OnInit, AfterViewInit {
   // Prompt choices act as the schema for the form, and instruct the component
   // how to build the inputs for collecting the values required. Due to
   // associations between parent/child prompt choices (such as 'oneOf' component
@@ -125,9 +131,23 @@ export class ResultPromptsFormComponent implements OnInit {
   @Input() hasHmctsOrganisation?: boolean;
   @Input() prosecutorToBeNotified?: PromptEntry[];
   @Input() isExParteCase?: boolean;
+  // When true, hides the "Optional result details" disclosure (optional prompt
+  // fields are not rendered at all) and the "Save result details" button, for
+  // consumers that collect values for several of these forms under their own
+  // single overall submit action instead.
+  @Input() compact = false;
 
   @Output() formSubmit = new EventEmitter<DraftResultPrompt[]>();
   @Output() errors = new EventEmitter<ValidationError[] | null>();
+  // Emits live (on every field change, independent of submission) whether all
+  // required prompt choices currently hold a valid value. Lets a consumer
+  // react as soon as the user answers a required field, without waiting for
+  // an explicit submit.
+  @Output() formValidityChange = new EventEmitter<boolean>();
+
+  @ViewChild(NgForm) private form!: NgForm;
+
+  private readonly destroyRef = inject(DestroyRef);
 
   openOptionalResultPrompts = false;
   optionalPromptChoices: PromptChoice[] = [];
@@ -147,7 +167,27 @@ export class ResultPromptsFormComponent implements OnInit {
     );
   }
 
+  ngAfterViewInit(): void {
+    this.form.valueChanges
+      ?.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.formValidityChange.emit(this.form.valid));
+  }
+
   handleValidSubmit(values: Record<string, unknown>) {
     this.formSubmit.emit(createDraftResultPromptsFromValueMap(this.allPromptChoices, values));
+  }
+
+  // Lets a parent trigger this form's submit pipeline without the (hidden, in
+  // compact mode) Save button — re-emitting on the form's own ngSubmit runs
+  // the same pdk-form validity gating a real click would.
+  submit(): void {
+    this.form.ngSubmit.emit(this.form.value);
+  }
+
+  // Lets a parent check whether this form's required fields currently hold
+  // valid values, e.g. to decide whether it's safe to proceed past a
+  // combined "Continue" action covering several of these forms.
+  isValid(): boolean {
+    return this.form.valid;
   }
 }

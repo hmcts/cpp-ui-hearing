@@ -24,7 +24,7 @@ import {
   PromptEntry,
   TextPromptChoice
 } from '../../../results.interfaces';
-import { DraftResultLineComponent } from '../../draft-result-line/draft-result-line.component';
+import { DRAFT_RESULT_LINE_CONTEXT } from '../../draft-result-line/draft-result-line-context.token';
 import { ResultPromptsFormComponent } from '../result-prompts-form.component';
 import { AddressPromptChoiceComponent } from '../prompt-choices/address.component';
 import { NameAddressPromptChoiceComponent } from '../prompt-choices/nameaddress.component';
@@ -46,7 +46,7 @@ describe('ResultPromptsForm', () => {
           useValue: route
         },
         {
-          provide: DraftResultLineComponent,
+          provide: DRAFT_RESULT_LINE_CONTEXT,
           useValue: {
             resultLine: {
               applicationId: 'applicationId',
@@ -2432,6 +2432,116 @@ describe('ResultPromptsForm', () => {
       ]);
     }));
   });
+
+  describe('compact mode', () => {
+    const OPTIONAL_TXT = { ...getPromptChoiceForType('TXT'), required: false };
+
+    const getPromptsForm = (): ResultPromptsFormComponent =>
+      fixture.debugElement.query(By.directive(ResultPromptsFormComponent)).componentInstance;
+
+    beforeEach(() => {
+      fixture.componentInstance.promptChoices = [OPTIONAL_TXT];
+    });
+
+    it('should show the optional result details section and the save button by default', fakeAsync(() => {
+      fixture.detectChanges();
+      tick();
+      expect(fixture.debugElement.query(By.css('details'))).not.toBeNull();
+      expect(fixture.debugElement.query(By.css('button[type=submit]'))).not.toBeNull();
+    }));
+
+    it('should hide the optional result details section and the save button when compact is true', fakeAsync(() => {
+      fixture.componentInstance.compact = true;
+      fixture.detectChanges();
+      tick();
+      expect(fixture.debugElement.query(By.css('details'))).toBeNull();
+      expect(fixture.debugElement.query(By.css('button[type=submit]'))).toBeNull();
+    }));
+
+    it('should submit the current form value when submit() is called programmatically', fakeAsync(() => {
+      // Required fields still render in compact mode (only the optional
+      // details/save button are hidden), so use one here to have something to submit.
+      const REQUIRED_TXT = { ...getPromptChoiceForType('TXT'), required: true };
+      fixture.componentInstance.promptChoices = [REQUIRED_TXT];
+      fixture.componentInstance.compact = true;
+      fixture.detectChanges();
+      tick();
+      setFormValue(REQUIRED_TXT.promptRef, 'some value');
+
+      getPromptsForm().submit();
+
+      expect(fixture.componentInstance.handleFormSubmit).toHaveBeenCalledWith(
+        expect.arrayContaining([
+          expect.objectContaining({ promptRef: REQUIRED_TXT.promptRef, value: 'some value' })
+        ])
+      );
+    }));
+
+    it('should not emit formSubmit via submit() when a required field is invalid', fakeAsync(() => {
+      const REQUIRED_TXT = { ...getPromptChoiceForType('TXT'), required: true };
+      fixture.componentInstance.promptChoices = [REQUIRED_TXT];
+      fixture.componentInstance.compact = true;
+      fixture.detectChanges();
+      tick();
+
+      getPromptsForm().submit();
+
+      expect(fixture.componentInstance.handleFormSubmit).not.toHaveBeenCalled();
+    }));
+
+    it('should report isValid() as false while a required field is empty, and true once filled in', fakeAsync(() => {
+      const REQUIRED_TXT = { ...getPromptChoiceForType('TXT'), required: true };
+      fixture.componentInstance.promptChoices = [REQUIRED_TXT];
+      fixture.componentInstance.compact = true;
+      fixture.detectChanges();
+      tick();
+
+      expect(getPromptsForm().isValid()).toBe(false);
+
+      setFormValue(REQUIRED_TXT.promptRef, 'some value');
+
+      expect(getPromptsForm().isValid()).toBe(true);
+    }));
+
+    it('should report isValid() as true when there are no required fields to fill in', fakeAsync(() => {
+      fixture.componentInstance.promptChoices = [];
+      fixture.componentInstance.compact = true;
+      fixture.detectChanges();
+      tick();
+
+      expect(getPromptsForm().isValid()).toBe(true);
+    }));
+
+    it('should emit formValidityChange live as a required field is filled in, with no submit involved', fakeAsync(() => {
+      const REQUIRED_TXT = { ...getPromptChoiceForType('TXT'), required: true };
+      fixture.componentInstance.promptChoices = [REQUIRED_TXT];
+      fixture.componentInstance.compact = true;
+      fixture.detectChanges();
+      tick();
+
+      setFormValue(REQUIRED_TXT.promptRef, 'some value');
+
+      expect(fixture.componentInstance.handleFormValidityChange).toHaveBeenCalledWith(true);
+      expect(fixture.componentInstance.handleFormSubmit).not.toHaveBeenCalled();
+    }));
+
+    it('should emit formValidityChange with false while a required field remains empty', fakeAsync(() => {
+      const REQUIRED_TXT = { ...getPromptChoiceForType('TXT'), required: true };
+      const OTHER_REQUIRED_TXT = {
+        ...getPromptChoiceForType('TXT'),
+        promptRef: 'other',
+        required: true
+      };
+      fixture.componentInstance.promptChoices = [REQUIRED_TXT, OTHER_REQUIRED_TXT];
+      fixture.componentInstance.compact = true;
+      fixture.detectChanges();
+      tick();
+
+      setFormValue(REQUIRED_TXT.promptRef, 'some value');
+
+      expect(fixture.componentInstance.handleFormValidityChange).toHaveBeenCalledWith(false);
+    }));
+  });
 });
 
 @Component({
@@ -2443,8 +2553,10 @@ describe('ResultPromptsForm', () => {
       [prosecutorToBeNotified]="prosecutorToBeNotified"
       [shortCode]="shortCode"
       [isExParteCase]="isExParteCase"
+      [compact]="compact"
       (formSubmit)="handleFormSubmit($event)"
       (errors)="handleErrors($event)"
+      (formValidityChange)="handleFormValidityChange($event)"
     ></cpp-result-prompts-form>
   `,
   imports: [ResultPromptsFormComponent]
@@ -2456,6 +2568,8 @@ class ResultPromptFormTestComponent {
   hasHmctsOrganisation?: boolean;
   prosecutorToBeNotified?: PromptEntry[];
   isExParteCase?: boolean;
+  compact = false;
   handleFormSubmit = jest.fn();
   handleErrors = jest.fn();
+  handleFormValidityChange = jest.fn();
 }

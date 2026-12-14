@@ -4,6 +4,7 @@ import { BulkResultEnforcementHearing, BulkResultEnforcementVM } from '../model'
 import { groupHearingsIntoSections } from '../utils/bulk-result-enforcement.helper';
 import { withBulkResultEnforcementSearch } from './bulk-result-enforcement-search.store';
 import { withBulkResultEnforcementBusinessTypes } from './bulk-result-enforcement-business-types.store';
+import { withBulkResultEnforcementResultDefinitions } from './bulk-result-enforcement-result-definitions.store';
 
 function resolveHearingsBusinessTypeDescription(
   hearings: BulkResultEnforcementHearing[],
@@ -18,6 +19,7 @@ function resolveHearingsBusinessTypeDescription(
 export const BulkResultEnforcementStore = signalStore(
   withBulkResultEnforcementSearch(),
   withBulkResultEnforcementBusinessTypes(),
+  withBulkResultEnforcementResultDefinitions(),
   withComputed(store => ({
     hearingsWithBusinessTypeDescription: computed(() =>
       resolveHearingsBusinessTypeDescription(
@@ -36,7 +38,7 @@ export const BulkResultEnforcementStore = signalStore(
     vm: computed(
       (): BulkResultEnforcementVM => ({
         sections: groupHearingsIntoSections(store.hearingsWithBusinessTypeDescription()),
-        totalNumber: store.hearingsWithBusinessTypeDescription().length,
+        totalNumber: store.displayedCount(),
         totalMatched: store.totalMatched(),
         totalPages: store.totalPages(),
         selectedHearingIds: store.selectedHearingIds(),

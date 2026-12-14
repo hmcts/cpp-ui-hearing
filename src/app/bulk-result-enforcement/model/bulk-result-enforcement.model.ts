@@ -1,4 +1,5 @@
 import { OrganisationUnit } from '@cpp/reference-data';
+import { DraftResultPrompt, ParsedResult, PromptChoice } from '../../results/results.interfaces';
 
 export type BulkResultEnforcementSessionType = 'ANY' | 'AM' | 'PM' | 'AD';
 
@@ -51,8 +52,26 @@ export interface BulkResultEnforcementVM {
   inFlightCount: number;
 }
 
+export interface BulkResultEnforcementApiOffence {
+  offenceId: string;
+  offenceCode: string;
+  offenceTitle: string;
+}
+
+export interface BulkResultEnforcementApiDefendant {
+  defendantId: string;
+  firstName?: string;
+  lastName?: string;
+  organisationName?: string;
+  dateOfBirth?: string;
+  offences?: BulkResultEnforcementApiOffence[];
+}
+
 export interface BulkResultEnforcementApiCase {
   caseId: string;
+  urn?: string;
+  accountNumber?: string;
+  defendants?: BulkResultEnforcementApiDefendant[];
 }
 
 export interface BulkResultEnforcementApiHearing {
@@ -80,7 +99,44 @@ export interface BulkResultEnforcementHearingGroup {
 
 export interface BulkResultEnforcementHearingsResponse {
   groups: BulkResultEnforcementHearingGroup[];
+  page?: number;
+  pageSize?: number;
   totalPages: number;
   totalMatched: number;
+  displayedCount?: number;
   inFlightCount: number;
+}
+
+export interface BulkResultEnforcementResultDefinition {
+  id: string;
+  label: string;
+  shortCode: string;
+}
+
+export interface BulkResultEnforcementResultDefinitionsResponse {
+  resultDefinitions: BulkResultEnforcementResultDefinition[];
+}
+
+export interface BulkResultEnforcementChildResultPrompts {
+  shortCode: string;
+  label: string;
+  path: string[];
+  resolvedResult: ParsedResult | null;
+  resolvedResultLabel: string | null;
+  promptChoices: PromptChoice[];
+  resultPrompts: DraftResultPrompt[];
+  enteredResultPrompts: DraftResultPrompt[];
+  resolveResultError: string | null;
+}
+
+export interface BulkResultEnforcementResolvedResult {
+  id: string;
+  shortCode: string | null;
+  resolvedResult: ParsedResult | null;
+  resolvedResultLabel: string | null;
+  promptChoices: PromptChoice[];
+  resultPrompts: DraftResultPrompt[];
+  enteredResultPrompts: DraftResultPrompt[];
+  resolveResultError: string | null;
+  children: BulkResultEnforcementChildResultPrompts[];
 }

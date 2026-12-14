@@ -5,6 +5,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { of } from 'rxjs';
 import { SelectOption } from '@cpp/pdk';
 import { AppConfigService } from '../../../config';
+import { NotepadParserService } from '../../../results/core/services/notepad-parser.service';
 import { BulkResultEnforcementContainer } from '../bulk-result-enforcement.container';
 import {
   BulkResultEnforcementFiltersComponent,
@@ -107,7 +108,8 @@ describe('BulkResultEnforcementContainer', () => {
         {
           provide: AppConfigService,
           useValue: { appUrl: 'appUrl', bulkResultEnforcementMaxSelection: 100 }
-        }
+        },
+        { provide: NotepadParserService, useValue: { fetchParsedResultDefinition: jest.fn() } }
       ],
       teardown: { destroyAfterEach: false }
     })

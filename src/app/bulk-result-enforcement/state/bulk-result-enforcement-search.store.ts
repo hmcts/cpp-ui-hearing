@@ -28,6 +28,7 @@ export interface BulkResultEnforcementSearchState {
   hearingsById: Record<string, BulkResultEnforcementHearing>;
   totalPages: number;
   totalMatched: number;
+  displayedCount: number;
   selectedHearingIds: string[];
   hasSearched: boolean;
   inFlightCount: number;
@@ -43,6 +44,7 @@ export const initialBulkResultEnforcementSearchState: BulkResultEnforcementSearc
   hearingsById: {},
   totalPages: 0,
   totalMatched: 0,
+  displayedCount: 0,
   selectedHearingIds: [],
   hasSearched: false,
   inFlightCount: 0
@@ -57,6 +59,7 @@ interface SearchBulkResultEnforcementResult {
   groups: BulkResultEnforcementHearingGroup[];
   totalPages?: number;
   totalMatched?: number;
+  displayedCount?: number;
   inFlightCount?: number;
   resetSelection?: boolean;
 }
@@ -92,6 +95,7 @@ export const withBulkResultEnforcementSearch = () =>
             groups: result.groups,
             totalPages: result.totalPages ?? 0,
             totalMatched: result.totalMatched ?? 0,
+            displayedCount: result.displayedCount ?? toHearings(result.groups).length,
             inFlightCount: result.inFlightCount ?? 0
           }));
 
@@ -122,11 +126,12 @@ export const withBulkResultEnforcementSearch = () =>
               switchMap(({ filterOptions, resetSelection }) =>
                 bulkResultEnforcementService.getHearings(filterOptions).pipe(
                   tapResponse({
-                    next: ({ groups, totalPages, totalMatched, inFlightCount }) =>
+                    next: ({ groups, totalPages, totalMatched, displayedCount, inFlightCount }) =>
                       applySearchResult({
                         groups,
                         totalPages,
                         totalMatched,
+                        displayedCount,
                         inFlightCount,
                         resetSelection
                       }),
@@ -135,6 +140,7 @@ export const withBulkResultEnforcementSearch = () =>
                         groups: [],
                         totalPages: 0,
                         totalMatched: 0,
+                        displayedCount: 0,
                         inFlightCount: 0,
                         resetSelection
                       })

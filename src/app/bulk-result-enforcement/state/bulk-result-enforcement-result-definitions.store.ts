@@ -1,0 +1,323 @@
+import { computed, inject } from '@angular/core';
+import {
+  patchState,
+  signalStoreFeature,
+  withComputed,
+  withMethods,
+  withState
+} from '@ngrx/signals';
+import { SelectOption } from '@cpp/pdk';
+import { forkJoin, Observable, of } from 'rxjs';
+import { catchError, map, switchMap, tap } from 'rxjs/operators';
+import { v4 as uuid } from 'uuid';
+import { getCPPDate } from '../../core';
+import { NotepadParserService } from '../../results/core/services/notepad-parser.service';
+import { DraftResultPrompt, ParsedResult } from '../../results/results.interfaces';
+import {
+  BulkResultEnforcementChildResultPrompts,
+  BulkResultEnforcementResolvedResult,
+  BulkResultEnforcementResultDefinition
+} from '../model';
+import { BulkResultEnforcementService } from '../services/bulk-result-enforcement.service';
+
+interface ChildResultEntry {
+  shortCode: string;
+  label: string;
+  resolvedResult: ParsedResult | null;
+  resolveResultError: string | null;
+  enteredResultPrompts: DraftResultPrompt[];
+  children: ChildResultEntry[];
+}
+
+interface SelectedResultEntry {
+  id: string;
+  shortCode: string | null;
+  resolvedResult: ParsedResult | null;
+  resolveResultError: string | null;
+  requestId: number;
+  enteredResultPrompts: DraftResultPrompt[];
+  children: ChildResultEntry[];
+}
+
+function resolveMandatoryChildren(
+  orderedDate: string,
+  parsedResult: ParsedResult,
+  notepadParserService: NotepadParserService
+): Observable<ChildResultEntry[]> {
+  const mandatoryChildDefinitions =
+    'resultDefinitionId' in parsedResult
+      ? (parsedResult.childResultDefinitions ?? []).filter(
+          childResultDefinition => childResultDefinition.ruleType === 'mandatory'
+        )
+      : [];
+
+  if (mandatoryChildDefinitions.length === 0) {
+    return of([]);
+  }
+
+  return forkJoin(
+    mandatoryChildDefinitions.map(childResultDefinition =>
+      notepadParserService
+        .fetchParsedResultDefinition({ orderedDate, shortCode: childResultDefinition.shortCode })
+        .pipe(
+          switchMap(childResult =>
+            resolveMandatoryChildren(orderedDate, childResult, notepadParserService).pipe(
+              map(
+                (children): ChildResultEntry => ({
+                  shortCode: childResultDefinition.shortCode,
+                  label: childResultDefinition.label,
+                  resolvedResult: childResult,
+                  resolveResultError: null,
+                  enteredResultPrompts: [],
+                  children
+                })
+              )
+            )
+          ),
+          catchError((error: Error) =>
+            of<ChildResultEntry>({
+              shortCode: childResultDefinition.shortCode,
+              label: childResultDefinition.label,
+              resolvedResult: null,
+              resolveResultError: error.message,
+              enteredResultPrompts: [],
+              children: []
+            })
+          )
+        )
+    )
+  );
+}
+
+// Prefer whatever the user has already entered over the parser's own
+// suggested prompt values, so previously-entered values (e.g. after
+// navigating to "Check your selection" and back) are shown again instead of
+// reverting to a blank/default form.
+function resolvePromptsForDisplay(
+  parserPrompts: DraftResultPrompt[],
+  enteredPrompts: DraftResultPrompt[]
+): DraftResultPrompt[] {
+  return enteredPrompts.length > 0 ? enteredPrompts : parserPrompts;
+}
+
+function flattenChildren(
+  children: ChildResultEntry[],
+  parentPath: string[] = []
+): BulkResultEnforcementChildResultPrompts[] {
+  return children.reduce<BulkResultEnforcementChildResultPrompts[]>((flattened, child) => {
+    const path = [...parentPath, child.shortCode];
+    const result = child.resolvedResult;
+    const isResolved = !!result && 'resultDefinitionId' in result;
+
+    flattened.push({
+      shortCode: child.shortCode,
+      label: child.label,
+      path,
+      resolvedResult: child.resolvedResult,
+      resolvedResultLabel: isResolved ? result.label : null,
+      promptChoices: isResolved ? result.promptChoices : [],
+      resultPrompts: isResolved
+        ? resolvePromptsForDisplay(result.resolvedResultPrompts, child.enteredResultPrompts)
+        : [],
+      enteredResultPrompts: child.enteredResultPrompts,
+      resolveResultError: child.resolveResultError
+    });
+
+    return flattened.concat(flattenChildren(child.children, path));
+  }, []);
+}
+
+function updateChildTreeAtPath(
+  children: ChildResultEntry[],
+  path: string[],
+  resultPrompts: DraftResultPrompt[]
+): ChildResultEntry[] {
+  const [shortCode, ...rest] = path;
+
+  return children.map(child => {
+    if (child.shortCode !== shortCode) {
+      return child;
+    }
+
+    return rest.length > 0
+      ? { ...child, children: updateChildTreeAtPath(child.children, rest, resultPrompts) }
+      : { ...child, enteredResultPrompts: resultPrompts };
+  });
+}
+
+export interface BulkResultEnforcementResultDefinitionsState {
+  resultDefinitions: BulkResultEnforcementResultDefinition[];
+  selectedResults: SelectedResultEntry[];
+}
+
+function createEmptyResultEntry(): SelectedResultEntry {
+  return {
+    id: uuid(),
+    shortCode: null,
+    resolvedResult: null,
+    resolveResultError: null,
+    requestId: 0,
+    enteredResultPrompts: [],
+    children: []
+  };
+}
+
+export function createInitialBulkResultEnforcementResultDefinitionsState(): BulkResultEnforcementResultDefinitionsState {
+  return {
+    resultDefinitions: [],
+    selectedResults: [createEmptyResultEntry()]
+  };
+}
+
+export const withBulkResultEnforcementResultDefinitions = () =>
+  signalStoreFeature(
+    withState(createInitialBulkResultEnforcementResultDefinitionsState),
+    withComputed(({ resultDefinitions }) => ({
+      resultDefinitionOptions: computed((): SelectOption<string>[] =>
+        resultDefinitions().map(({ shortCode, label }) => ({ value: shortCode, label }))
+      ),
+      resultDefinitionLabelsByShortCode: computed(
+        (): Record<string, string> =>
+          resultDefinitions().reduce<Record<string, string>>(
+            (labelsByShortCode, { shortCode, label }) => {
+              labelsByShortCode[shortCode] = label;
+              return labelsByShortCode;
+            },
+            {}
+          )
+      )
+    })),
+    withComputed(({ selectedResults }) => ({
+      resolvedResultEntries: computed((): BulkResultEnforcementResolvedResult[] =>
+        selectedResults().map(entry => {
+          const result = entry.resolvedResult;
+          const isResolved = !!result && 'resultDefinitionId' in result;
+
+          return {
+            id: entry.id,
+            shortCode: entry.shortCode,
+            resolvedResult: entry.resolvedResult,
+            resolvedResultLabel: isResolved ? result.label : null,
+            promptChoices: isResolved ? result.promptChoices : [],
+            resultPrompts: isResolved
+              ? resolvePromptsForDisplay(result.resolvedResultPrompts, entry.enteredResultPrompts)
+              : [],
+            enteredResultPrompts: entry.enteredResultPrompts,
+            resolveResultError: entry.resolveResultError,
+            children: flattenChildren(entry.children)
+          };
+        })
+      ),
+      canContinue: computed((): boolean =>
+        selectedResults().some(entry => entry.shortCode !== null)
+      )
+    })),
+    withMethods(
+      (
+        store,
+        bulkResultEnforcementService = inject(BulkResultEnforcementService),
+        notepadParserService = inject(NotepadParserService)
+      ) => {
+        const cppDate = getCPPDate();
+        let requestSequence = 0;
+
+        return {
+          hasResultDefinitions: () => store.resultDefinitions().length > 0,
+          loadResultDefinitions: (
+            hearingDate: string
+          ): Observable<BulkResultEnforcementResultDefinition[]> =>
+            bulkResultEnforcementService
+              .getBulkResultEnforcemenrtResultDefinitions(hearingDate)
+              .pipe(
+                map(({ resultDefinitions }) => resultDefinitions),
+                tap(resultDefinitions => patchState(store, () => ({ resultDefinitions })))
+              ),
+          addResult: (): void =>
+            patchState(store, state => ({
+              selectedResults: [...state.selectedResults, createEmptyResultEntry()]
+            })),
+          removeResult: (id: string): void =>
+            patchState(store, state => {
+              const remaining = state.selectedResults.filter(entry => entry.id !== id);
+              return {
+                selectedResults: remaining.length > 0 ? remaining : [createEmptyResultEntry()]
+              };
+            }),
+          selectResult: (id: string, shortCode: string): void => {
+            const requestId = ++requestSequence;
+
+            patchState(store, state => ({
+              selectedResults: state.selectedResults.map(entry =>
+                entry.id === id
+                  ? {
+                      ...entry,
+                      shortCode,
+                      resolvedResult: null,
+                      resolveResultError: null,
+                      requestId,
+                      enteredResultPrompts: [],
+                      children: []
+                    }
+                  : entry
+              )
+            }));
+
+            const orderedDate = cppDate.format(new Date(), cppDate.US_DATE_FORMAT);
+
+            notepadParserService.fetchParsedResultDefinition({ orderedDate, shortCode }).subscribe({
+              next: (resolvedResult: ParsedResult) => {
+                patchState(store, state => ({
+                  selectedResults: state.selectedResults.map(entry =>
+                    entry.id === id && entry.requestId === requestId
+                      ? { ...entry, resolvedResult }
+                      : entry
+                  )
+                }));
+
+                resolveMandatoryChildren(
+                  orderedDate,
+                  resolvedResult,
+                  notepadParserService
+                ).subscribe(children =>
+                  patchState(store, state => ({
+                    selectedResults: state.selectedResults.map(entry =>
+                      entry.id === id && entry.requestId === requestId
+                        ? { ...entry, children }
+                        : entry
+                    )
+                  }))
+                );
+              },
+              error: (error: Error) =>
+                patchState(store, state => ({
+                  selectedResults: state.selectedResults.map(entry =>
+                    entry.id === id && entry.requestId === requestId
+                      ? { ...entry, resolveResultError: error.message }
+                      : entry
+                  )
+                }))
+            });
+          },
+          setResultPrompts: (
+            id: string,
+            resultPrompts: DraftResultPrompt[],
+            path: string[] = []
+          ): void =>
+            patchState(store, state => ({
+              selectedResults: state.selectedResults.map(entry => {
+                if (entry.id !== id) {
+                  return entry;
+                }
+
+                return path.length > 0
+                  ? {
+                      ...entry,
+                      children: updateChildTreeAtPath(entry.children, path, resultPrompts)
+                    }
+                  : { ...entry, enteredResultPrompts: resultPrompts };
+              })
+            }))
+        };
+      }
+    )
+  );

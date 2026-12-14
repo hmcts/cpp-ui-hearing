@@ -176,6 +176,32 @@ describe('withBulkResultEnforcementSearch', () => {
       expect(store.totalMatched()).toBe(0);
     });
 
+    it('should store the displayedCount returned by the search', () => {
+      bulkResultEnforcementService.getHearings.mockReturnValue(
+        of({
+          groups: toGroups([hearing]),
+          totalPages: 0,
+          totalMatched: 237,
+          displayedCount: 100,
+          inFlightCount: 0
+        })
+      );
+
+      store.search({ filterOptions: {} });
+
+      expect(store.displayedCount()).toBe(100);
+    });
+
+    it('should default displayedCount to the number of hearings returned when not provided', () => {
+      bulkResultEnforcementService.getHearings.mockReturnValue(
+        of({ groups: toGroups([hearing]), totalPages: 0, totalMatched: 1, inFlightCount: 0 })
+      );
+
+      store.search({ filterOptions: {} });
+
+      expect(store.displayedCount()).toBe(1);
+    });
+
     it('should mark hasSearched even when the search returns no hearings', () => {
       bulkResultEnforcementService.getHearings.mockReturnValue(
         of({ groups: [], totalPages: 0, totalMatched: 0, inFlightCount: 0 })

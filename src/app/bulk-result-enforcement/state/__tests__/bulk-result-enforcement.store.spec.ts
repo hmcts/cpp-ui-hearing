@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { RotaBusinessType, RotaBusinessTypeCode } from '@cpp/reference-data';
 import { AppConfigService } from '../../../config';
+import { NotepadParserService } from '../../../results/core/services/notepad-parser.service';
 import { BulkResultEnforcementHearing, BulkResultEnforcementHearingGroup } from '../../model';
 import { BulkResultEnforcementService } from '../../services/bulk-result-enforcement.service';
 import { BulkResultEnforcementStore } from '../bulk-result-enforcement.store';
@@ -72,6 +73,7 @@ describe('BulkResultEnforcementStore', () => {
       providers: [
         { provide: BulkResultEnforcementService, useValue: bulkResultEnforcementService },
         { provide: AppConfigService, useValue: { bulkResultEnforcementMaxSelection: 100 } },
+        { provide: NotepadParserService, useValue: { fetchParsedResultDefinition: jest.fn() } },
         BulkResultEnforcementStore
       ],
       teardown: { destroyAfterEach: false }
@@ -107,6 +109,22 @@ describe('BulkResultEnforcementStore', () => {
         hearings: [{ ...hearing, businessType: 'ENF' }]
       }
     ]);
+  });
+
+  it('should use the backend-provided displayedCount for totalNumber when present', () => {
+    bulkResultEnforcementService.getHearings.mockReturnValue(
+      of({
+        groups: toGroups([hearing]),
+        totalPages: 1,
+        totalMatched: 237,
+        displayedCount: 100,
+        inFlightCount: 0
+      })
+    );
+
+    store.search({ filterOptions: {} });
+
+    expect(store.vm().totalNumber).toBe(100);
   });
 
   it('should report the number of cases currently being shared in the view model', () => {
