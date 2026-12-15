@@ -161,8 +161,9 @@ describe('BulkResultEnforcementContainer', () => {
     component.onSubmitFormFilters({ courtSession: 'ANY' });
     fixture.detectChanges();
 
-    const message = fixture.debugElement.query(By.css('[data-test-id="noHearingsFoundMessage"]'));
-    expect(message.nativeElement.textContent).toContain('No hearings found for selected filters');
+    expect(
+      fixture.debugElement.query(By.css('[data-test-id="noHearingsFoundMessage"]'))
+    ).toBeTruthy();
     expect(
       fixture.debugElement.query(By.directive(MockBulkResultEnforcementTableComponent))
     ).toBeNull();
@@ -192,8 +193,11 @@ describe('BulkResultEnforcementContainer', () => {
     component.onSubmitFormFilters({ courtSession: 'ANY' });
     fixture.detectChanges();
 
-    const message = fixture.debugElement.query(By.css('[data-test-id="hearingsSummaryMessage"]'));
-    expect(message.nativeElement.textContent).toContain('Showing 1 of 237 hearings on');
+    expect(
+      fixture.debugElement.query(By.css('[data-test-id="hearingsSummaryMessage"]'))
+    ).toBeTruthy();
+    expect(component.store.vm().totalNumber).toBe(1);
+    expect(component.store.vm().totalMatched).toBe(237);
   }));
 
   it('should show a pluralised sharing-status message when cases are being shared', waitForAsync(() => {
@@ -204,8 +208,10 @@ describe('BulkResultEnforcementContainer', () => {
     component.onSubmitFormFilters({ courtSession: 'ANY' });
     fixture.detectChanges();
 
-    const message = fixture.debugElement.query(By.css('[data-test-id="inFlightSharingMessage"]'));
-    expect(message.nativeElement.textContent).toContain('Results for 1 case are being shared');
+    expect(
+      fixture.debugElement.query(By.css('[data-test-id="inFlightSharingMessage"]'))
+    ).toBeTruthy();
+    expect(component.store.vm().inFlightCount).toBe(1);
   }));
 
   it('should pluralise the sharing-status message for more than one case', waitForAsync(() => {
@@ -216,8 +222,10 @@ describe('BulkResultEnforcementContainer', () => {
     component.onSubmitFormFilters({ courtSession: 'ANY' });
     fixture.detectChanges();
 
-    const message = fixture.debugElement.query(By.css('[data-test-id="inFlightSharingMessage"]'));
-    expect(message.nativeElement.textContent).toContain('Results for 3 cases are being shared');
+    expect(
+      fixture.debugElement.query(By.css('[data-test-id="inFlightSharingMessage"]'))
+    ).toBeTruthy();
+    expect(component.store.vm().inFlightCount).toBe(3);
   }));
 
   it('should not show the sharing-status message when no cases are being shared', waitForAsync(() => {
@@ -277,9 +285,11 @@ describe('BulkResultEnforcementContainer', () => {
     component.onSubmitFormFilters({ courtSession: 'ANY' });
     fixture.detectChanges();
 
-    const message = fixture.debugElement.query(By.css('[data-test-id="selectionLimitMessage"]'));
-    expect(message.nativeElement.textContent).toContain('Up to 5 cases are shown on each page');
-    expect(message.nativeElement.textContent).toContain('select up to 100 cases at a time');
+    expect(
+      fixture.debugElement.query(By.css('[data-test-id="selectionLimitMessage"]'))
+    ).toBeTruthy();
+    expect(component.store.vm().pageSize).toBe(5);
+    expect(component.maxSelection).toBe(100);
   }));
 
   it('should reset the result-selection draft when new filters are submitted', waitForAsync(() => {

@@ -1,11 +1,11 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { PdkBackLink, PdkButton, PdkCore, PdkGrid } from '@cpp/pdk';
+import { AttendanceTypeEnum } from '../../core';
 import { buildCheckResultInformationGroups } from '../utils/bulk-result-enforcement.helper';
 import { BulkResultEnforcementStore } from '../state';
 import {
   BulkResultDefendantPresenceComponent,
-  BulkResultDefendantPresenceOption,
   CheckResultInformationComponent
 } from '../components';
 
@@ -34,9 +34,9 @@ export class CheckBulkResultSelectionContainer {
 
   // 'Not present' is the expected default for bulk enforcement results, since
   // the defendant is almost never present for this kind of hearing.
-  readonly defendantPresence = signal<BulkResultDefendantPresenceOption | null>('NOT_PRESENT');
+  readonly defendantPresence = signal<AttendanceTypeEnum | null>(AttendanceTypeEnum.NOT_PRESENT);
 
-  onDefendantPresenceChange(value: BulkResultDefendantPresenceOption): void {
+  onDefendantPresenceChange(value: AttendanceTypeEnum): void {
     this.defendantPresence.set(value);
   }
 

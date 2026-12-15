@@ -1,16 +1,18 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { PdkFormFieldComponent, PdkRadioGroupComponent, SelectOption } from '@cpp/pdk';
+import { AttendanceTypeEnum } from '../../../core';
 
-export type BulkResultDefendantPresenceOption = 'IN_PERSON' | 'BY_VIDEO' | 'NOT_PRESENT';
-
-const OPTIONS: SelectOption<BulkResultDefendantPresenceOption>[] = [
+const OPTIONS: SelectOption<AttendanceTypeEnum>[] = [
   {
-    value: 'IN_PERSON',
+    value: AttendanceTypeEnum.IN_PERSON,
     label: 'In person (if produced from prison, check custody establishment is recorded correctly)'
   },
-  { value: 'BY_VIDEO', label: 'By video link (check custody establishment is recorded correctly)' },
-  { value: 'NOT_PRESENT', label: 'Not present' }
+  {
+    value: AttendanceTypeEnum.BY_VIDEO,
+    label: 'By video link (check custody establishment is recorded correctly)'
+  },
+  { value: AttendanceTypeEnum.NOT_PRESENT, label: 'Not present' }
 ];
 
 @Component({
@@ -20,12 +22,12 @@ const OPTIONS: SelectOption<BulkResultDefendantPresenceOption>[] = [
   imports: [FormsModule, PdkFormFieldComponent, PdkRadioGroupComponent]
 })
 export class BulkResultDefendantPresenceComponent {
-  readonly selectedOption = input<BulkResultDefendantPresenceOption | null>(null);
-  readonly selectedOptionChange = output<BulkResultDefendantPresenceOption>();
+  readonly selectedOption = input<AttendanceTypeEnum | null>(null);
+  readonly selectedOptionChange = output<AttendanceTypeEnum>();
 
   readonly options = OPTIONS;
 
-  onSelectedOptionChange(value: BulkResultDefendantPresenceOption): void {
+  onSelectedOptionChange(value: AttendanceTypeEnum): void {
     this.selectedOptionChange.emit(value);
   }
 }

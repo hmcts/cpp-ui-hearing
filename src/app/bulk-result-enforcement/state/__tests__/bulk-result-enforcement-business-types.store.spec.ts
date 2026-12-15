@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { signalStore } from '@ngrx/signals';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { RotaBusinessType, RotaBusinessTypeCode } from '@cpp/reference-data';
 import { BulkResultEnforcementService } from '../../services/bulk-result-enforcement.service';
 import { withBulkResultEnforcementBusinessTypes } from '../bulk-result-enforcement-business-types.store';
@@ -55,6 +55,19 @@ describe('withBulkResultEnforcementBusinessTypes', () => {
       store.loadBusinessTypes().subscribe(() => {
         expect(store.businessTypes()).toEqual(businessTypes);
         expect(store.hasBusinessTypes()).toBe(true);
+        done();
+      });
+    });
+
+    it('should resolve with no business types when the service fails, rather than erroring', done => {
+      bulkResultEnforcementService.getBusinessTypes.mockReturnValue(
+        throwError(() => new Error('not found'))
+      );
+
+      store.loadBusinessTypes().subscribe(businessTypes => {
+        expect(businessTypes).toEqual([]);
+        expect(store.businessTypes()).toEqual([]);
+        expect(store.hasBusinessTypes()).toBe(false);
         done();
       });
     });

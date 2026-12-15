@@ -2,10 +2,10 @@
 
 exports[`ResultPromptsForm ADDRESS prompt should render the address inputs 1`] = `
 <ng-component
-  compact="false"
   handleErrors={[Function Function]}
   handleFormSubmit={[Function Function]}
   handleFormValidityChange={[Function Function]}
+  includeSaveDraftResult={[Function Boolean]}
   promptChoices={[Function Array]}
 >
   <cpp-result-prompts-form>
@@ -203,10 +203,10 @@ exports[`ResultPromptsForm ADDRESS prompt should render the address inputs 1`] =
 
 exports[`ResultPromptsForm BOOLEAN prompt should render a boolean input 1`] = `
 <ng-component
-  compact="false"
   handleErrors={[Function Function]}
   handleFormSubmit={[Function Function]}
   handleFormValidityChange={[Function Function]}
+  includeSaveDraftResult={[Function Boolean]}
   promptChoices={[Function Array]}
 >
   <cpp-result-prompts-form>
@@ -311,10 +311,10 @@ exports[`ResultPromptsForm BOOLEAN prompt should render a boolean input 1`] = `
 
 exports[`ResultPromptsForm CURR prompt should render a currency input 1`] = `
 <ng-component
-  compact="false"
   handleErrors={[Function Function]}
   handleFormSubmit={[Function Function]}
   handleFormValidityChange={[Function Function]}
+  includeSaveDraftResult={[Function Boolean]}
   promptChoices={[Function Array]}
 >
   <cpp-result-prompts-form>
@@ -382,10 +382,10 @@ exports[`ResultPromptsForm CURR prompt should render a currency input 1`] = `
 
 exports[`ResultPromptsForm DATE prompt should render a date input 1`] = `
 <ng-component
-  compact="false"
   handleErrors={[Function Function]}
   handleFormSubmit={[Function Function]}
   handleFormValidityChange={[Function Function]}
+  includeSaveDraftResult={[Function Boolean]}
   promptChoices={[Function Array]}
 >
   <cpp-result-prompts-form>
@@ -515,10 +515,10 @@ exports[`ResultPromptsForm DATE prompt should render a date input 1`] = `
 
 exports[`ResultPromptsForm DURATION prompt should render a duration input 1`] = `
 <ng-component
-  compact="false"
   handleErrors={[Function Function]}
   handleFormSubmit={[Function Function]}
   handleFormValidityChange={[Function Function]}
+  includeSaveDraftResult={[Function Boolean]}
   promptChoices={[Function Array]}
 >
   <cpp-result-prompts-form>
@@ -665,10 +665,10 @@ exports[`ResultPromptsForm DURATION prompt should render a duration input 1`] = 
 
 exports[`ResultPromptsForm FIXL prompt should render a fixed list input 1`] = `
 <ng-component
-  compact="false"
   handleErrors={[Function Function]}
   handleFormSubmit={[Function Function]}
   handleFormValidityChange={[Function Function]}
+  includeSaveDraftResult={[Function Boolean]}
   promptChoices={[Function Array]}
 >
   <cpp-result-prompts-form>
@@ -741,10 +741,10 @@ exports[`ResultPromptsForm FIXL prompt should render a fixed list input 1`] = `
 
 exports[`ResultPromptsForm FIXLM prompt should render a fixed list input 1`] = `
 <ng-component
-  compact="false"
   handleErrors={[Function Function]}
   handleFormSubmit={[Function Function]}
   handleFormValidityChange={[Function Function]}
+  includeSaveDraftResult={[Function Boolean]}
   promptChoices={[Function Array]}
 >
   <cpp-result-prompts-form>
@@ -978,10 +978,10 @@ exports[`ResultPromptsForm FIXLM prompt should render a fixed list input 1`] = `
 
 exports[`ResultPromptsForm FIXLOM prompt should render a fixed list input 1`] = `
 <ng-component
-  compact="false"
   handleErrors={[Function Function]}
   handleFormSubmit={[Function Function]}
   handleFormValidityChange={[Function Function]}
+  includeSaveDraftResult={[Function Boolean]}
   promptChoices={[Function Array]}
 >
   <cpp-result-prompts-form>
@@ -1194,10 +1194,10 @@ exports[`ResultPromptsForm FIXLOM prompt should render a fixed list input 1`] = 
 
 exports[`ResultPromptsForm FIXLOM prompt should render custom text not part of the fixed list 1`] = `
 <ng-component
-  compact="false"
   handleErrors={[Function Function]}
   handleFormSubmit={[Function Function]}
   handleFormValidityChange={[Function Function]}
+  includeSaveDraftResult={[Function Boolean]}
   promptChoices={[Function Array]}
   resultPrompts={[Function Array]}
 >
@@ -1440,10 +1440,10 @@ exports[`ResultPromptsForm FIXLOM prompt should render custom text not part of t
 
 exports[`ResultPromptsForm INT prompt should render an integer input 1`] = `
 <ng-component
-  compact="false"
   handleErrors={[Function Function]}
   handleFormSubmit={[Function Function]}
   handleFormValidityChange={[Function Function]}
+  includeSaveDraftResult={[Function Boolean]}
   promptChoices={[Function Array]}
 >
   <cpp-result-prompts-form>
@@ -1499,10 +1499,10 @@ exports[`ResultPromptsForm INT prompt should render an integer input 1`] = `
 
 exports[`ResultPromptsForm INTC prompt should render an integer input 1`] = `
 <ng-component
-  compact="false"
   handleErrors={[Function Function]}
   handleFormSubmit={[Function Function]}
   handleFormValidityChange={[Function Function]}
+  includeSaveDraftResult={[Function Boolean]}
   promptChoices={[Function Array]}
 >
   <cpp-result-prompts-form>
@@ -1558,10 +1558,10 @@ exports[`ResultPromptsForm INTC prompt should render an integer input 1`] = `
 
 exports[`ResultPromptsForm NAMEADDRESS prompt Both / Person should render the name/address inputs 1`] = `
 <ng-component
-  compact="false"
   handleErrors={[Function Function]}
   handleFormSubmit={[Function Function]}
   handleFormValidityChange={[Function Function]}
+  includeSaveDraftResult={[Function Boolean]}
   promptChoices={[Function Array]}
 >
   <cpp-result-prompts-form>
@@ -1834,11 +1834,11 @@ exports[`ResultPromptsForm NAMEADDRESS prompt Both / Person should render the na
 
 exports[`ResultPromptsForm NAMEADDRESS prompt Organisation as Prosecution to be notified should prepopulate the input using an organisation results prompt over prosecutor to be notified 1`] = `
 <ng-component
-  compact="false"
   handleErrors={[Function Function]}
   handleFormSubmit={[Function Function]}
   handleFormValidityChange={[Function Function]}
   hasHmctsOrganisation={[Function Boolean]}
+  includeSaveDraftResult={[Function Boolean]}
   promptChoices={[Function Array]}
   prosecutorToBeNotified={[Function Array]}
   resultPrompts={[Function Array]}
@@ -2059,11 +2059,11 @@ exports[`ResultPromptsForm NAMEADDRESS prompt Organisation as Prosecution to be 
 
 exports[`ResultPromptsForm NAMEADDRESS prompt Organisation as Prosecution to be notified should prepopulate the input using an organisation reusable prompt 1`] = `
 <ng-component
-  compact="false"
   handleErrors={[Function Function]}
   handleFormSubmit={[Function Function]}
   handleFormValidityChange={[Function Function]}
   hasHmctsOrganisation={[Function Boolean]}
+  includeSaveDraftResult={[Function Boolean]}
   promptChoices={[Function Array]}
   prosecutorToBeNotified={[Function Array]}
   shortCode={[Function String]}
@@ -2283,10 +2283,10 @@ exports[`ResultPromptsForm NAMEADDRESS prompt Organisation as Prosecution to be 
 
 exports[`ResultPromptsForm NAMEADDRESS prompt Organisation as Prosecution to be notified should render the prosecution to be notified name/address inputs 1`] = `
 <ng-component
-  compact="false"
   handleErrors={[Function Function]}
   handleFormSubmit={[Function Function]}
   handleFormValidityChange={[Function Function]}
+  includeSaveDraftResult={[Function Boolean]}
   promptChoices={[Function Array]}
 >
   <cpp-result-prompts-form>
@@ -2504,10 +2504,10 @@ exports[`ResultPromptsForm NAMEADDRESS prompt Organisation as Prosecution to be 
 
 exports[`ResultPromptsForm NAMEADDRESS prompt Organisation should prepopulate the input using an organisation result prompt 1`] = `
 <ng-component
-  compact="false"
   handleErrors={[Function Function]}
   handleFormSubmit={[Function Function]}
   handleFormValidityChange={[Function Function]}
+  includeSaveDraftResult={[Function Boolean]}
   promptChoices={[Function Array]}
   resultPrompts={[Function Array]}
 >
@@ -2783,10 +2783,10 @@ exports[`ResultPromptsForm NAMEADDRESS prompt Organisation should prepopulate th
 
 exports[`ResultPromptsForm NAMEADDRESS prompt Organisation should render the name/address inputs 1`] = `
 <ng-component
-  compact="false"
   handleErrors={[Function Function]}
   handleFormSubmit={[Function Function]}
   handleFormValidityChange={[Function Function]}
+  includeSaveDraftResult={[Function Boolean]}
   promptChoices={[Function Array]}
 >
   <cpp-result-prompts-form>
@@ -3061,10 +3061,10 @@ exports[`ResultPromptsForm NAMEADDRESS prompt Organisation should render the nam
 
 exports[`ResultPromptsForm ONEOF prompt should prepopulate the input using a result prompt with a boolean choice 1`] = `
 <ng-component
-  compact="false"
   handleErrors={[Function Function]}
   handleFormSubmit={[Function Function]}
   handleFormValidityChange={[Function Function]}
+  includeSaveDraftResult={[Function Boolean]}
   promptChoices={[Function Array]}
   resultPrompts={[Function Array]}
 >
@@ -3175,10 +3175,10 @@ exports[`ResultPromptsForm ONEOF prompt should prepopulate the input using a res
 
 exports[`ResultPromptsForm ONEOF prompt should prepopulate the input using a result prompt with a non-boolean choice 1`] = `
 <ng-component
-  compact="false"
   handleErrors={[Function Function]}
   handleFormSubmit={[Function Function]}
   handleFormValidityChange={[Function Function]}
+  includeSaveDraftResult={[Function Boolean]}
   promptChoices={[Function Array]}
   resultPrompts={[Function Array]}
 >
@@ -3407,10 +3407,10 @@ exports[`ResultPromptsForm ONEOF prompt should prepopulate the input using a res
 
 exports[`ResultPromptsForm ONEOF prompt should render a oneOf input 1`] = `
 <ng-component
-  compact="false"
   handleErrors={[Function Function]}
   handleFormSubmit={[Function Function]}
   handleFormValidityChange={[Function Function]}
+  includeSaveDraftResult={[Function Boolean]}
   promptChoices={[Function Array]}
 >
   <cpp-result-prompts-form>
@@ -3515,10 +3515,10 @@ exports[`ResultPromptsForm ONEOF prompt should render a oneOf input 1`] = `
 
 exports[`ResultPromptsForm TIME prompt should render a time input 1`] = `
 <ng-component
-  compact="false"
   handleErrors={[Function Function]}
   handleFormSubmit={[Function Function]}
   handleFormValidityChange={[Function Function]}
+  includeSaveDraftResult={[Function Boolean]}
   promptChoices={[Function Array]}
 >
   <cpp-result-prompts-form>
@@ -3625,10 +3625,10 @@ exports[`ResultPromptsForm TIME prompt should render a time input 1`] = `
 
 exports[`ResultPromptsForm TXT prompt should render a text input 1`] = `
 <ng-component
-  compact="false"
   handleErrors={[Function Function]}
   handleFormSubmit={[Function Function]}
   handleFormValidityChange={[Function Function]}
+  includeSaveDraftResult={[Function Boolean]}
   promptChoices={[Function Array]}
 >
   <cpp-result-prompts-form>
@@ -3683,10 +3683,10 @@ exports[`ResultPromptsForm TXT prompt should render a text input 1`] = `
 
 exports[`ResultPromptsForm TXT prompt should render a textarea input for longer inputs 1`] = `
 <ng-component
-  compact="false"
   handleErrors={[Function Function]}
   handleFormSubmit={[Function Function]}
   handleFormValidityChange={[Function Function]}
+  includeSaveDraftResult={[Function Boolean]}
   promptChoices={[Function Array]}
 >
   <cpp-result-prompts-form>

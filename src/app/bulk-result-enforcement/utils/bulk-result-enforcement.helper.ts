@@ -109,8 +109,9 @@ function getOneOfSelectionLabel(resultPrompts: DraftResultPrompt[]): string | nu
   return selection?.label ?? null;
 }
 
-// Mirrors the filtering cpp-result-prompts-form applies in compact mode: only
-// required prompt choices are ever rendered/filled in, and an INTM choice
+// Mirrors the filtering cpp-result-prompts-form applies when
+// includeSaveDraftResult is false: only required prompt choices are ever
+// rendered/filled in, and an INTM choice
 // sharing a promptRef with a DURATION is just that DURATION's sub-component
 // rather than a field of its own.
 function selectDisplayablePromptChoices(promptChoices: PromptChoice[]): PromptChoice[] {

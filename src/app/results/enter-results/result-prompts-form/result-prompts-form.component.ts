@@ -57,7 +57,7 @@ import { ResultPromptsFormControlComponent } from './result-prompts-form-control
       }
       <!-- Optional prompt choices -->
 
-      @if (optionalPromptChoices.length > 0 && !compact) {
+      @if (optionalPromptChoices.length > 0 && includeSaveDraftResult) {
       <details pdk-details [open]="openOptionalResultPrompts">
         <summary>Optional result details</summary>
         <pdk-details-text pdk-padding-bottom="0">
@@ -74,7 +74,7 @@ import { ResultPromptsFormControlComponent } from './result-prompts-form-control
           }
         </pdk-details-text>
       </details>
-      } @if (!compact) {
+      } @if (includeSaveDraftResult) {
       <pdk-button-group>
         <button pdk-button type="submit">Save result details</button>
       </pdk-button-group>
@@ -131,11 +131,11 @@ export class ResultPromptsFormComponent implements OnInit, AfterViewInit {
   @Input() hasHmctsOrganisation?: boolean;
   @Input() prosecutorToBeNotified?: PromptEntry[];
   @Input() isExParteCase?: boolean;
-  // When true, hides the "Optional result details" disclosure (optional prompt
+  // When false, hides the "Optional result details" disclosure (optional prompt
   // fields are not rendered at all) and the "Save result details" button, for
   // consumers that collect values for several of these forms under their own
   // single overall submit action instead.
-  @Input() compact = false;
+  @Input() includeSaveDraftResult = true;
 
   @Output() formSubmit = new EventEmitter<DraftResultPrompt[]>();
   @Output() errors = new EventEmitter<ValidationError[] | null>();
@@ -177,9 +177,10 @@ export class ResultPromptsFormComponent implements OnInit, AfterViewInit {
     this.formSubmit.emit(createDraftResultPromptsFromValueMap(this.allPromptChoices, values));
   }
 
-  // Lets a parent trigger this form's submit pipeline without the (hidden, in
-  // compact mode) Save button — re-emitting on the form's own ngSubmit runs
-  // the same pdk-form validity gating a real click would.
+  // Lets a parent trigger this form's submit pipeline without the (hidden when
+  // includeSaveDraftResult is false) Save button — re-emitting on the form's
+  // own ngSubmit runs the same pdk-form validity gating a real click would.
+  // this is called in result-information.component.ts of bulk-result-enforcement feature.
   submit(): void {
     this.form.ngSubmit.emit(this.form.value);
   }

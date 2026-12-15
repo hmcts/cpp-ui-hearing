@@ -1,15 +1,13 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { PdkRadioButtonComponent } from '@cpp/pdk';
-import {
-  BulkResultDefendantPresenceComponent,
-  BulkResultDefendantPresenceOption
-} from '../bulk-result-defendant-presence.component';
+import { PdkFormFieldComponent } from '@cpp/pdk';
+import { AttendanceTypeEnum } from '../../../../core';
+import { BulkResultDefendantPresenceComponent } from '../bulk-result-defendant-presence.component';
 
 describe('BulkResultDefendantPresenceComponent', () => {
   let fixture: ComponentFixture<BulkResultDefendantPresenceComponent>;
   let component: BulkResultDefendantPresenceComponent;
-  let selectedOptionChangeEvents: BulkResultDefendantPresenceOption[];
+  let selectedOptionChangeEvents: AttendanceTypeEnum[];
 
   beforeEach(() => {
     selectedOptionChangeEvents = [];
@@ -25,14 +23,14 @@ describe('BulkResultDefendantPresenceComponent', () => {
     fixture.detectChanges();
   });
 
-  it('should render the "Is the defendant present?" label', () => {
-    expect(fixture.debugElement.nativeElement.textContent).toContain('Is the defendant present?');
+  it('should pass "Is the defendant present?" as the form field label', () => {
+    const formField = fixture.debugElement.query(By.directive(PdkFormFieldComponent));
+
+    expect(formField.attributes['label']).toBe('Is the defendant present?');
   });
 
-  it('should render the three presence options with their full label text', () => {
-    const radioButtons = fixture.debugElement.queryAll(By.directive(PdkRadioButtonComponent));
-
-    expect(radioButtons.map(element => element.nativeElement.textContent.trim())).toEqual([
+  it('should expose the three presence options with their full label text', () => {
+    expect(component.options.map(option => option.label)).toEqual([
       'In person (if produced from prison, check custody establishment is recorded correctly)',
       'By video link (check custody establishment is recorded correctly)',
       'Not present'
@@ -40,8 +38,8 @@ describe('BulkResultDefendantPresenceComponent', () => {
   });
 
   it('should emit selectedOptionChange when an option is selected', () => {
-    component.onSelectedOptionChange('NOT_PRESENT');
+    component.onSelectedOptionChange(AttendanceTypeEnum.NOT_PRESENT);
 
-    expect(selectedOptionChangeEvents).toEqual(['NOT_PRESENT']);
+    expect(selectedOptionChangeEvents).toEqual([AttendanceTypeEnum.NOT_PRESENT]);
   });
 });

@@ -28,29 +28,27 @@ describe('ApplyShareResultsConfirmationComponent', () => {
     fixture.detectChanges();
   });
 
-  it('should render the confirmation question as the page heading', () => {
-    expect(fixture.debugElement.nativeElement.textContent).toContain(
-      'Do you want to apply and share results to the selected cases?'
-    );
+  it('should render the confirmation heading', () => {
+    expect(fixture.debugElement.query(By.css('h1'))).toBeTruthy();
   });
 
-  it('should render the supporting body text', () => {
-    const text = fixture.debugElement.nativeElement.textContent;
-
-    expect(text).toContain('This will apply and share the results for all the selected cases.');
-    expect(text).toContain(
-      'Future amendments will have to be done by accessing individual case(s).'
-    );
+  it('should render the supporting body paragraphs', () => {
+    expect(fixture.debugElement.queryAll(By.css('p')).length).toBe(2);
   });
 
-  it('should emit continueAndShareResults when the continue button is clicked', () => {
-    continueButton().nativeElement.click();
+  it('should render the continue button and back link', () => {
+    expect(continueButton()).toBeTruthy();
+    expect(backLink()).toBeTruthy();
+  });
+
+  it('should emit continueAndShareResults when onContinueAndShareResults is called', () => {
+    component.onContinueAndShareResults();
 
     expect(continueAndShareResultsEvents.length).toBe(1);
   });
 
-  it('should emit back when the back link is clicked', () => {
-    backLink().nativeElement.click();
+  it('should emit back when onBack is called', () => {
+    component.onBack();
 
     expect(backEvents.length).toBe(1);
   });

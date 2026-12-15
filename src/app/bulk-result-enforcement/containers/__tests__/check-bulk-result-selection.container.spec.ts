@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
 import { of } from 'rxjs';
+import { AttendanceTypeEnum } from '../../../core';
 import { NotepadParserService } from '../../../results/core/services/notepad-parser.service';
 import { ResolvedParsedResult } from '../../../results/results.interfaces';
 import { CheckBulkResultSelectionContainer } from '../check-bulk-result-selection.container';
@@ -113,16 +114,16 @@ describe('CheckBulkResultSelectionContainer', () => {
     setup();
     fixture.detectChanges();
 
-    expect(component.defendantPresence()).toBe('NOT_PRESENT');
+    expect(component.defendantPresence()).toBe(AttendanceTypeEnum.NOT_PRESENT);
   }));
 
   it('should track the selected defendant presence option', waitForAsync(() => {
     setup();
     fixture.detectChanges();
 
-    component.onDefendantPresenceChange('IN_PERSON');
+    component.onDefendantPresenceChange(AttendanceTypeEnum.IN_PERSON);
 
-    expect(component.defendantPresence()).toBe('IN_PERSON');
+    expect(component.defendantPresence()).toBe(AttendanceTypeEnum.IN_PERSON);
   }));
 
   it('should navigate back when the back link is used', waitForAsync(() => {

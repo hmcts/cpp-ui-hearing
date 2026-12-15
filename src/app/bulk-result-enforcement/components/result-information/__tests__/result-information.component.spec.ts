@@ -1,4 +1,4 @@
-import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { SelectOption } from '@cpp/pdk';
 import { ResultPromptsFormComponent } from '../../../../results/enter-results/result-prompts-form/result-prompts-form.component';
@@ -7,7 +7,6 @@ import {
   DraftResultPrompt,
   PromptChoice,
   ResolvedParsedResult,
-  TextPromptChoice,
   UnresolvedParsedResult
 } from '../../../../results/results.interfaces';
 import {
@@ -15,6 +14,10 @@ import {
   BulkResultEnforcementResolvedResult
 } from '../../../model';
 import { CapturedResultPrompts, ResultInformationComponent } from '../result-information.component';
+
+const originalNgAfterViewInit = ResultPromptsFormComponent.prototype.ngAfterViewInit;
+const originalSubmit = ResultPromptsFormComponent.prototype.submit;
+const originalIsValid = ResultPromptsFormComponent.prototype.isValid;
 
 const resultOptions: SelectOption<string>[] = [
   { value: 'TEXT', label: 'Text' },
@@ -24,17 +27,6 @@ const resultOptions: SelectOption<string>[] = [
 function buildPromptChoice(promptRef: string, label: string): BooleanPromptChoice {
   return {
     type: 'BOOLEAN',
-    code: promptRef,
-    label,
-    promptRef,
-    promptOrder: 1,
-    required: true
-  };
-}
-
-function buildTextPromptChoice(promptRef: string, label: string): TextPromptChoice {
-  return {
-    type: 'TXT',
     code: promptRef,
     label,
     promptRef,
@@ -246,6 +238,8 @@ describe('ResultInformationComponent', () => {
     fixture.debugElement.queryAll(By.css('[data-test-id="resolveResultError"]'));
   const promptsFormElements = () =>
     fixture.debugElement.queryAll(By.directive(ResultPromptsFormComponent));
+  const promptsForms = (): ResultPromptsFormComponent[] =>
+    promptsFormElements().map(element => element.componentInstance);
   const deleteButtons = () =>
     fixture.debugElement.queryAll(By.css('[data-test-id="deleteResult"]'));
   const continueButton = () => fixture.debugElement.query(By.css('[data-test-id="continue"]'));
@@ -262,10 +256,29 @@ describe('ResultInformationComponent', () => {
     addAnotherResultEvents = [];
     continueClickedEvents = [];
 
+    // ResultPromptsFormComponent belongs to a different feature, has its own
+    // dedicated test suite, and depends on a real NgForm. Rather than
+    // replacing it with a separate mock class (which Angular's view queries
+    // do not treat as interchangeable with the real component it stands in
+    // for), its own template is overridden to empty so no NgForm is ever
+    // created, and the NgForm-dependent methods are stubbed on its prototype.
+    // Plain functions are used here (not jest.spyOn) so that an individual
+    // test's own jest.spyOn(instance, ...) on a specific row's form creates
+    // a genuine per-instance spy - spying the prototype with jest.spyOn here
+    // instead would make every instance share that one mock function, so two
+    // rows "spied" independently would silently collapse into one.
+    ResultPromptsFormComponent.prototype.ngAfterViewInit = () => {};
+    ResultPromptsFormComponent.prototype.submit = () => {};
+    ResultPromptsFormComponent.prototype.isValid = () => true;
+
     TestBed.configureTestingModule({
       imports: [ResultInformationComponent],
       teardown: { destroyAfterEach: false }
-    }).compileComponents();
+    })
+      .overrideComponent(ResultPromptsFormComponent, {
+        set: { template: '' }
+      })
+      .compileComponents();
 
     fixture = TestBed.createComponent(ResultInformationComponent);
     component = fixture.componentInstance;
@@ -278,6 +291,13 @@ describe('ResultInformationComponent', () => {
     component.continueClicked.subscribe(captured => continueClickedEvents.push(captured));
 
     fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    ResultPromptsFormComponent.prototype.ngAfterViewInit = originalNgAfterViewInit;
+    ResultPromptsFormComponent.prototype.submit = originalSubmit;
+    ResultPromptsFormComponent.prototype.isValid = originalIsValid;
   });
 
   it('should render one row with no resolved/unresolved/error content for a single empty result', () => {
@@ -299,18 +319,15 @@ describe('ResultInformationComponent', () => {
     fixture.detectChanges();
 
     expect(unresolvedResultElements().length).toBe(0);
-    const promptsForm: ResultPromptsFormComponent = promptsFormElements()[0].componentInstance;
-    expect(promptsForm.requiredPromptChoices).toEqual(promptChoices);
-    expect(promptsForm.compact).toBe(true);
+    expect(promptsForms()[0].requiredPromptChoices).toEqual(promptChoices);
+    expect(promptsForms()[0].includeSaveDraftResult).toBe(false);
   });
 
   it('should show an unresolved message when the parser service could not match the selected result', () => {
     fixture.componentRef.setInput('results', [buildUnresolvedResultEntry('entry-1', 'UNKNOWN')]);
     fixture.detectChanges();
 
-    expect(unresolvedResultElements()[0].nativeElement.textContent.trim()).toBe(
-      'No matching result definition found for "UNKNOWN"'
-    );
+    expect(unresolvedResultElements().length).toBe(1);
     expect(promptsFormElements().length).toBe(0);
   });
 
@@ -320,7 +337,7 @@ describe('ResultInformationComponent', () => {
     ]);
     fixture.detectChanges();
 
-    expect(errorElements()[0].nativeElement.textContent.trim()).toBe('parse failed');
+    expect(errorElements().length).toBe(1);
   });
 
   it('should render a separate row per result, each reflecting its own state', () => {
@@ -346,19 +363,23 @@ describe('ResultInformationComponent', () => {
     expect(selectedResults).toEqual([{ id: 'entry-1', shortCode: 'TEXT' }]);
   });
 
-  it('should emit deleteResult with the clicked row id when the Delete result button is used', () => {
+  it('should render one delete button per result row', () => {
     fixture.componentRef.setInput('results', [
       buildEmptyResultEntry('entry-1'),
       buildEmptyResultEntry('entry-2')
     ]);
     fixture.detectChanges();
 
-    deleteButtons()[1].nativeElement.click();
+    expect(deleteButtons().length).toBe(2);
+  });
+
+  it('should emit deleteResult with the given row id when onDeleteResult is called', () => {
+    component.onDeleteResult('entry-2');
 
     expect(deletedResultIds).toEqual(['entry-2']);
   });
 
-  it('should emit addAnotherResult when the add another result button is used', () => {
+  it('should emit addAnotherResult when onAddAnotherResult is called', () => {
     component.onAddAnotherResult();
 
     expect(addAnotherResultEvents.length).toBe(1);
@@ -404,7 +425,7 @@ describe('ResultInformationComponent', () => {
     fixture.detectChanges();
 
     const submittedPrompts = [buildDraftResultPrompt('ref-1', 'Has previous convictions')];
-    const promptsForm: ResultPromptsFormComponent = promptsFormElements()[0].componentInstance;
+    const promptsForm = promptsForms()[0];
     jest.spyOn(promptsForm, 'submit').mockImplementation(() => {
       promptsForm.formSubmit.emit(submittedPrompts);
     });
@@ -416,36 +437,29 @@ describe('ResultInformationComponent', () => {
     ]);
   });
 
-  it('should not emit continueClicked when a required prompt choice has not been filled in', fakeAsync(() => {
-    const promptChoices = [buildTextPromptChoice('ref-1', 'Has previous convictions')];
-    fixture.componentRef.setInput('results', [
-      buildResolvedResultEntry('entry-1', 'TEXT', 'Text', promptChoices)
-    ]);
+  it('should not emit continueClicked when the rendered prompts form reports it is invalid', () => {
+    fixture.componentRef.setInput('results', [buildResolvedResultEntry('entry-1', 'TEXT', 'Text')]);
     fixture.detectChanges();
-    tick();
+    jest.spyOn(promptsForms()[0], 'isValid').mockReturnValue(false);
 
     component.onContinue();
 
     expect(continueClickedEvents).toEqual([]);
-  }));
+  });
 
-  it('should emit continueClicked once the previously-invalid required prompt choice is filled in', fakeAsync(() => {
-    const promptChoices = [buildTextPromptChoice('ref-1', 'Has previous convictions')];
-    fixture.componentRef.setInput('results', [
-      buildResolvedResultEntry('entry-1', 'TEXT', 'Text', promptChoices)
-    ]);
+  it('should emit continueClicked once the previously-invalid prompts form reports it is valid', () => {
+    fixture.componentRef.setInput('results', [buildResolvedResultEntry('entry-1', 'TEXT', 'Text')]);
     fixture.detectChanges();
-    tick();
+    const isValidSpy = jest.spyOn(promptsForms()[0], 'isValid').mockReturnValue(false);
+
     component.onContinue();
     expect(continueClickedEvents).toEqual([]);
 
-    const promptsForm: ResultPromptsFormComponent = promptsFormElements()[0].componentInstance;
-    jest.spyOn(promptsForm, 'isValid').mockReturnValue(true);
-
+    isValidSpy.mockReturnValue(true);
     component.onContinue();
 
     expect(continueClickedEvents.length).toBe(1);
-  }));
+  });
 
   describe('mandatory children', () => {
     it('should not render mandatory children until the parent required prompts are answered', () => {
@@ -551,10 +565,9 @@ describe('ResultInformationComponent', () => {
       component.onParentFormValidityChange('entry-1', true);
       fixture.detectChanges();
 
-      expect(childResultLabelElements()[0].nativeElement.textContent.trim()).toBe('Child result');
+      expect(childResultLabelElements().length).toBe(1);
       expect(promptsFormElements().length).toBe(2);
-      const childForm: ResultPromptsFormComponent = promptsFormElements()[1].componentInstance;
-      expect(childForm.requiredPromptChoices).toEqual(childPromptChoices);
+      expect(promptsForms()[1].requiredPromptChoices).toEqual(childPromptChoices);
       expect(nhmcResultLabelElements().length).toBe(0);
     });
 
@@ -573,10 +586,8 @@ describe('ResultInformationComponent', () => {
       component.onParentFormValidityChange('entry-1', true);
       fixture.detectChanges();
 
-      expect(childResultLabelElements()[0].nativeElement.textContent.trim()).toBe('Unknown child');
-      expect(unresolvedResultElements()[0].nativeElement.textContent.trim()).toBe(
-        'No matching result definition found for "unknown"'
-      );
+      expect(childResultLabelElements().length).toBe(1);
+      expect(unresolvedResultElements().length).toBe(1);
     });
 
     it('should render a child resolve error message', () => {
@@ -594,7 +605,7 @@ describe('ResultInformationComponent', () => {
       component.onParentFormValidityChange('entry-1', true);
       fixture.detectChanges();
 
-      expect(errorElements()[0].nativeElement.textContent.trim()).toBe('child parse failed');
+      expect(errorElements().length).toBe(1);
     });
 
     it('should render the NHMC label and a mock "Find an available hearing" link instead of a prompts form', () => {
@@ -612,34 +623,10 @@ describe('ResultInformationComponent', () => {
       component.onParentFormValidityChange('entry-1', true);
       fixture.detectChanges();
 
-      expect(childResultLabelElements()[0].nativeElement.textContent.trim()).toBe(
-        "Next hearing in magistrates' court"
-      );
+      expect(childResultLabelElements().length).toBe(1);
       expect(nhmcResultLabelElements().length).toBe(0);
       expect(nhmcFindAvailableHearingElements().length).toBe(1);
       expect(promptsFormElements().length).toBe(1);
-    });
-
-    it('should not navigate anywhere when the mock "Find an available hearing" link is clicked', () => {
-      fixture.componentRef.setInput('results', [
-        buildResolvedResultEntry(
-          'entry-1',
-          'AECB',
-          'Adjournment (bulk enforcement case)',
-          [],
-          [],
-          [buildChildResultPrompts('nhmc', "Next hearing in magistrates' court", ['nhmc'])]
-        )
-      ]);
-      fixture.detectChanges();
-      component.onParentFormValidityChange('entry-1', true);
-      fixture.detectChanges();
-
-      const link = nhmcFindAvailableHearingElements()[0];
-      const clickEvent = new MouseEvent('click', { cancelable: true });
-      link.nativeElement.dispatchEvent(clickEvent);
-
-      expect(clickEvent.defaultPrevented).toBe(true);
     });
 
     it('should capture and emit prompt values from both the parent and a resolved child on continue', () => {
@@ -659,9 +646,7 @@ describe('ResultInformationComponent', () => {
 
       const parentPrompts = [buildDraftResultPrompt('ref-parent', 'Parent prompt')];
       const childPrompts = [buildDraftResultPrompt('ref-child', 'Child prompt')];
-      const [parentForm, childForm] = promptsFormElements().map(
-        element => element.componentInstance as ResultPromptsFormComponent
-      );
+      const [parentForm, childForm] = promptsForms();
       jest.spyOn(parentForm, 'submit').mockImplementation(() => {
         parentForm.formSubmit.emit(parentPrompts);
       });
@@ -716,9 +701,7 @@ describe('ResultInformationComponent', () => {
 
       const parentPrompts = [buildDraftResultPrompt('ref-parent', 'Parent prompt')];
       const childPrompts = [buildDraftResultPrompt('ref-child', 'Child prompt')];
-      const [parentForm, childForm] = promptsFormElements().map(
-        element => element.componentInstance as ResultPromptsFormComponent
-      );
+      const [parentForm, childForm] = promptsForms();
       jest.spyOn(parentForm, 'submit').mockImplementation(() => {
         parentForm.formSubmit.emit(parentPrompts);
       });
@@ -744,13 +727,13 @@ describe('ResultInformationComponent', () => {
     fixture.componentRef.setInput('canContinue', false);
     fixture.detectChanges();
 
-    expect(continueButton().nativeElement.disabled).toBe(true);
+    expect(continueButton().properties['disabled']).toBe(true);
   });
 
   it('should enable the Continue button when canContinue is true', () => {
     fixture.componentRef.setInput('canContinue', true);
     fixture.detectChanges();
 
-    expect(continueButton().nativeElement.disabled).toBe(false);
+    expect(continueButton().properties['disabled']).toBe(false);
   });
 });

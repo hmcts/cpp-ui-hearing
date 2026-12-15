@@ -2433,7 +2433,7 @@ describe('ResultPromptsForm', () => {
     }));
   });
 
-  describe('compact mode', () => {
+  describe('includeSaveDraftResult', () => {
     const OPTIONAL_TXT = { ...getPromptChoiceForType('TXT'), required: false };
 
     const getPromptsForm = (): ResultPromptsFormComponent =>
@@ -2450,8 +2450,8 @@ describe('ResultPromptsForm', () => {
       expect(fixture.debugElement.query(By.css('button[type=submit]'))).not.toBeNull();
     }));
 
-    it('should hide the optional result details section and the save button when compact is true', fakeAsync(() => {
-      fixture.componentInstance.compact = true;
+    it('should hide the optional result details section and the save button when includeSaveDraftResult is false', fakeAsync(() => {
+      fixture.componentInstance.includeSaveDraftResult = false;
       fixture.detectChanges();
       tick();
       expect(fixture.debugElement.query(By.css('details'))).toBeNull();
@@ -2459,11 +2459,12 @@ describe('ResultPromptsForm', () => {
     }));
 
     it('should submit the current form value when submit() is called programmatically', fakeAsync(() => {
-      // Required fields still render in compact mode (only the optional
-      // details/save button are hidden), so use one here to have something to submit.
+      // Required fields still render when includeSaveDraftResult is false (only
+      // the optional details/save button are hidden), so use one here to have
+      // something to submit.
       const REQUIRED_TXT = { ...getPromptChoiceForType('TXT'), required: true };
       fixture.componentInstance.promptChoices = [REQUIRED_TXT];
-      fixture.componentInstance.compact = true;
+      fixture.componentInstance.includeSaveDraftResult = false;
       fixture.detectChanges();
       tick();
       setFormValue(REQUIRED_TXT.promptRef, 'some value');
@@ -2480,7 +2481,7 @@ describe('ResultPromptsForm', () => {
     it('should not emit formSubmit via submit() when a required field is invalid', fakeAsync(() => {
       const REQUIRED_TXT = { ...getPromptChoiceForType('TXT'), required: true };
       fixture.componentInstance.promptChoices = [REQUIRED_TXT];
-      fixture.componentInstance.compact = true;
+      fixture.componentInstance.includeSaveDraftResult = false;
       fixture.detectChanges();
       tick();
 
@@ -2492,7 +2493,7 @@ describe('ResultPromptsForm', () => {
     it('should report isValid() as false while a required field is empty, and true once filled in', fakeAsync(() => {
       const REQUIRED_TXT = { ...getPromptChoiceForType('TXT'), required: true };
       fixture.componentInstance.promptChoices = [REQUIRED_TXT];
-      fixture.componentInstance.compact = true;
+      fixture.componentInstance.includeSaveDraftResult = false;
       fixture.detectChanges();
       tick();
 
@@ -2505,7 +2506,7 @@ describe('ResultPromptsForm', () => {
 
     it('should report isValid() as true when there are no required fields to fill in', fakeAsync(() => {
       fixture.componentInstance.promptChoices = [];
-      fixture.componentInstance.compact = true;
+      fixture.componentInstance.includeSaveDraftResult = false;
       fixture.detectChanges();
       tick();
 
@@ -2515,7 +2516,7 @@ describe('ResultPromptsForm', () => {
     it('should emit formValidityChange live as a required field is filled in, with no submit involved', fakeAsync(() => {
       const REQUIRED_TXT = { ...getPromptChoiceForType('TXT'), required: true };
       fixture.componentInstance.promptChoices = [REQUIRED_TXT];
-      fixture.componentInstance.compact = true;
+      fixture.componentInstance.includeSaveDraftResult = false;
       fixture.detectChanges();
       tick();
 
@@ -2533,7 +2534,7 @@ describe('ResultPromptsForm', () => {
         required: true
       };
       fixture.componentInstance.promptChoices = [REQUIRED_TXT, OTHER_REQUIRED_TXT];
-      fixture.componentInstance.compact = true;
+      fixture.componentInstance.includeSaveDraftResult = false;
       fixture.detectChanges();
       tick();
 
@@ -2553,7 +2554,7 @@ describe('ResultPromptsForm', () => {
       [prosecutorToBeNotified]="prosecutorToBeNotified"
       [shortCode]="shortCode"
       [isExParteCase]="isExParteCase"
-      [compact]="compact"
+      [includeSaveDraftResult]="includeSaveDraftResult"
       (formSubmit)="handleFormSubmit($event)"
       (errors)="handleErrors($event)"
       (formValidityChange)="handleFormValidityChange($event)"
@@ -2568,7 +2569,7 @@ class ResultPromptFormTestComponent {
   hasHmctsOrganisation?: boolean;
   prosecutorToBeNotified?: PromptEntry[];
   isExParteCase?: boolean;
-  compact = false;
+  includeSaveDraftResult = true;
   handleFormSubmit = jest.fn();
   handleErrors = jest.fn();
   handleFormValidityChange = jest.fn();

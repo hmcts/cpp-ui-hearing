@@ -46,7 +46,7 @@
 <cpp-result-prompts-form
   [promptChoices]="result.promptChoices"
   [resultPrompts]="result.resultPrompts"
-  [compact]="true"
+  [includeSaveDraftResult]="false"
   (formSubmit)="onFormSubmit(result.id, [], $event)"
   (formValidityChange)="onParentFormValidityChange(result.id, $event)"
 >
@@ -68,7 +68,7 @@
 <cpp-result-prompts-form
   [promptChoices]="child.promptChoices"
   [resultPrompts]="child.resultPrompts"
-  [compact]="true"
+  [includeSaveDraftResult]="false"
   (formSubmit)="onFormSubmit(result.id, child.path, $event)"
 >
 </cpp-result-prompts-form>
