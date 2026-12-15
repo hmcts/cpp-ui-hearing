@@ -62,7 +62,7 @@ describe('CheckBulkResultSelectionContainer', () => {
 
   it('should report the number of selected hearings from the store', waitForAsync(() => {
     setup();
-    component['store'].setHearingsSelection(['hearing-1', 'hearing-2'], true, 100);
+    component.store.setHearingsSelection(['hearing-1', 'hearing-2'], true, 100);
     fixture.detectChanges();
 
     expect(component.selectedHearingsCount()).toBe(2);
@@ -70,11 +70,11 @@ describe('CheckBulkResultSelectionContainer', () => {
 
   it('should build a result information group for the resolved result in the store', waitForAsync(() => {
     setup();
-    const id = component['store'].selectedResults()[0].id;
+    const id = component.store.selectedResults()[0].id;
     fetchParsedResultDefinition.mockReturnValue(
       of(buildResolvedResult('AECB', 'Adjournment (bulk enforcement case)'))
     );
-    component['store'].selectResult(id, 'AECB', '2024-08-13');
+    component.store.selectResult(id, 'AECB', '2024-08-13');
     fixture.detectChanges();
 
     expect(component.resultInformationGroups()).toEqual([
@@ -87,14 +87,14 @@ describe('CheckBulkResultSelectionContainer', () => {
 
   it('should build a result information group for every resolved result, not just the first', waitForAsync(() => {
     setup();
-    const firstId = component['store'].selectedResults()[0].id;
-    component['store'].addResult();
-    const secondId = component['store'].selectedResults()[1].id;
+    const firstId = component.store.selectedResults()[0].id;
+    component.store.addResult();
+    const secondId = component.store.selectedResults()[1].id;
     fetchParsedResultDefinition
       .mockReturnValueOnce(of(buildResolvedResult('TEXT', 'Text')))
       .mockReturnValueOnce(of(buildResolvedResult('TEXT', 'Text')));
-    component['store'].selectResult(firstId, 'TEXT', '2024-08-13');
-    component['store'].selectResult(secondId, 'TEXT', '2024-08-13');
+    component.store.selectResult(firstId, 'TEXT', '2024-08-13');
+    component.store.selectResult(secondId, 'TEXT', '2024-08-13');
     fixture.detectChanges();
 
     expect(component.resultInformationGroups()).toEqual([
@@ -114,7 +114,7 @@ describe('CheckBulkResultSelectionContainer', () => {
     setup();
     fixture.detectChanges();
 
-    expect(component.defendantPresence()).toBe(AttendanceTypeEnum.NOT_PRESENT);
+    expect(component.store.attendanceType()).toBe(AttendanceTypeEnum.NOT_PRESENT);
   }));
 
   it('should track the selected defendant presence option', waitForAsync(() => {
@@ -123,7 +123,7 @@ describe('CheckBulkResultSelectionContainer', () => {
 
     component.onDefendantPresenceChange(AttendanceTypeEnum.IN_PERSON);
 
-    expect(component.defendantPresence()).toBe(AttendanceTypeEnum.IN_PERSON);
+    expect(component.store.attendanceType()).toBe(AttendanceTypeEnum.IN_PERSON);
   }));
 
   it('should navigate back when the back link is used', waitForAsync(() => {

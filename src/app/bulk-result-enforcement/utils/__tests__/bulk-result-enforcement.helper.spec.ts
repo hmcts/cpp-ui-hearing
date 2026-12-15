@@ -1,13 +1,16 @@
-import { DraftResultPrompt } from '../../../results/results.interfaces';
+import { AttendanceTypeEnum } from '../../../core';
+import { DraftResultPrompt, ResolvedParsedResult } from '../../../results/results.interfaces';
 import {
   BulkResultEnforcementChildResultPrompts,
   BulkResultEnforcementHearingGroup,
   BulkResultEnforcementResolvedResult
 } from '../../model';
 import {
+  buildBatchSubmission,
   buildCheckResultInformationGroups,
   buildCheckResultInformationRows,
   groupHearingsIntoSections,
+  mapBatchSubmissionErrorToMessage,
   toHearings
 } from '../bulk-result-enforcement.helper';
 
@@ -462,5 +465,229 @@ describe('buildCheckResultInformationGroups', () => {
     expect(groups).toEqual([
       { label: 'Result 1 of 1', rows: [{ label: 'Result', value: 'Text' }] }
     ]);
+  });
+});
+
+describe('buildBatchSubmission', () => {
+  function buildResolvedResult(
+    shortCode: string,
+    label: string,
+    resultLevel: ResolvedParsedResult['resultLevel'] = 'C'
+  ): ResolvedParsedResult {
+    return {
+      orderedDate: '2026-12-14',
+      originalText: shortCode,
+      resultDefinitionId: `id-${shortCode}`,
+      label,
+      shortCode,
+      resultLevel,
+      excludedFromResults: false,
+      promptChoices: [],
+      conditionalMandatory: false,
+      unresolvedParts: [],
+      resolvedResultPrompts: []
+    };
+  }
+
+  function buildDraftResultPrompt(promptRef: string, label: string): DraftResultPrompt {
+    return {
+      type: 'BOOLEAN',
+      promptId: `id-${promptRef}`,
+      promptRef,
+      label,
+      value: true
+    };
+  }
+
+  function buildResultEntry(
+    overrides: Partial<BulkResultEnforcementResolvedResult> = {}
+  ): BulkResultEnforcementResolvedResult {
+    return {
+      id: 'entry-1',
+      shortCode: 'TEXT',
+      resolvedResult: buildResolvedResult('TEXT', 'Text'),
+      resolvedResultLabel: 'Text',
+      promptChoices: [],
+      resultPrompts: [],
+      enteredResultPrompts: [],
+      resolveResultError: null,
+      childrenResolved: true,
+      children: [],
+      ...overrides
+    };
+  }
+
+  function buildChildEntry(
+    overrides: Partial<BulkResultEnforcementChildResultPrompts> = {}
+  ): BulkResultEnforcementChildResultPrompts {
+    return {
+      shortCode: 'nhmc',
+      label: "Next hearing in magistrates' court",
+      path: ['nhmc'],
+      resolvedResult: buildResolvedResult('nhmc', "Next hearing in magistrates' court", 'O'),
+      resolvedResultLabel: "Next hearing in magistrates' court",
+      promptChoices: [],
+      resultPrompts: [],
+      enteredResultPrompts: [],
+      resolveResultError: null,
+      ...overrides
+    };
+  }
+
+  const baseParams = {
+    selectedHearingIds: ['hearing-1', 'hearing-2'],
+    courtCentreId: 'court-centre-1',
+    hearingDate: '2026-12-14',
+    attendanceType: AttendanceTypeEnum.NOT_PRESENT,
+    resultDefinitionCategoriesByShortCode: {}
+  };
+
+  it('carries the hearings, court centre, hearing date and attendance type straight through', () => {
+    const submission = buildBatchSubmission({ ...baseParams, resolvedResultEntries: [] });
+
+    expect(submission.courtCentreId).toBe('court-centre-1');
+    expect(submission.hearingDate).toBe('2026-12-14');
+    expect(submission.hearingIds).toEqual(['hearing-1', 'hearing-2']);
+    expect(submission.attendanceType).toBe(AttendanceTypeEnum.NOT_PRESENT);
+    expect(submission.bulkId).toEqual(expect.any(String));
+    expect(submission.bulkId.length).toBeGreaterThan(0);
+  });
+
+  it('builds one TemplateResultLine per resolved result, falling back to category A when the shortCode has no reference-data entry', () => {
+    const submission = buildBatchSubmission({
+      ...baseParams,
+      resolvedResultEntries: [
+        buildResultEntry({
+          resolvedResult: buildResolvedResult('TEXT', 'Text', 'D'),
+          enteredResultPrompts: [buildDraftResultPrompt('ref-1', 'Has previous convictions')]
+        })
+      ]
+    });
+
+    expect(submission.template).toEqual([
+      {
+        lineId: expect.any(String),
+        resultDefinitionId: 'id-TEXT',
+        shortCode: 'TEXT',
+        resultLabel: 'Text',
+        level: 'DEFENDANT',
+        category: 'A',
+        prompts: [
+          {
+            id: 'id-ref-1',
+            promptRef: 'ref-1',
+            label: 'Has previous convictions',
+            value: 'true'
+          }
+        ]
+      }
+    ]);
+  });
+
+  it('maps resultLevel C/D/O to CASE/DEFENDANT/OFFENCE', () => {
+    const levels = (['C', 'D', 'O'] as const).map(
+      resultLevel =>
+        buildBatchSubmission({
+          ...baseParams,
+          resolvedResultEntries: [
+            buildResultEntry({ resolvedResult: buildResolvedResult('TEXT', 'Text', resultLevel) })
+          ]
+        }).template[0].level
+    );
+
+    expect(levels).toEqual(['CASE', 'DEFENDANT', 'OFFENCE']);
+  });
+
+  it('takes category from the reference-data result-definitions lookup when the shortCode is found there', () => {
+    const submission = buildBatchSubmission({
+      ...baseParams,
+      resultDefinitionCategoriesByShortCode: { TEXT: 'I' },
+      resolvedResultEntries: [
+        buildResultEntry({ resolvedResult: buildResolvedResult('TEXT', 'Text') })
+      ]
+    });
+
+    expect(submission.template[0].category).toBe('I');
+  });
+
+  it("builds a sibling TemplateResultLine for a resolved child, referenced via the parent's childLineIds", () => {
+    const submission = buildBatchSubmission({
+      ...baseParams,
+      resultDefinitionCategoriesByShortCode: { AECB: 'A' },
+      resolvedResultEntries: [
+        buildResultEntry({
+          shortCode: 'AECB',
+          resolvedResult: buildResolvedResult('AECB', 'Adjournment (bulk enforcement case)'),
+          resolvedResultLabel: 'Adjournment (bulk enforcement case)',
+          children: [buildChildEntry()]
+        })
+      ]
+    });
+
+    expect(submission.template).toHaveLength(2);
+    const [parentLine, childLine] = submission.template;
+
+    expect(parentLine.childLineIds).toEqual([childLine.lineId]);
+    expect(childLine.resultDefinitionId).toBe('id-nhmc');
+    expect(childLine.shortCode).toBe('nhmc');
+    expect(childLine.level).toBe('OFFENCE');
+    // The mandatory child isn't part of the bulk result-definitions list, so
+    // it isn't in the lookup and falls back to 'A' - only the parent's
+    // shortCode ('AECB') is present here.
+    expect(childLine.category).toBe('A');
+  });
+
+  it('excludes unresolved children from the template and from childLineIds', () => {
+    const submission = buildBatchSubmission({
+      ...baseParams,
+      resolvedResultEntries: [
+        buildResultEntry({
+          children: [buildChildEntry({ resolvedResult: null, resolvedResultLabel: null })]
+        })
+      ]
+    });
+
+    expect(submission.template).toHaveLength(1);
+    expect(submission.template[0].childLineIds).toBeUndefined();
+  });
+
+  it('excludes entries that have not resolved to a result', () => {
+    const submission = buildBatchSubmission({
+      ...baseParams,
+      resolvedResultEntries: [
+        buildResultEntry({ resolvedResult: null, resolvedResultLabel: null, shortCode: null })
+      ]
+    });
+
+    expect(submission.template).toEqual([]);
+  });
+});
+
+describe('mapBatchSubmissionErrorToMessage', () => {
+  it('maps a known code to its specific message', () => {
+    expect(mapBatchSubmissionErrorToMessage({ error: { code: 'BATCH_SIZE_EXCEEDED' } })).toBe(
+      'Too many cases selected. Reduce your selection and try again.'
+    );
+    expect(mapBatchSubmissionErrorToMessage({ error: { code: 'AECB_NOT_SUPPORTED' } })).toContain(
+      'Adjournment (bulk enforcement case)'
+    );
+    expect(mapBatchSubmissionErrorToMessage({ error: { code: 'NO_HEARINGS_TAKEN' } })).toBe(
+      'All selected cases are already being processed in another batch.'
+    );
+  });
+
+  it('falls back to a generic message for an unrecognised code', () => {
+    expect(mapBatchSubmissionErrorToMessage({ error: { code: 'SOMETHING_NEW' } })).toBe(
+      'Something went wrong submitting your results. Please try again.'
+    );
+  });
+
+  it('falls back to a generic message when there is no error body at all', () => {
+    expect(mapBatchSubmissionErrorToMessage(new Error('network error'))).toBe(
+      'Something went wrong submitting your results. Please try again.'
+    );
+    expect(mapBatchSubmissionErrorToMessage(undefined)).toBe(
+      'Something went wrong submitting your results. Please try again.'
+    );
   });
 });

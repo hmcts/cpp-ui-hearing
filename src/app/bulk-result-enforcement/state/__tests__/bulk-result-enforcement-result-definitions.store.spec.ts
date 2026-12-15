@@ -15,12 +15,14 @@ import { withBulkResultEnforcementResultDefinitions } from '../bulk-result-enfor
 
 function buildResultDefinition(
   shortCode: string,
-  label: string
+  label: string,
+  category: BulkResultEnforcementResultDefinition['category'] = 'A'
 ): BulkResultEnforcementResultDefinition {
   return {
     id: `id-${shortCode}`,
     label,
-    shortCode
+    shortCode,
+    category
   };
 }
 
@@ -192,6 +194,27 @@ describe('withBulkResultEnforcementResultDefinitions', () => {
 
       store.loadResultDefinitions('2028-10-10').subscribe(() => {
         expect(store.resultDefinitionLabelsByShortCode()).toEqual({ ACNOTE: 'Account note' });
+        done();
+      });
+    });
+  });
+
+  describe('resultDefinitionCategoriesByShortCode', () => {
+    it('should map resultDefinitions to a shortCode/category lookup', done => {
+      bulkResultEnforcementService.getBulkResultEnforcemenrtResultDefinitions.mockReturnValue(
+        of({
+          resultDefinitions: [
+            buildResultDefinition('ACNOTE', 'Account note', 'A'),
+            buildResultDefinition('WDN', 'Enforcement warrant withdrawn', 'I')
+          ]
+        })
+      );
+
+      store.loadResultDefinitions('2028-10-10').subscribe(() => {
+        expect(store.resultDefinitionCategoriesByShortCode()).toEqual({
+          ACNOTE: 'A',
+          WDN: 'I'
+        });
         done();
       });
     });

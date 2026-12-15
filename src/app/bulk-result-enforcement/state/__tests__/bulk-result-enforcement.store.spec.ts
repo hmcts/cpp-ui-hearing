@@ -1,8 +1,14 @@
 import { TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
-import { RotaBusinessType, RotaBusinessTypeCode } from '@cpp/reference-data';
+import { of, throwError } from 'rxjs';
+import { OrganisationUnit, RotaBusinessType, RotaBusinessTypeCode } from '@cpp/reference-data';
+import { AttendanceTypeEnum } from '../../../core';
 import { NotepadParserService } from '../../../results/core/services/notepad-parser.service';
-import { BulkResultEnforcementHearing, BulkResultEnforcementHearingGroup } from '../../model';
+import { ResolvedParsedResult } from '../../../results/results.interfaces';
+import {
+  BatchSubmitted,
+  BulkResultEnforcementHearing,
+  BulkResultEnforcementHearingGroup
+} from '../../model';
 import { BulkResultEnforcementService } from '../../services/bulk-result-enforcement.service';
 import { BulkResultEnforcementStore } from '../bulk-result-enforcement.store';
 
@@ -50,7 +56,10 @@ describe('BulkResultEnforcementStore', () => {
   type TestStore = InstanceType<typeof BulkResultEnforcementStore>;
   let store: TestStore;
   let bulkResultEnforcementService: jest.Mocked<
-    Pick<BulkResultEnforcementService, 'getHearings' | 'getBusinessTypes' | 'getConfig'>
+    Pick<
+      BulkResultEnforcementService,
+      'getHearings' | 'getBusinessTypes' | 'getConfig' | 'submitBatch'
+    >
   >;
 
   const hearing = {
@@ -62,17 +71,21 @@ describe('BulkResultEnforcementStore', () => {
     businessType: 'ENF'
   } as BulkResultEnforcementHearing;
 
+  let fetchParsedResultDefinition: jest.Mock;
+
   beforeEach(() => {
     bulkResultEnforcementService = {
       getHearings: jest.fn(),
       getBusinessTypes: jest.fn(),
-      getConfig: jest.fn().mockReturnValue(of({ maxBatchSize: 100 }))
+      getConfig: jest.fn().mockReturnValue(of({ maxBatchSize: 100 })),
+      submitBatch: jest.fn()
     };
+    fetchParsedResultDefinition = jest.fn();
 
     TestBed.configureTestingModule({
       providers: [
         { provide: BulkResultEnforcementService, useValue: bulkResultEnforcementService },
-        { provide: NotepadParserService, useValue: { fetchParsedResultDefinition: jest.fn() } },
+        { provide: NotepadParserService, useValue: { fetchParsedResultDefinition } },
         BulkResultEnforcementStore
       ],
       teardown: { destroyAfterEach: false }
@@ -165,5 +178,83 @@ describe('BulkResultEnforcementStore', () => {
     expect(store.selectedHearingsWithBusinessTypeDescription()).toEqual([
       { ...hearing, businessType: 'Enforcement' }
     ]);
+  });
+
+  describe('submitBatch', () => {
+    function buildResolvedResult(shortCode: string, label: string): ResolvedParsedResult {
+      return {
+        orderedDate: '2026-12-14',
+        originalText: shortCode,
+        resultDefinitionId: `id-${shortCode}`,
+        label,
+        shortCode,
+        resultLevel: 'C',
+        excludedFromResults: false,
+        promptChoices: [],
+        conditionalMandatory: false,
+        unresolvedParts: [],
+        resolvedResultPrompts: []
+      };
+    }
+
+    beforeEach(() => {
+      bulkResultEnforcementService.getHearings.mockReturnValue(
+        of({ groups: toGroups([hearing]), totalPages: 1, totalMatched: 1, inFlightCount: 0 })
+      );
+      store.search({
+        filterOptions: {
+          courtCentre: { id: 'court-centre-1' } as OrganisationUnit,
+          hearingDate: '2024-08-13'
+        }
+      });
+      store.setHearingsSelection(['1'], true, 100);
+
+      fetchParsedResultDefinition.mockReturnValue(of(buildResolvedResult('TEXT', 'Text')));
+      const id = store.selectedResults()[0].id;
+      store.selectResult(id, 'TEXT', '2024-08-13');
+      store.setAttendanceType(AttendanceTypeEnum.IN_PERSON);
+    });
+
+    it('should build the payload from the current selection, hearings and attendance type, and submit it', () => {
+      bulkResultEnforcementService.submitBatch.mockReturnValue(
+        of<BatchSubmitted>({ bulkId: 'bulk-1', takenCount: 1, notTakenHearingIds: [] })
+      );
+
+      store.submitBatch();
+
+      const submittedBody = bulkResultEnforcementService.submitBatch.mock.calls[0][0];
+      expect(submittedBody.courtCentreId).toBe('court-centre-1');
+      expect(submittedBody.hearingDate).toBe('2024-08-13');
+      expect(submittedBody.hearingIds).toEqual(['1']);
+      expect(submittedBody.attendanceType).toBe(AttendanceTypeEnum.IN_PERSON);
+      expect(submittedBody.template).toEqual([
+        expect.objectContaining({ shortCode: 'TEXT', resultLabel: 'Text' })
+      ]);
+    });
+
+    it('should record the response as the last submission once it succeeds', () => {
+      const response: BatchSubmitted = { bulkId: 'bulk-1', takenCount: 1, notTakenHearingIds: [] };
+      bulkResultEnforcementService.submitBatch.mockReturnValue(of(response));
+
+      store.submitBatch();
+
+      expect(store.lastSubmission()).toEqual(response);
+      expect(store.submitting()).toBe(false);
+      expect(store.submitError()).toBeNull();
+    });
+
+    it('should record a mapped error message when the submission fails, without touching lastSubmission', () => {
+      bulkResultEnforcementService.submitBatch.mockReturnValue(
+        throwError(() => ({ error: { code: 'BATCH_SIZE_EXCEEDED' } }))
+      );
+
+      store.submitBatch();
+
+      expect(store.submitError()).toBe(
+        'Too many cases selected. Reduce your selection and try again.'
+      );
+      expect(store.submitting()).toBe(false);
+      expect(store.lastSubmission()).toBeNull();
+    });
   });
 });

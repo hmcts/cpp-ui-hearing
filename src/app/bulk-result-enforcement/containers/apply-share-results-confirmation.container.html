@@ -1,6 +1,12 @@
 <pdk-grid container pdk-padding-top="6">
   <pdk-grid one-half>
+    @if (store.submitError(); as submitError) {
+    <pdk-alert type="warning" icon pdk-margin-bottom="6" data-test-id="submitError">
+      {{ submitError }}
+    </pdk-alert>
+    }
     <apply-share-results-confirmation
+      [disabled]="store.submitting()"
       (continueAndShareResults)="onContinueAndShareResults()"
       (back)="onBack()"
     ></apply-share-results-confirmation>

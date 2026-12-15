@@ -52,4 +52,15 @@ describe('ApplyShareResultsConfirmationComponent', () => {
 
     expect(backEvents.length).toBe(1);
   });
+
+  it('should not disable the continue button by default', () => {
+    expect(continueButton().properties['disabled']).toBe(false);
+  });
+
+  it('should disable the continue button when disabled is true', () => {
+    fixture.componentRef.setInput('disabled', true);
+    fixture.detectChanges();
+
+    expect(continueButton().properties['disabled']).toBe(true);
+  });
 });

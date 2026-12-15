@@ -1,4 +1,5 @@
 import { OrganisationUnit } from '@cpp/reference-data';
+import { AttendanceTypeEnum } from '../../core';
 import { DraftResultPrompt, ParsedResult, PromptChoice } from '../../results/results.interfaces';
 
 export type BulkResultEnforcementSessionType = 'ANY' | 'AM' | 'PM' | 'AD';
@@ -116,6 +117,7 @@ export interface BulkResultEnforcementResultDefinition {
   id: string;
   label: string;
   shortCode: string;
+  category: 'A' | 'I' | 'F';
 }
 
 export interface BulkResultEnforcementResultDefinitionsResponse {
@@ -145,4 +147,47 @@ export interface BulkResultEnforcementResolvedResult {
   resolveResultError: string | null;
   childrenResolved: boolean;
   children: BulkResultEnforcementChildResultPrompts[];
+}
+
+export interface TemplatePrompt {
+  id: string;
+  promptRef: string;
+  label: string;
+  value: string;
+  welshValue?: string;
+}
+
+export interface TemplateResultLine {
+  lineId: string;
+  childLineIds?: string[];
+  resultDefinitionId: string;
+  shortCode: string;
+  resultLabel: string;
+  level: 'CASE' | 'DEFENDANT' | 'OFFENCE';
+  category: 'A' | 'I' | 'F';
+  nonStandaloneAncillaryResult?: boolean;
+  autoPopulateBooleanResult?: string;
+  prompts: TemplatePrompt[];
+}
+
+export interface BatchSubmission {
+  bulkId: string;
+  courtCentreId: string;
+  hearingDate: string;
+  hearingIds: string[];
+  template: TemplateResultLine[];
+  attendanceType: AttendanceTypeEnum;
+}
+
+export interface BatchSubmitted {
+  bulkId: string;
+  takenCount: number;
+  notTakenHearingIds: string[];
+}
+
+export interface BatchSubmissionProblem {
+  code?: string;
+  title?: string;
+  detail?: string;
+  status?: number;
 }

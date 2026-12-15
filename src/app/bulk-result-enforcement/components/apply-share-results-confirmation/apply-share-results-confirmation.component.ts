@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { PdkBackLink, PdkButton, PdkCore } from '@cpp/pdk';
 
 @Component({
@@ -8,6 +8,8 @@ import { PdkBackLink, PdkButton, PdkCore } from '@cpp/pdk';
   imports: [PdkCore, PdkButton, PdkBackLink]
 })
 export class ApplyShareResultsConfirmationComponent {
+  readonly disabled = input<boolean>(false);
+
   readonly continueAndShareResults = output<void>();
   readonly back = output<void>();
 

@@ -201,6 +201,19 @@ export const withBulkResultEnforcementResultDefinitions = () =>
             },
             {}
           )
+      ),
+      // Looked up when building a batch submission's TemplateResultLines - a
+      // child result (e.g. a mandatory next-hearing line) isn't necessarily
+      // part of this list, so this won't have an entry for every shortCode a
+      // result/child can resolve to.
+      resultDefinitionCategoriesByShortCode: computed(
+        (): Record<string, BulkResultEnforcementResultDefinition['category']> =>
+          resultDefinitions().reduce<
+            Record<string, BulkResultEnforcementResultDefinition['category']>
+          >((categoriesByShortCode, { shortCode, category }) => {
+            categoriesByShortCode[shortCode] = category;
+            return categoriesByShortCode;
+          }, {})
       )
     })),
     withComputed(({ selectedResults }) => {

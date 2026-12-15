@@ -18,7 +18,7 @@
     <check-result-information [groups]="resultInformationGroups()"></check-result-information>
 
     <bulk-result-defendant-presence
-      [selectedOption]="defendantPresence()"
+      [selectedOption]="store.attendanceType()"
       (selectedOptionChange)="onDefendantPresenceChange($event)"
     >
     </bulk-result-defendant-presence>

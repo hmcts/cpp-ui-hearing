@@ -5,6 +5,8 @@ import { RotaBusinessType } from '@cpp/reference-data';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import {
+  BatchSubmission,
+  BatchSubmitted,
   BulkResultEnforcementFilters,
   BulkResultEnforcementHearingsResponse,
   BulkResultEnforcementResultDefinitionsResponse,
@@ -72,6 +74,14 @@ export class BulkResultEnforcementService {
     return this.api.query<BulkResultingConfigResponse>({
       url: '/bulkresulting/config',
       requestType: 'application/json'
+    });
+  }
+
+  submitBatch(body: BatchSubmission): Observable<BatchSubmitted> {
+    return this.api.command({
+      url: '/bulkresulting/batches',
+      requestType: 'application/json',
+      body
     });
   }
 }

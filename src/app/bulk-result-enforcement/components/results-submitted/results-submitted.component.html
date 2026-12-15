@@ -1,0 +1,27 @@
+<pdk-panel type="confirmation" title="Results submitted">
+  Sharing results for {{ hearingsCount() }} {{ hearingsCount() === 1 ? 'case' : 'cases' }}
+</pdk-panel>
+
+<h2 pdk-typography="heading-medium" pdk-margin-top="6">What happens next</h2>
+
+<p pdk-typography="body" data-test-id="summaryMessage">{{ summaryMessage() }}</p>
+
+<p pdk-typography="body">
+  You do not need to stay on this page. You can result more cases while these are being shared.
+</p>
+
+<p pdk-typography="body">
+  These {{ hearingsCount() }} {{ hearingsCount() === 1 ? 'case is' : 'cases are' }} hidden from the
+  search results while they are being shared. If a case fails to share, the result is not applied
+  and the case is shown in the search results again with a 'Failed to share' label, ready to be
+  selected and resulted again.
+</p>
+
+<button pdk-button type="button" data-test-id="resultMoreCases" (click)="onResultMoreCases()">
+  Result more cases
+</button>
+
+<p pdk-margin-top="6">
+  <!-- TODO: point this at the real Common Platform home URL once known -->
+  <a pdk-link href="#" data-test-id="commonPlatformHome">Common platform home</a>
+</p>

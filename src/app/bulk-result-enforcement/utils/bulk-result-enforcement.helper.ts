@@ -1,11 +1,28 @@
-import { keyBy } from 'lodash-es';
-import { formatDraftResultPromptValue, isRequiredPromptChoice } from '../../results/core/helpers';
-import { DraftResultPrompt, PromptChoice } from '../../results/results.interfaces';
+import { flatten, keyBy } from 'lodash-es';
+import { v4 as uuid } from 'uuid';
+import { AttendanceTypeEnum, omitUndefined } from '../../core';
 import {
+  formatDraftResultPromptValue,
+  isRequiredPromptChoice,
+  serializeDraftResultPromptValue
+} from '../../results/core/helpers';
+import {
+  DraftResultPrompt,
+  ParsedResult,
+  PromptChoice,
+  ResolvedParsedResult
+} from '../../results/results.interfaces';
+import {
+  BatchSubmission,
+  BatchSubmissionProblem,
+  BulkResultEnforcementChildResultPrompts,
   BulkResultEnforcementCourtRoomSection,
   BulkResultEnforcementHearing,
   BulkResultEnforcementHearingGroup,
-  BulkResultEnforcementResolvedResult
+  BulkResultEnforcementResolvedResult,
+  BulkResultEnforcementResultDefinition,
+  TemplatePrompt,
+  TemplateResultLine
 } from '../model';
 import { CheckResultInformationGroup, CheckResultInformationRow } from '../components';
 
@@ -211,6 +228,179 @@ export function toHearingsById(
     hearingsById[hearing.id] = hearing;
     return hearingsById;
   }, {});
+}
+
+function isResolvedParsedResult(result: ParsedResult | null): result is ResolvedParsedResult {
+  return !!result && 'resultDefinitionId' in result;
+}
+
+function mapResultLevel(
+  resultLevel: ResolvedParsedResult['resultLevel']
+): TemplateResultLine['level'] {
+  return resultLevel === 'C' ? 'CASE' : resultLevel === 'D' ? 'DEFENDANT' : 'OFFENCE';
+}
+
+// Serialises a draft result prompt onto the wire shape the batch submission
+// sends a prompt in: an ADDRESS/NAMEADDRESS prompt's value (its component
+// child prompts) is recursively mapped and flattened into the parent's
+// prompts list rather than nested, and a ONEOF prompt's value (the single
+// chosen child) is unwrapped by recursing directly on it, rather than left
+// wrapped. Kept local to this feature (mirrors the equivalent mapping in
+// results.service.ts's share-draft-result flow) rather than shared, so this
+// change doesn't touch the results feature's service/tests.
+function mapDraftResultPromptToTemplatePrompt({
+  promptId: id,
+  promptRef,
+  label,
+  type,
+  value,
+  welshValue
+}: DraftResultPrompt): TemplatePrompt | TemplatePrompt[] {
+  switch (type) {
+    case 'ADDRESS':
+    case 'NAMEADDRESS': {
+      return flatten((value as DraftResultPrompt[]).map(mapDraftResultPromptToTemplatePrompt));
+    }
+
+    case 'ONEOF':
+      return mapDraftResultPromptToTemplatePrompt(value as DraftResultPrompt);
+
+    default: {
+      const serializedValue = serializeDraftResultPromptValue(type, value);
+
+      return omitUndefined({
+        id,
+        promptRef,
+        label,
+        value: serializedValue,
+        welshValue: welshValue ? String(welshValue) : undefined
+      });
+    }
+  }
+}
+
+function buildTemplatePrompts(enteredResultPrompts: DraftResultPrompt[]): TemplatePrompt[] {
+  return flatten(enteredResultPrompts.map(mapDraftResultPromptToTemplatePrompt));
+}
+
+export interface BuildBatchSubmissionParams {
+  selectedHearingIds: string[];
+  courtCentreId: string;
+  hearingDate: string;
+  resolvedResultEntries: BulkResultEnforcementResolvedResult[];
+  attendanceType: AttendanceTypeEnum;
+  resultDefinitionCategoriesByShortCode: Record<
+    string,
+    BulkResultEnforcementResultDefinition['category']
+  >;
+}
+
+// A result/child not in that lookup (e.g. a mandatory child result, which
+// isn't part of the bulk-resulting result-definitions list used to populate
+// the dropdown) falls back to 'A' (Ancillary) rather than leaving category
+// unset, since the backend requires it on every TemplateResultLine.
+function resolveCategory(
+  shortCode: string,
+  resultDefinitionCategoriesByShortCode: Record<
+    string,
+    BulkResultEnforcementResultDefinition['category']
+  >
+): BulkResultEnforcementResultDefinition['category'] {
+  return resultDefinitionCategoriesByShortCode[shortCode] ?? 'A';
+}
+
+// Builds the POST /batches payload from the current selection.
+export function buildBatchSubmission({
+  selectedHearingIds,
+  courtCentreId,
+  hearingDate,
+  resolvedResultEntries,
+  attendanceType,
+  resultDefinitionCategoriesByShortCode
+}: BuildBatchSubmissionParams): BatchSubmission {
+  const template: TemplateResultLine[] = [];
+
+  resolvedResultEntries.forEach(result => {
+    if (!result.resolvedResultLabel || !isResolvedParsedResult(result.resolvedResult)) {
+      return;
+    }
+    const resolvedResult = result.resolvedResult;
+    // shortCode is only ever null before a result is chosen, at which point
+    // resolvedResultLabel (checked above) can't be set either.
+    const shortCode = result.shortCode as string;
+
+    const resolvedChildren = result.children.filter(
+      (
+        child
+      ): child is BulkResultEnforcementChildResultPrompts & {
+        resolvedResult: ResolvedParsedResult;
+      } => !!child.resolvedResultLabel && isResolvedParsedResult(child.resolvedResult)
+    );
+    const childLineIds = resolvedChildren.map(() => uuid());
+
+    template.push({
+      lineId: uuid(),
+      ...(childLineIds.length > 0 ? { childLineIds } : {}),
+      resultDefinitionId: resolvedResult.resultDefinitionId,
+      shortCode,
+      resultLabel: result.resolvedResultLabel,
+      level: mapResultLevel(resolvedResult.resultLevel),
+      category: resolveCategory(shortCode, resultDefinitionCategoriesByShortCode),
+      prompts: buildTemplatePrompts(result.enteredResultPrompts)
+    });
+
+    // Known gap: an NHMC ("Next hearing in magistrates' court") child's
+    // enteredResultPrompts is always empty today, since "Find an available
+    // hearing" is a not-yet-implemented placeholder - this line still
+    // submits, just with no prompts, until that flow exists.
+    resolvedChildren.forEach((child, index) => {
+      template.push({
+        lineId: childLineIds[index],
+        resultDefinitionId: child.resolvedResult.resultDefinitionId,
+        shortCode: child.shortCode,
+        resultLabel: child.resolvedResultLabel as string,
+        level: mapResultLevel(child.resolvedResult.resultLevel),
+        category: resolveCategory(child.shortCode, resultDefinitionCategoriesByShortCode),
+        prompts: buildTemplatePrompts(child.enteredResultPrompts)
+      });
+    });
+  });
+
+  return {
+    bulkId: uuid(),
+    courtCentreId,
+    hearingDate,
+    hearingIds: selectedHearingIds,
+    template,
+    attendanceType
+  };
+}
+
+const BATCH_SUBMISSION_ERROR_MESSAGES: Record<string, string> = {
+  BATCH_SIZE_EXCEEDED: 'Too many cases selected. Reduce your selection and try again.',
+  COURT_NOT_FOUND: 'The court centre could not be found. Please try again.',
+  HEARING_NOT_FOUND:
+    'One or more selected cases are no longer eligible for bulk resulting. Go back and check your selection.',
+  HEARING_NOT_AT_COURT:
+    'One or more selected cases are no longer eligible for bulk resulting. Go back and check your selection.',
+  HEARING_NOT_ON_DATE:
+    'One or more selected cases are no longer eligible for bulk resulting. Go back and check your selection.',
+  HEARING_NOT_BULK_BUSINESS_TYPE:
+    'One or more selected cases are no longer eligible for bulk resulting. Go back and check your selection.',
+  AECB_NOT_SUPPORTED:
+    'Adjournment (bulk enforcement case) and next hearing results are not yet supported for bulk resulting. Remove this result and try again.',
+  TEMPLATE_INVALID:
+    'The selected result cannot be applied to these cases. Please review your result selection.',
+  NO_HEARINGS_TAKEN: 'All selected cases are already being processed in another batch.'
+};
+
+const DEFAULT_BATCH_SUBMISSION_ERROR_MESSAGE =
+  'Something went wrong submitting your results. Please try again.';
+
+export function mapBatchSubmissionErrorToMessage(error: unknown): string {
+  const code = (error as { error?: BatchSubmissionProblem } | null)?.error?.code;
+
+  return (code && BATCH_SUBMISSION_ERROR_MESSAGES[code]) ?? DEFAULT_BATCH_SUBMISSION_ERROR_MESSAGE;
 }
 
 export function updateHearingsSelection(

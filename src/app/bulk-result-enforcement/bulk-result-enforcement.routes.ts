@@ -71,6 +71,15 @@ export const routes: Routes = [
         data: {
           title: 'Apply and Share Results | Common Platform | GOV.UK'
         }
+      },
+      {
+        path: 'results-submitted',
+        loadComponent: () =>
+          import('./containers/results-submitted.container').then(c => c.ResultsSubmittedContainer),
+        canActivate: [resultSelectedHearingsGuard],
+        data: {
+          title: 'Results Submitted | Common Platform | GOV.UK'
+        }
       }
     ]
   }

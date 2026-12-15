@@ -13,6 +13,7 @@
     pdk-button
     type="button"
     data-test-id="continueAndShareResults"
+    [disabled]="disabled()"
     (click)="onContinueAndShareResults()"
   >
     Continue and share results
