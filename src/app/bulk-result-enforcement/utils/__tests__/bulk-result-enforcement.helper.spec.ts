@@ -448,8 +448,8 @@ describe('buildCheckResultInformationGroups', () => {
     ]);
 
     expect(groups).toEqual([
-      { label: 'Result 1', rows: [{ label: 'Result', value: 'Text' }] },
-      { label: 'Result 2', rows: [{ label: 'Result', value: 'Text' }] }
+      { label: 'Result 1 of 2', rows: [{ label: 'Result', value: 'Text' }] },
+      { label: 'Result 2 of 2', rows: [{ label: 'Result', value: 'Text' }] }
     ]);
   });
 
@@ -459,6 +459,8 @@ describe('buildCheckResultInformationGroups', () => {
       buildResult({ id: 'entry-2', resolvedResultLabel: 'Text' })
     ]);
 
-    expect(groups).toEqual([{ label: 'Result 1', rows: [{ label: 'Result', value: 'Text' }] }]);
+    expect(groups).toEqual([
+      { label: 'Result 1 of 1', rows: [{ label: 'Result', value: 'Text' }] }
+    ]);
   });
 });

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { PdkFormFieldComponent, PdkRadioGroupComponent, SelectOption } from '@cpp/pdk';
+import { PdkCore, PdkFormFieldComponent, PdkRadioGroupComponent, SelectOption } from '@cpp/pdk';
 import { AttendanceTypeEnum } from '../../../core';
 
 const OPTIONS: SelectOption<AttendanceTypeEnum>[] = [
@@ -19,7 +19,7 @@ const OPTIONS: SelectOption<AttendanceTypeEnum>[] = [
   selector: 'bulk-result-defendant-presence',
   templateUrl: './bulk-result-defendant-presence.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, PdkFormFieldComponent, PdkRadioGroupComponent]
+  imports: [FormsModule, PdkCore, PdkFormFieldComponent, PdkRadioGroupComponent]
 })
 export class BulkResultDefendantPresenceComponent {
   readonly selectedOption = input<AttendanceTypeEnum | null>(null);

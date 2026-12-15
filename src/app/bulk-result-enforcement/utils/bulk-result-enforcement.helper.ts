@@ -196,12 +196,12 @@ export function buildCheckResultInformationRows(
 export function buildCheckResultInformationGroups(
   results: BulkResultEnforcementResolvedResult[]
 ): CheckResultInformationGroup[] {
-  return results
-    .filter(result => result.resolvedResultLabel)
-    .map((result, index) => ({
-      label: `Result ${index + 1}`,
-      rows: buildCheckResultInformationRows(result)
-    }));
+  const resolvedResults = results.filter(result => result.resolvedResultLabel);
+
+  return resolvedResults.map((result, index) => ({
+    label: `Result ${index + 1} of ${resolvedResults.length}`,
+    rows: buildCheckResultInformationRows(result)
+  }));
 }
 
 export function toHearingsById(

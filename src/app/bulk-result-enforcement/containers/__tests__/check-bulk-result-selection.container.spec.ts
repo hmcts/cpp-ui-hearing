@@ -79,7 +79,7 @@ describe('CheckBulkResultSelectionContainer', () => {
 
     expect(component.resultInformationGroups()).toEqual([
       {
-        label: 'Result 1',
+        label: 'Result 1 of 1',
         rows: [{ label: 'Result', value: 'Adjournment (bulk enforcement case)' }]
       }
     ]);
@@ -98,8 +98,8 @@ describe('CheckBulkResultSelectionContainer', () => {
     fixture.detectChanges();
 
     expect(component.resultInformationGroups()).toEqual([
-      { label: 'Result 1', rows: [{ label: 'Result', value: 'Text' }] },
-      { label: 'Result 2', rows: [{ label: 'Result', value: 'Text' }] }
+      { label: 'Result 1 of 2', rows: [{ label: 'Result', value: 'Text' }] },
+      { label: 'Result 2 of 2', rows: [{ label: 'Result', value: 'Text' }] }
     ]);
   }));
 
