@@ -50,7 +50,7 @@ describe('BulkResultEnforcementStore', () => {
   type TestStore = InstanceType<typeof BulkResultEnforcementStore>;
   let store: TestStore;
   let bulkResultEnforcementService: jest.Mocked<
-    Pick<BulkResultEnforcementService, 'getHearings' | 'getBusinessTypes'>
+    Pick<BulkResultEnforcementService, 'getHearings' | 'getBusinessTypes' | 'getConfig'>
   >;
 
   const hearing = {
@@ -65,7 +65,8 @@ describe('BulkResultEnforcementStore', () => {
   beforeEach(() => {
     bulkResultEnforcementService = {
       getHearings: jest.fn(),
-      getBusinessTypes: jest.fn()
+      getBusinessTypes: jest.fn(),
+      getConfig: jest.fn().mockReturnValue(of({ maxBatchSize: 100 }))
     };
 
     TestBed.configureTestingModule({
@@ -159,7 +160,7 @@ describe('BulkResultEnforcementStore', () => {
 
     store.loadBusinessTypes().subscribe();
     store.search({ filterOptions: {} });
-    store.setHearingsSelection(['1'], true);
+    store.setHearingsSelection(['1'], true, 100);
 
     expect(store.selectedHearingsWithBusinessTypeDescription()).toEqual([
       { ...hearing, businessType: 'Enforcement' }

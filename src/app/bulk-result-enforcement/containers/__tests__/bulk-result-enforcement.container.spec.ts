@@ -92,6 +92,7 @@ describe('BulkResultEnforcementContainer', () => {
   let navigate: jest.Mock;
   let getHearings: jest.Mock;
   let fetchParsedResultDefinition: jest.Mock;
+  let getConfig: jest.Mock;
 
   const setup = () => {
     navigate = jest.fn().mockResolvedValue(true);
@@ -103,12 +104,13 @@ describe('BulkResultEnforcementContainer', () => {
       .mockReturnValue(
         of({ orderedDate: '2024-08-13', originalText: 'TEXT', unresolvedParts: [] })
       );
+    getConfig = jest.fn().mockReturnValue(of({ maxBatchSize: 100 }));
 
     TestBed.configureTestingModule({
       imports: [BulkResultEnforcementContainer],
       providers: [
         BulkResultEnforcementStore,
-        { provide: BulkResultEnforcementService, useValue: { getHearings } },
+        { provide: BulkResultEnforcementService, useValue: { getHearings, getConfig } },
         { provide: ActivatedRoute, useValue: {} },
         { provide: Router, useValue: { navigate } },
         {
@@ -134,6 +136,7 @@ describe('BulkResultEnforcementContainer', () => {
 
     fixture = TestBed.createComponent(BulkResultEnforcementContainer);
     component = fixture.componentInstance;
+    component.store.loadConfig().subscribe();
     fixture.detectChanges();
   };
 
@@ -242,12 +245,41 @@ describe('BulkResultEnforcementContainer', () => {
       of({ groups: toGroups([hearing]), totalPages: 2, totalMatched: 2, inFlightCount: 0 })
     );
     component.onSubmitFormFilters({ courtSession: 'ANY' });
-    component.store.setHearingsSelection(['1'], true);
+    component.store.setHearingsSelection(['1'], true, component.store.maxSelection());
 
     component.onPageChange(2);
 
     expect(getHearings).toHaveBeenCalledWith({ courtSession: 'ANY', pageNumber: 2 });
     expect(component.store.selectedHearingIds()).toEqual(['1']);
+  }));
+
+  it('should derive maxSelection from the config maxBatchSize, not the search response pageSize', waitForAsync(() => {
+    setup();
+    getHearings.mockReturnValue(
+      of({ groups: [], totalPages: 0, totalMatched: 0, pageSize: 5, inFlightCount: 0 })
+    );
+    component.onSubmitFormFilters({ courtSession: 'ANY' });
+
+    expect(component.maxSelection).toBe(100);
+  }));
+
+  it('should show the page size and max selection as separate values', waitForAsync(() => {
+    setup();
+    getHearings.mockReturnValue(
+      of({
+        groups: toGroups([hearing]),
+        totalPages: 1,
+        totalMatched: 1,
+        pageSize: 5,
+        inFlightCount: 0
+      })
+    );
+    component.onSubmitFormFilters({ courtSession: 'ANY' });
+    fixture.detectChanges();
+
+    const message = fixture.debugElement.query(By.css('[data-test-id="selectionLimitMessage"]'));
+    expect(message.nativeElement.textContent).toContain('Up to 5 cases are shown on each page');
+    expect(message.nativeElement.textContent).toContain('select up to 100 cases at a time');
   }));
 
   it('should reset the result-selection draft when new filters are submitted', waitForAsync(() => {

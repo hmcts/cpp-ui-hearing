@@ -139,7 +139,11 @@ describe('ResultSelectedHearingsContainer', () => {
         BulkResultEnforcementStore,
         {
           provide: BulkResultEnforcementService,
-          useValue: { getHearings, getBulkResultEnforcemenrtResultDefinitions }
+          useValue: {
+            getHearings,
+            getBulkResultEnforcemenrtResultDefinitions,
+            getConfig: jest.fn().mockReturnValue(of({ maxBatchSize: 100 }))
+          }
         },
         { provide: NotepadParserService, useValue: { fetchParsedResultDefinition } },
         { provide: ActivatedRoute, useValue: {} },
@@ -169,7 +173,7 @@ describe('ResultSelectedHearingsContainer', () => {
       })
     );
     component.store.search({ filterOptions: {} });
-    component.store.setHearingsSelection(['1'], true);
+    component.store.setHearingsSelection(['1'], true, 100);
     fixture.detectChanges();
 
     expect(component.sections()).toEqual([
@@ -190,7 +194,7 @@ describe('ResultSelectedHearingsContainer', () => {
       of({ groups: toGroups([hearing]), totalPages: 1, totalMatched: 1, inFlightCount: 0 })
     );
     component.store.search({ filterOptions: {} });
-    component.store.setHearingsSelection(['1'], true);
+    component.store.setHearingsSelection(['1'], true, 100);
 
     component.onRemoveHearing('1');
 

@@ -25,7 +25,10 @@ describe('bulkResultEnforcementBusinessTypesGuard', () => {
         BulkResultEnforcementStore,
         {
           provide: BulkResultEnforcementService,
-          useValue: { getBusinessTypes }
+          useValue: {
+            getBusinessTypes,
+            getConfig: jest.fn().mockReturnValue(of({ maxBatchSize: 100 }))
+          }
         },
         {
           provide: Router,

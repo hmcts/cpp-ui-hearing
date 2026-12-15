@@ -109,13 +109,13 @@ export const withBulkResultEnforcementSearch = () =>
       };
 
       return {
-        setHearingsSelection: (hearingIds: string[], selected: boolean) =>
+        setHearingsSelection: (hearingIds: string[], selected: boolean, maxSelection: number) =>
           patchState(store, state => ({
             selectedHearingIds: updateHearingsSelection(
               state.selectedHearingIds,
               hearingIds,
               selected,
-              state.pageSize
+              maxSelection
             )
           })),
         search: rxMethod<SearchBulkResultEnforcement>(

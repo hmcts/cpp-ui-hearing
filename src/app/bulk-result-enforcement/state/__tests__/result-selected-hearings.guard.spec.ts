@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree } from '@angular/router';
+import { of } from 'rxjs';
 import { NotepadParserService } from '../../../results/core/services/notepad-parser.service';
 import { resultSelectedHearingsGuard } from '../result-selected-hearings.guard';
 import { BulkResultEnforcementStore } from '../bulk-result-enforcement.store';
@@ -22,7 +23,10 @@ describe('resultSelectedHearingsGuard', () => {
         BulkResultEnforcementStore,
         {
           provide: BulkResultEnforcementService,
-          useValue: { getBusinessTypes }
+          useValue: {
+            getBusinessTypes,
+            getConfig: jest.fn().mockReturnValue(of({ maxBatchSize: 100 }))
+          }
         },
         {
           provide: Router,
@@ -42,7 +46,7 @@ describe('resultSelectedHearingsGuard', () => {
     );
 
   it('should allow activation when hearings are selected', () => {
-    store.setHearingsSelection(['hearing-1'], true);
+    store.setHearingsSelection(['hearing-1'], true, 100);
 
     const result = runGuard('/hearing/bulk-result-enforcement/result-selected-hearings');
 

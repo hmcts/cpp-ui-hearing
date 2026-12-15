@@ -50,11 +50,11 @@ export class BulkResultEnforcementContainer {
   }
 
   onToggleHearing({ hearingId, selected }: HearingSelectionEvent): void {
-    this.store.setHearingsSelection([hearingId], selected);
+    this.store.setHearingsSelection([hearingId], selected, this.store.maxSelection());
   }
 
   onToggleSection({ hearingIds, selected }: SectionSelectionEvent): void {
-    this.store.setHearingsSelection(hearingIds, selected);
+    this.store.setHearingsSelection(hearingIds, selected, this.store.maxSelection());
   }
 
   onToggleAll(selected: boolean): void {
@@ -64,7 +64,7 @@ export class BulkResultEnforcementContainer {
         (ids, section) => ids.concat(section.hearings.map(hearing => hearing.id)),
         []
       );
-    this.store.setHearingsSelection(hearingIds, selected);
+    this.store.setHearingsSelection(hearingIds, selected, this.store.maxSelection());
   }
 
   get caseAtAGlanceBaseUrl(): string {
@@ -72,7 +72,7 @@ export class BulkResultEnforcementContainer {
   }
 
   get maxSelection(): number {
-    return this.store.vm().pageSize;
+    return this.store.maxSelection();
   }
 
   onResultSelectedCases(): void {

@@ -4,6 +4,7 @@ import {
   BulkResultEnforcementStore,
   bulkResultEnforcementBusinessTypesGuard,
   bulkResultEnforcementResultDefinitionsGuard,
+  bulkResultingConfigGuard,
   resultSelectedHearingsGuard
 } from './state';
 import { ERROR_ROUTE_PATHS } from '@cpp/application';
@@ -20,7 +21,8 @@ export const routes: Routes = [
     canActivate: [
       UserPermissionsExistGuard,
       OrganisationUnitsGuard,
-      bulkResultEnforcementBusinessTypesGuard
+      bulkResultEnforcementBusinessTypesGuard,
+      bulkResultingConfigGuard
     ],
     data: {
       userPermissionsExistsPredicate: manageBulkResultEnforcementGuardHelper,

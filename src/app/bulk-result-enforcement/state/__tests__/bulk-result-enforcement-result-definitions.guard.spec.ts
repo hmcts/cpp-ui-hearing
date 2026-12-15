@@ -31,7 +31,11 @@ describe('bulkResultEnforcementResultDefinitionsGuard', () => {
         BulkResultEnforcementStore,
         {
           provide: BulkResultEnforcementService,
-          useValue: { getBulkResultEnforcemenrtResultDefinitions, getHearings }
+          useValue: {
+            getBulkResultEnforcemenrtResultDefinitions,
+            getHearings,
+            getConfig: jest.fn().mockReturnValue(of({ maxBatchSize: 100 }))
+          }
         },
         {
           provide: Router,

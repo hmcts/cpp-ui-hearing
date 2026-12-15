@@ -37,7 +37,10 @@ describe('CheckBulkResultSelectionContainer', () => {
       imports: [CheckBulkResultSelectionContainer],
       providers: [
         BulkResultEnforcementStore,
-        { provide: BulkResultEnforcementService, useValue: {} },
+        {
+          provide: BulkResultEnforcementService,
+          useValue: { getConfig: jest.fn().mockReturnValue(of({ maxBatchSize: 100 })) }
+        },
         { provide: NotepadParserService, useValue: { fetchParsedResultDefinition } },
         { provide: ActivatedRoute, useValue: {} },
         { provide: Router, useValue: { navigate } }
@@ -58,7 +61,7 @@ describe('CheckBulkResultSelectionContainer', () => {
 
   it('should report the number of selected hearings from the store', waitForAsync(() => {
     setup();
-    component['store'].setHearingsSelection(['hearing-1', 'hearing-2'], true);
+    component['store'].setHearingsSelection(['hearing-1', 'hearing-2'], true, 100);
     fixture.detectChanges();
 
     expect(component.selectedHearingsCount()).toBe(2);

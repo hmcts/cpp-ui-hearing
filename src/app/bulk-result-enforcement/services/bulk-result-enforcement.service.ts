@@ -7,7 +7,8 @@ import { map } from 'rxjs/operators';
 import {
   BulkResultEnforcementFilters,
   BulkResultEnforcementHearingsResponse,
-  BulkResultEnforcementResultDefinitionsResponse
+  BulkResultEnforcementResultDefinitionsResponse,
+  BulkResultingConfigResponse
 } from '../model';
 
 @Injectable({ providedIn: 'root' })
@@ -65,5 +66,12 @@ export class BulkResultEnforcementService {
         params
       })
       .pipe(map(res => res.rotaBusinessTypes));
+  }
+
+  getConfig(): Observable<BulkResultingConfigResponse> {
+    return this.api.query<BulkResultingConfigResponse>({
+      url: '/bulkresulting/config',
+      requestType: 'application/json'
+    });
   }
 }

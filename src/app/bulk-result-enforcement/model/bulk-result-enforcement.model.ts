@@ -108,6 +108,10 @@ export interface BulkResultEnforcementHearingsResponse {
   inFlightCount: number;
 }
 
+export interface BulkResultingConfigResponse {
+  maxBatchSize: number;
+}
+
 export interface BulkResultEnforcementResultDefinition {
   id: string;
   label: string;

@@ -64,7 +64,7 @@ export class ResultSelectedHearingsContainer {
   }
 
   onRemoveHearing(hearingId: string): void {
-    this.store.setHearingsSelection([hearingId], false);
+    this.store.setHearingsSelection([hearingId], false, this.store.maxSelection());
   }
 
   onBack(): void {

@@ -36,8 +36,8 @@
       </button>
 
       <p class="text-right" data-test-id="selectionLimitMessage">
-        Up to {{ maxSelection }} cases are shown on each page. You can select up to {{ maxSelection
-        }} cases at a time.
+        Up to {{ store.vm().pageSize }} cases are shown on each page. You can select up to {{
+        maxSelection }} cases at a time.
       </p>
     </div>
 
@@ -50,7 +50,7 @@
       [selectedHearingIds]="store.vm().selectedHearingIds"
       [allSelected]="store.allHearingsSelected()"
       [currentPage]="store.filterOptions().pageNumber ?? 1"
-      [pageSize]="maxSelection"
+      [pageSize]="store.vm().pageSize"
       [totalPages]="store.vm().totalPages"
       [caseAtAGlanceBaseUrl]="caseAtAGlanceBaseUrl"
       [maxSelection]="maxSelection"
