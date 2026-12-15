@@ -64,8 +64,7 @@
     <div data-test-id="offences">
       @for (offence of case.offences; track offence.id; let first = $first) {
       <pdk-divider></pdk-divider>
-      @if (first) { @for (entry of defendantLevelWarningMessages?.get(defendant.masterDefendantId)
-      || []; track entry) {
+      @if (first) { @for (entry of getDefendantLevelWarnings(defendant, case.id); track entry) {
       <pdk-warning-text
         [attr.data-test-id]="
           'defendantLevelWarning-' + defendant.masterDefendantId + '-' + entry.ruleId

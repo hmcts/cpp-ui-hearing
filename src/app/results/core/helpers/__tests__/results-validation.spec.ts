@@ -1,3 +1,4 @@
+import { CourtApplication } from '../../../../core/model/court-application';
 import { Defendant } from '../../../../core/model/defendant';
 import { HearingDetail } from '../../../../core/model/hearing-detail';
 import { HearingPersonDetails } from '../../../../core/model/hearing-person-details';
@@ -1171,6 +1172,54 @@ describe('buildResultsValidationRequest', () => {
         const byId = (id: string) => request.offences.find(o => o.offenceId === id)!;
         expect(byId('offenceId1').caseMarkers).toEqual(['DV']);
         expect(byId('offenceId2')).not.toHaveProperty('caseMarkers');
+      });
+
+      // DR-DV-018 AC10 (CRA-383): the validator ignores offences that do not carry the case's markers,
+      // so application offences must never carry them, even when the linked case is DV-marked.
+      it('should NOT include caseMarkers on a court application offence even when the linked case is DV-marked', () => {
+        const hearing = createMinimalHearing({
+          prosecutionCases: [
+            {
+              id: 'prosecutionCaseId1',
+              prosecutionCaseIdentifier: { caseURN: 'caseURN1' },
+              caseMarkers: [{ id: 'marker1', markerTypeCode: 'DV' }],
+              defendants: [createDefendant({ offences: [defaultOffence as Offence] })]
+            } as ProsecutionCaseDetails
+          ],
+          courtApplications: [
+            {
+              id: 'applicationId1',
+              subject: {
+                masterDefendant: {
+                  masterDefendantId: 'masterDefendantId2',
+                  personDefendant: { personDetails: { firstName: 'Alex', lastName: 'Smith' } },
+                  defendantCase: [{ caseReference: 'caseURN1', defendantId: 'defendantId1' }]
+                }
+              },
+              courtApplicationCases: [
+                {
+                  offences: [
+                    {
+                      id: 'applicationOffenceId1',
+                      offenceCode: 'CJ03510',
+                      offenceTitle: 'Breach',
+                      orderIndex: 1
+                    }
+                  ]
+                }
+              ]
+            } as unknown as CourtApplication
+          ]
+        });
+
+        const request = buildResultsValidationRequest(createDraftResult({}), hearing, []);
+
+        const byId = (id: string) => request.offences.find(o => o.offenceId === id)!;
+        expect(byId('offenceId1').caseMarkers).toEqual(['DV']);
+        expect(byId('applicationOffenceId1')).toEqual(
+          expect.objectContaining({ caseUrn: 'caseURN1', defendantId: 'defendantId1' })
+        );
+        expect(byId('applicationOffenceId1')).not.toHaveProperty('caseMarkers');
       });
     });
   });

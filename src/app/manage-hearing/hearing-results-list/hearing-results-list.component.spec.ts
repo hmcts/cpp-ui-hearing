@@ -650,6 +650,102 @@ describe('HearingResultsListComponent', () => {
         )
       ).toBeNull();
     });
+
+    // CRA-383 AC7/AC9: DR-DV-018 is keyed by the per-case defendant id, which on the person's
+    // original case equals the masterDefendantId; other defendant-level rules use the masterDefendantId.
+    describe('one person on two cases (CRA-383)', () => {
+      const DV_RULE_ID = 'DR-DV-018';
+      const DV_MESSAGE = 'This case has a Domestic Violence case marker.';
+      const baseCase = groupedCasesMock[0].prosecutionCases[0];
+
+      const renderTwoCases = (
+        masterDefendantId: string,
+        case1DefendantId: string,
+        case2DefendantId: string,
+        warnings: [string, { ruleId: string; message: string }[]][]
+      ) => {
+        testHostComponent.setInput([
+          {
+            ...groupedDefendant(case1DefendantId, masterDefendantId),
+            prosecutionCases: [
+              {
+                ...baseCase,
+                id: 'case-1',
+                offences: [{ ...baseCase.offences[0], id: 'offence-1' }]
+              },
+              {
+                ...baseCase,
+                id: 'case-2',
+                offences: [{ ...baseCase.offences[0], id: 'offence-2' }]
+              }
+            ]
+          }
+        ]);
+        const hearingCase = mockHearing.prosecutionCases[0];
+        const caseDefendant = hearingCase.defendants[0];
+        testHostComponent.mockHearing = {
+          ...mockHearing,
+          prosecutionCases: [
+            {
+              ...hearingCase,
+              id: 'case-1',
+              defendants: [{ ...caseDefendant, id: case1DefendantId, masterDefendantId }]
+            },
+            {
+              ...hearingCase,
+              id: 'case-2',
+              defendants: [{ ...caseDefendant, id: case2DefendantId, masterDefendantId }]
+            }
+          ]
+        } as HearingDetail;
+        component.defendantLevelWarningMessages = new Map(warnings);
+        fixture.detectChanges();
+        return fixture.debugElement
+          .queryAll(By.css('[data-test-id="offences"]'))
+          .map(block =>
+            block
+              .queryAll(By.css('[data-test-id^="defendantLevelWarning-"]'))
+              .map(el => el.nativeElement.textContent.replace('!Warning', '').trim())
+          );
+      };
+
+      it('should show a warning keyed by the original case defendant id (= masterDefendantId) on that case only', () => {
+        const [case1, case2] = renderTwoCases(MASTER_DEFENDANT_ID, MASTER_DEFENDANT_ID, 'def-2', [
+          [MASTER_DEFENDANT_ID, [{ ruleId: DV_RULE_ID, message: DV_MESSAGE }]]
+        ]);
+
+        expect(case1).toEqual([DV_MESSAGE]);
+        expect(case2).toEqual([]);
+      });
+
+      it('should show a warning keyed by the second case defendant id on the second case only', () => {
+        const [case1, case2] = renderTwoCases(MASTER_DEFENDANT_ID, MASTER_DEFENDANT_ID, 'def-2', [
+          ['def-2', [{ ruleId: DV_RULE_ID, message: DV_MESSAGE }]]
+        ]);
+
+        expect(case1).toEqual([]);
+        expect(case2).toEqual([DV_MESSAGE]);
+      });
+
+      it('should show a masterDefendantId warning on every case when it is not a per-case id', () => {
+        const [case1, case2] = renderTwoCases(MASTER_DEFENDANT_ID, 'def-1', 'def-2', [
+          [MASTER_DEFENDANT_ID, [{ ruleId: RULE_ID, message: WARNING_MESSAGE }]]
+        ]);
+
+        expect(case1).toEqual([WARNING_MESSAGE]);
+        expect(case2).toEqual([WARNING_MESSAGE]);
+      });
+
+      it('should show the DV warning alongside other defendant-level warnings (AC9)', () => {
+        const [case1, case2] = renderTwoCases(MASTER_DEFENDANT_ID, 'def-1', 'def-2', [
+          [MASTER_DEFENDANT_ID, [{ ruleId: RULE_ID, message: WARNING_MESSAGE }]],
+          ['def-2', [{ ruleId: DV_RULE_ID, message: DV_MESSAGE }]]
+        ]);
+
+        expect(case1).toEqual([WARNING_MESSAGE]);
+        expect(case2).toEqual([WARNING_MESSAGE, DV_MESSAGE]);
+      });
+    });
   });
 
   describe('#onYouthBoxSelected', () => {

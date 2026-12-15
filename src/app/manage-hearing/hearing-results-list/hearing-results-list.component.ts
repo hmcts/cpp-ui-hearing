@@ -352,6 +352,41 @@ export class HearingResultsListComponent {
     }).toString();
   }
 
+  /**
+   * Defendant-level warnings to show above the first offence of one case of this defendant.
+   * A warning keyed by the defendant's per-case id applies to that case only (e.g. DR-DV-018,
+   * CRA-383 AC7). A warning keyed by a masterDefendantId that is not one of those per-case ids
+   * applies to the person, so it is shown on every case.
+   */
+  getDefendantLevelWarnings(
+    defendant: DefendantCasesApplications,
+    caseId: string
+  ): ValidationMessage[] {
+    const warnings = this.defendantLevelWarningMessages;
+    if (!warnings?.size) {
+      return [];
+    }
+    // Same per-case defendant match as getCasesByDefendant.
+    const caseDefendantIds = new Map<string, string>();
+    (this.hearing?.prosecutionCases || []).forEach(kase => {
+      const caseDefendant = (kase.defendants || []).find(
+        d =>
+          d.masterDefendantId === defendant.masterDefendantId ||
+          d.id === defendant.masterDefendantId ||
+          d.masterDefendantId === defendant.id
+      );
+      if (caseDefendant) {
+        caseDefendantIds.set(kase.id, caseDefendant.id);
+      }
+    });
+    const personWarnings = [...caseDefendantIds.values()].includes(defendant.masterDefendantId)
+      ? []
+      : warnings.get(defendant.masterDefendantId) || [];
+    const caseDefendantId = caseDefendantIds.get(caseId);
+    const caseWarnings = caseDefendantId ? warnings.get(caseDefendantId) || [] : [];
+    return [...personWarnings, ...caseWarnings];
+  }
+
   hasBulkCase(casesAndApplications: DefendantCasesApplications) {
     return casesAndApplications.prosecutionCases.some(kase => !!kase.isGroupMaster);
   }
