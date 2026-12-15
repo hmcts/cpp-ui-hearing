@@ -1,7 +1,6 @@
 import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
 import { of } from 'rxjs';
-import { AppConfigService } from '../../../config';
 import { NotepadParserService } from '../../../results/core/services/notepad-parser.service';
 import { ResolvedParsedResult } from '../../../results/results.interfaces';
 import { CheckBulkResultSelectionContainer } from '../check-bulk-result-selection.container';
@@ -41,8 +40,7 @@ describe('CheckBulkResultSelectionContainer', () => {
         { provide: BulkResultEnforcementService, useValue: {} },
         { provide: NotepadParserService, useValue: { fetchParsedResultDefinition } },
         { provide: ActivatedRoute, useValue: {} },
-        { provide: Router, useValue: { navigate } },
-        { provide: AppConfigService, useValue: { bulkResultEnforcementMaxSelection: 100 } }
+        { provide: Router, useValue: { navigate } }
       ],
       teardown: { destroyAfterEach: false }
     }).compileComponents();

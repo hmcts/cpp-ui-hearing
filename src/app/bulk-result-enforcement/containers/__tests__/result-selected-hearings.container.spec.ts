@@ -1,7 +1,6 @@
 import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
-import { AppConfigService } from '../../../config';
 import { NotepadParserService } from '../../../results/core/services/notepad-parser.service';
 import {
   BooleanPromptChoice,
@@ -144,8 +143,7 @@ describe('ResultSelectedHearingsContainer', () => {
         },
         { provide: NotepadParserService, useValue: { fetchParsedResultDefinition } },
         { provide: ActivatedRoute, useValue: {} },
-        { provide: Router, useValue: { navigate } },
-        { provide: AppConfigService, useValue: { bulkResultEnforcementMaxSelection: 100 } }
+        { provide: Router, useValue: { navigate } }
       ],
       teardown: { destroyAfterEach: false }
     }).compileComponents();

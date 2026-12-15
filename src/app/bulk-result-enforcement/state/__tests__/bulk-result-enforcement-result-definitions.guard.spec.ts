@@ -2,7 +2,6 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
-import { AppConfigService } from '../../../config';
 import { NotepadParserService } from '../../../results/core/services/notepad-parser.service';
 import { BulkResultEnforcementResultDefinition } from '../../model';
 import { bulkResultEnforcementResultDefinitionsGuard } from '../bulk-result-enforcement-result-definitions.guard';
@@ -38,7 +37,6 @@ describe('bulkResultEnforcementResultDefinitionsGuard', () => {
           provide: Router,
           useValue: { navigateByUrl }
         },
-        { provide: AppConfigService, useValue: { bulkResultEnforcementMaxSelection: 100 } },
         { provide: NotepadParserService, useValue: { fetchParsedResultDefinition: jest.fn() } }
       ],
       teardown: { destroyAfterEach: false }

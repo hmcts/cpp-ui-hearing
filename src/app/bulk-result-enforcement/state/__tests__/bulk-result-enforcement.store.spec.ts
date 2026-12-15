@@ -1,7 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { RotaBusinessType, RotaBusinessTypeCode } from '@cpp/reference-data';
-import { AppConfigService } from '../../../config';
 import { NotepadParserService } from '../../../results/core/services/notepad-parser.service';
 import { BulkResultEnforcementHearing, BulkResultEnforcementHearingGroup } from '../../model';
 import { BulkResultEnforcementService } from '../../services/bulk-result-enforcement.service';
@@ -72,7 +71,6 @@ describe('BulkResultEnforcementStore', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: BulkResultEnforcementService, useValue: bulkResultEnforcementService },
-        { provide: AppConfigService, useValue: { bulkResultEnforcementMaxSelection: 100 } },
         { provide: NotepadParserService, useValue: { fetchParsedResultDefinition: jest.fn() } },
         BulkResultEnforcementStore
       ],

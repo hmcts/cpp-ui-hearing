@@ -1,6 +1,5 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree } from '@angular/router';
-import { AppConfigService } from '../../../config';
 import { NotepadParserService } from '../../../results/core/services/notepad-parser.service';
 import { resultSelectedHearingsGuard } from '../result-selected-hearings.guard';
 import { BulkResultEnforcementStore } from '../bulk-result-enforcement.store';
@@ -29,7 +28,6 @@ describe('resultSelectedHearingsGuard', () => {
           provide: Router,
           useValue: { parseUrl }
         },
-        { provide: AppConfigService, useValue: { bulkResultEnforcementMaxSelection: 100 } },
         { provide: NotepadParserService, useValue: { fetchParsedResultDefinition: jest.fn() } }
       ],
       teardown: { destroyAfterEach: false }

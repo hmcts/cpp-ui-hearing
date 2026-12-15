@@ -9,7 +9,6 @@ import {
 import { rxMethod } from '@ngrx/signals/rxjs-interop';
 import { tapResponse } from '@ngrx/operators';
 import { pipe, switchMap, tap } from 'rxjs';
-import { AppConfigService } from '../../config';
 import {
   BulkResultEnforcementFilters,
   BulkResultEnforcementHearing,
@@ -29,6 +28,7 @@ export interface BulkResultEnforcementSearchState {
   totalPages: number;
   totalMatched: number;
   displayedCount: number;
+  pageSize: number;
   selectedHearingIds: string[];
   hasSearched: boolean;
   inFlightCount: number;
@@ -45,6 +45,7 @@ export const initialBulkResultEnforcementSearchState: BulkResultEnforcementSearc
   totalPages: 0,
   totalMatched: 0,
   displayedCount: 0,
+  pageSize: 100,
   selectedHearingIds: [],
   hasSearched: false,
   inFlightCount: 0
@@ -60,6 +61,7 @@ interface SearchBulkResultEnforcementResult {
   totalPages?: number;
   totalMatched?: number;
   displayedCount?: number;
+  pageSize?: number;
   inFlightCount?: number;
   resetSelection?: boolean;
 }
@@ -84,72 +86,75 @@ export const withBulkResultEnforcementSearch = () =>
           hearings().every(hearing => selectedHearingIds().includes(hearing.id))
       )
     })),
-    withMethods(
-      (
-        store,
-        bulkResultEnforcementService = inject(BulkResultEnforcementService),
-        configService = inject(AppConfigService)
-      ) => {
-        const applySearchResult = (result: SearchBulkResultEnforcementResult) => {
-          patchState(store, () => ({
-            groups: result.groups,
-            totalPages: result.totalPages ?? 0,
-            totalMatched: result.totalMatched ?? 0,
-            displayedCount: result.displayedCount ?? toHearings(result.groups).length,
-            inFlightCount: result.inFlightCount ?? 0
-          }));
+    withMethods((store, bulkResultEnforcementService = inject(BulkResultEnforcementService)) => {
+      const applySearchResult = (result: SearchBulkResultEnforcementResult) => {
+        patchState(store, state => ({
+          groups: result.groups,
+          totalPages: result.totalPages ?? 0,
+          totalMatched: result.totalMatched ?? 0,
+          displayedCount: result.displayedCount ?? toHearings(result.groups).length,
+          pageSize: result.pageSize ?? state.pageSize,
+          inFlightCount: result.inFlightCount ?? 0
+        }));
 
-          const hearings = store.hearings();
+        const hearings = store.hearings();
+        patchState(store, state => ({
+          selectedHearingIds: result.resetSelection ?? true ? [] : state.selectedHearingIds,
+          hearingsById:
+            result.resetSelection ?? true
+              ? toHearingsById(hearings)
+              : { ...state.hearingsById, ...toHearingsById(hearings) },
+          hasSearched: true
+        }));
+      };
+
+      return {
+        setHearingsSelection: (hearingIds: string[], selected: boolean) =>
           patchState(store, state => ({
-            selectedHearingIds: result.resetSelection ?? true ? [] : state.selectedHearingIds,
-            hearingsById:
-              result.resetSelection ?? true
-                ? toHearingsById(hearings)
-                : { ...state.hearingsById, ...toHearingsById(hearings) },
-            hasSearched: true
-          }));
-        };
-
-        return {
-          setHearingsSelection: (hearingIds: string[], selected: boolean) =>
-            patchState(store, state => ({
-              selectedHearingIds: updateHearingsSelection(
-                state.selectedHearingIds,
-                hearingIds,
-                selected,
-                configService.bulkResultEnforcementMaxSelection
-              )
-            })),
-          search: rxMethod<SearchBulkResultEnforcement>(
-            pipe(
-              tap(({ filterOptions }) => patchState(store, () => ({ filterOptions }))),
-              switchMap(({ filterOptions, resetSelection }) =>
-                bulkResultEnforcementService.getHearings(filterOptions).pipe(
-                  tapResponse({
-                    next: ({ groups, totalPages, totalMatched, displayedCount, inFlightCount }) =>
-                      applySearchResult({
-                        groups,
-                        totalPages,
-                        totalMatched,
-                        displayedCount,
-                        inFlightCount,
-                        resetSelection
-                      }),
-                    error: () =>
-                      applySearchResult({
-                        groups: [],
-                        totalPages: 0,
-                        totalMatched: 0,
-                        displayedCount: 0,
-                        inFlightCount: 0,
-                        resetSelection
-                      })
-                  })
-                )
+            selectedHearingIds: updateHearingsSelection(
+              state.selectedHearingIds,
+              hearingIds,
+              selected,
+              state.pageSize
+            )
+          })),
+        search: rxMethod<SearchBulkResultEnforcement>(
+          pipe(
+            tap(({ filterOptions }) => patchState(store, () => ({ filterOptions }))),
+            switchMap(({ filterOptions, resetSelection }) =>
+              bulkResultEnforcementService.getHearings(filterOptions).pipe(
+                tapResponse({
+                  next: ({
+                    groups,
+                    totalPages,
+                    totalMatched,
+                    displayedCount,
+                    pageSize,
+                    inFlightCount
+                  }) =>
+                    applySearchResult({
+                      groups,
+                      totalPages,
+                      totalMatched,
+                      displayedCount,
+                      pageSize,
+                      inFlightCount,
+                      resetSelection
+                    }),
+                  error: () =>
+                    applySearchResult({
+                      groups: [],
+                      totalPages: 0,
+                      totalMatched: 0,
+                      displayedCount: 0,
+                      inFlightCount: 0,
+                      resetSelection
+                    })
+                })
               )
             )
           )
-        };
-      }
-    )
+        )
+      };
+    })
   );

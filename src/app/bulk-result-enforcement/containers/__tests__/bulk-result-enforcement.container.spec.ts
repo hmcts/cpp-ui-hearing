@@ -107,7 +107,7 @@ describe('BulkResultEnforcementContainer', () => {
         { provide: Router, useValue: { navigate } },
         {
           provide: AppConfigService,
-          useValue: { appUrl: 'appUrl', bulkResultEnforcementMaxSelection: 100 }
+          useValue: { appUrl: 'appUrl' }
         },
         { provide: NotepadParserService, useValue: { fetchParsedResultDefinition: jest.fn() } }
       ],

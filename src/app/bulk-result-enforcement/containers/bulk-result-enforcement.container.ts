@@ -71,7 +71,7 @@ export class BulkResultEnforcementContainer {
   }
 
   get maxSelection(): number {
-    return this.configService.bulkResultEnforcementMaxSelection;
+    return this.store.vm().pageSize;
   }
 
   onResultSelectedCases(): void {

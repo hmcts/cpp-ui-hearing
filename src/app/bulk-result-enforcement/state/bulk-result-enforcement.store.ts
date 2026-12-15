@@ -41,6 +41,7 @@ export const BulkResultEnforcementStore = signalStore(
         totalNumber: store.displayedCount(),
         totalMatched: store.totalMatched(),
         totalPages: store.totalPages(),
+        pageSize: store.pageSize(),
         selectedHearingIds: store.selectedHearingIds(),
         hasSearched: store.hasSearched(),
         inFlightCount: store.inFlightCount()

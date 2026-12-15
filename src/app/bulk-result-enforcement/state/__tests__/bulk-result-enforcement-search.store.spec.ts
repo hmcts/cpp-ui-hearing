@@ -1,7 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { signalStore } from '@ngrx/signals';
 import { of, throwError } from 'rxjs';
-import { AppConfigService } from '../../../config';
 import {
   BulkResultEnforcementHearing,
   BulkResultEnforcementHearingGroup,
@@ -54,10 +53,6 @@ describe('withBulkResultEnforcementSearch', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: BulkResultEnforcementService, useValue: bulkResultEnforcementService },
-        {
-          provide: AppConfigService,
-          useValue: { bulkResultEnforcementMaxSelection: maxSelection }
-        },
         StoreClass
       ],
       teardown: { destroyAfterEach: false }
@@ -264,6 +259,19 @@ describe('withBulkResultEnforcementSearch', () => {
 
       expect(store.selectedHearingIds()).toHaveLength(maxSelection - 1);
       expect(store.selectedHearingIds()).not.toContain('0');
+    });
+
+    it('should cap the selection at the pageSize returned by the search response', () => {
+      bulkResultEnforcementService.getHearings.mockReturnValue(
+        of({ groups: [], totalPages: 0, totalMatched: 0, pageSize: 5, inFlightCount: 0 })
+      );
+      store.search({ filterOptions: {} });
+
+      const hearingIds = Array.from({ length: 10 }, (_, i) => `${i}`);
+      store.setHearingsSelection(hearingIds, true);
+
+      expect(store.selectedHearingIds()).toHaveLength(5);
+      expect(store.selectedHearingIds()).toEqual(hearingIds.slice(0, 5));
     });
   });
 

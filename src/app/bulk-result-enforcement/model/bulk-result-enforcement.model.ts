@@ -47,6 +47,7 @@ export interface BulkResultEnforcementVM {
   totalNumber: number;
   totalMatched: number;
   totalPages: number;
+  pageSize: number;
   selectedHearingIds: string[];
   hasSearched: boolean;
   inFlightCount: number;
