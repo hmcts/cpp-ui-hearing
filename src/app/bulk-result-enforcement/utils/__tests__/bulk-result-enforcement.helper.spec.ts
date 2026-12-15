@@ -213,6 +213,7 @@ describe('buildCheckResultInformationRows', () => {
       resultPrompts: [],
       enteredResultPrompts: [],
       resolveResultError: null,
+      childrenResolved: true,
       children: [],
       ...overrides
     };
@@ -428,6 +429,7 @@ describe('buildCheckResultInformationGroups', () => {
       resultPrompts: [],
       enteredResultPrompts: [],
       resolveResultError: null,
+      childrenResolved: true,
       children: [],
       ...overrides
     };

@@ -11,7 +11,7 @@ export const bulkResultEnforcementResultDefinitionsGuard: CanActivateFn = (
   const store = inject(BulkResultEnforcementStore);
   const router = inject(Router);
 
-  if (store.hasResultDefinitions()) {
+  if (store.hasResultDefinitions(store.filterOptions().hearingDate)) {
     return of(true);
   }
 

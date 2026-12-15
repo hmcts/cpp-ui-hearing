@@ -39,6 +39,7 @@ export class BulkResultEnforcementContainer {
       filterOptions: { ...filterOptions, pageNumber: 1 },
       resetSelection: true
     });
+    this.store.resetSelectedResults();
   }
 
   onPageChange(pageNumber: number): void {

@@ -139,5 +139,6 @@ export interface BulkResultEnforcementResolvedResult {
   resultPrompts: DraftResultPrompt[];
   enteredResultPrompts: DraftResultPrompt[];
   resolveResultError: string | null;
+  childrenResolved: boolean;
   children: BulkResultEnforcementChildResultPrompts[];
 }

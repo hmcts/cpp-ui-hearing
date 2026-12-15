@@ -60,10 +60,14 @@ describe('bulkResultEnforcementResultDefinitionsGuard', () => {
         ) as Observable<boolean>
     );
 
-  it('should resolve to true when result definitions already exist in the store', () => {
+  it('should resolve to true when result definitions already exist in the store for the current hearing date', () => {
     expect.assertions(2);
     const snapshot = createSnapshot();
 
+    getHearings.mockReturnValue(
+      of({ groups: [], totalPages: 0, totalMatched: 0, inFlightCount: 0 })
+    );
+    store.search({ filterOptions: { hearingDate: '2028-10-10' } });
     getBulkResultEnforcemenrtResultDefinitions.mockReturnValue(
       of({ resultDefinitions: [resultDefinition] })
     );
@@ -73,6 +77,35 @@ describe('bulkResultEnforcementResultDefinitionsGuard', () => {
     runGuard(snapshot).subscribe(didResolve => {
       expect(didResolve).toBe(true);
       expect(getBulkResultEnforcemenrtResultDefinitions).not.toHaveBeenCalled();
+    });
+  });
+
+  it('should fetch fresh result definitions when the hearing date has changed since they were last loaded', () => {
+    expect.assertions(2);
+    const snapshot = createSnapshot();
+
+    getHearings.mockReturnValue(
+      of({ groups: [], totalPages: 0, totalMatched: 0, inFlightCount: 0 })
+    );
+    store.search({ filterOptions: { hearingDate: '2028-10-10' } });
+    getBulkResultEnforcemenrtResultDefinitions.mockReturnValue(
+      of({ resultDefinitions: [resultDefinition] })
+    );
+    store.loadResultDefinitions('2028-10-10').subscribe();
+
+    store.search({ filterOptions: { hearingDate: '2028-11-11' } });
+    const otherResultDefinition = {
+      id: 'id-wdn',
+      label: 'Enforcement warrant withdrawn',
+      shortCode: 'WDN'
+    } as BulkResultEnforcementResultDefinition;
+    getBulkResultEnforcemenrtResultDefinitions.mockReturnValue(
+      of({ resultDefinitions: [otherResultDefinition] })
+    );
+
+    runGuard(snapshot).subscribe(() => {
+      expect(getBulkResultEnforcemenrtResultDefinitions).toHaveBeenCalledWith('2028-11-11');
+      expect(store.resultDefinitions()).toEqual([otherResultDefinition]);
     });
   });
 

@@ -217,13 +217,15 @@ describe('ResultSelectedHearingsContainer', () => {
 
   it('should call the parser service and resolve the label of a selected result', waitForAsync(() => {
     setup();
+    component.store.search({ filterOptions: { hearingDate: '2024-08-13' } });
     const id = component.results()[0].id;
     fetchParsedResultDefinition.mockReturnValue(of(buildResolvedResult('TEXT', 'Text')));
 
     component.onSelectResult(id, 'TEXT');
 
     expect(fetchParsedResultDefinition).toHaveBeenCalledWith(
-      expect.objectContaining({ shortCode: 'TEXT' })
+      expect.objectContaining({ shortCode: 'TEXT', orderedDate: '2024-08-13' }),
+      'MAGISTRATES'
     );
     expect(component.results()[0].shortCode).toBe('TEXT');
     expect(component.results()[0].resolvedResultLabel).toBe('Text');

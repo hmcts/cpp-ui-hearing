@@ -9,6 +9,21 @@ import {
 } from '../model';
 import { CheckResultInformationGroup, CheckResultInformationRow } from '../components';
 
+export function isResultReadyToContinue(result: BulkResultEnforcementResolvedResult): boolean {
+  if (result.shortCode === null) {
+    return true;
+  }
+
+  return (
+    result.resolvedResultLabel !== null &&
+    result.resolveResultError === null &&
+    result.childrenResolved &&
+    result.children.every(
+      child => child.resolvedResultLabel !== null && child.resolveResultError === null
+    )
+  );
+}
+
 export function toHearings(
   groups: BulkResultEnforcementHearingGroup[]
 ): BulkResultEnforcementHearing[] {

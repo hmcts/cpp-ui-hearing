@@ -68,7 +68,7 @@ export class NotepadParserService {
     hearingJurisdiction?: JurisdictionType
   ): Observable<ParsedResult> {
     const originalText = 'shortCode' in options ? options.shortCode : options.originalText;
-    const cacheKey = [originalText.toLowerCase(), orderedDate].join(' ');
+    const cacheKey = [originalText.toLowerCase(), orderedDate, hearingJurisdiction ?? ''].join(' ');
 
     const initialParams = { orderedDate, originalText };
     const params = hearingJurisdiction ? { ...initialParams, hearingJurisdiction } : initialParams;

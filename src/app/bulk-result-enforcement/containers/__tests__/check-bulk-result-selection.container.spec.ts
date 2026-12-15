@@ -70,7 +70,7 @@ describe('CheckBulkResultSelectionContainer', () => {
     fetchParsedResultDefinition.mockReturnValue(
       of(buildResolvedResult('AECB', 'Adjournment (bulk enforcement case)'))
     );
-    component['store'].selectResult(id, 'AECB');
+    component['store'].selectResult(id, 'AECB', '2024-08-13');
     fixture.detectChanges();
 
     expect(component.resultInformationGroups()).toEqual([
@@ -89,8 +89,8 @@ describe('CheckBulkResultSelectionContainer', () => {
     fetchParsedResultDefinition
       .mockReturnValueOnce(of(buildResolvedResult('TEXT', 'Text')))
       .mockReturnValueOnce(of(buildResolvedResult('TEXT', 'Text')));
-    component['store'].selectResult(firstId, 'TEXT');
-    component['store'].selectResult(secondId, 'TEXT');
+    component['store'].selectResult(firstId, 'TEXT', '2024-08-13');
+    component['store'].selectResult(secondId, 'TEXT', '2024-08-13');
     fixture.detectChanges();
 
     expect(component.resultInformationGroups()).toEqual([

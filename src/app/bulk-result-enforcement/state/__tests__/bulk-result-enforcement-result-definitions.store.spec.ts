@@ -117,7 +117,7 @@ describe('withBulkResultEnforcementResultDefinitions', () => {
 
   it('should create the store with no result definitions', () => {
     expect(store.resultDefinitions()).toEqual([]);
-    expect(store.hasResultDefinitions()).toBe(false);
+    expect(store.hasResultDefinitions('2028-10-10')).toBe(false);
   });
 
   it('should start with a single empty result entry', () => {
@@ -145,7 +145,19 @@ describe('withBulkResultEnforcementResultDefinitions', () => {
           bulkResultEnforcementService.getBulkResultEnforcemenrtResultDefinitions
         ).toHaveBeenCalledWith('2028-10-10');
         expect(store.resultDefinitions()).toEqual(resultDefinitions);
-        expect(store.hasResultDefinitions()).toBe(true);
+        expect(store.hasResultDefinitions('2028-10-10')).toBe(true);
+        done();
+      });
+    });
+
+    it('should not report result definitions as present for a different hearing date', done => {
+      bulkResultEnforcementService.getBulkResultEnforcemenrtResultDefinitions.mockReturnValue(
+        of({ resultDefinitions: [buildResultDefinition('TEXT', 'Text')] })
+      );
+
+      store.loadResultDefinitions('2028-10-10').subscribe(() => {
+        expect(store.hasResultDefinitions('2028-10-10')).toBe(true);
+        expect(store.hasResultDefinitions('2028-11-11')).toBe(false);
         done();
       });
     });
@@ -192,15 +204,46 @@ describe('withBulkResultEnforcementResultDefinitions', () => {
         of(buildResolvedResult('TEXT', 'Text'))
       );
 
-      store.selectResult(id, 'TEXT');
+      store.selectResult(id, 'TEXT', '2024-08-13');
 
       expect(notepadParserService.fetchParsedResultDefinition).toHaveBeenCalledWith(
-        expect.objectContaining({ shortCode: 'TEXT' })
+        expect.objectContaining({ shortCode: 'TEXT' }),
+        'MAGISTRATES'
       );
       const [entry] = store.resolvedResultEntries();
       expect(entry.id).toBe(id);
       expect(entry.shortCode).toBe('TEXT');
       expect(entry.resolvedResultLabel).toBe('Text');
+    });
+
+    it('should resolve the result and its mandatory children against the hearing date, not today', () => {
+      const id = store.selectedResults()[0].id;
+      notepadParserService.fetchParsedResultDefinition
+        .mockReturnValueOnce(
+          of(
+            buildResolvedResult(
+              'AECB',
+              'Adjournment (bulk enforcement case)',
+              [],
+              [],
+              [buildChildResultDefinition('nhmc', "Next hearing in magistrates' court")]
+            )
+          )
+        )
+        .mockReturnValueOnce(of(buildResolvedResult('nhmc', "Next hearing in magistrates' court")));
+
+      store.selectResult(id, 'AECB', '2019-05-01');
+
+      expect(notepadParserService.fetchParsedResultDefinition).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({ orderedDate: '2019-05-01' }),
+        'MAGISTRATES'
+      );
+      expect(notepadParserService.fetchParsedResultDefinition).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({ orderedDate: '2019-05-01' }),
+        'MAGISTRATES'
+      );
     });
 
     it('should have no resolved label when the parser service cannot match the shortCode to a result definition', () => {
@@ -209,7 +252,7 @@ describe('withBulkResultEnforcementResultDefinitions', () => {
         of(buildUnresolvedResult('UNKNOWN'))
       );
 
-      store.selectResult(id, 'UNKNOWN');
+      store.selectResult(id, 'UNKNOWN', '2024-08-13');
 
       const [entry] = store.resolvedResultEntries();
       expect(entry.resolvedResult).toEqual(buildUnresolvedResult('UNKNOWN'));
@@ -222,7 +265,7 @@ describe('withBulkResultEnforcementResultDefinitions', () => {
         throwError(() => new Error('parse failed'))
       );
 
-      store.selectResult(id, 'TEXT');
+      store.selectResult(id, 'TEXT', '2024-08-13');
 
       const [entry] = store.resolvedResultEntries();
       expect(entry.resolveResultError).toBe('parse failed');
@@ -234,13 +277,13 @@ describe('withBulkResultEnforcementResultDefinitions', () => {
       notepadParserService.fetchParsedResultDefinition.mockReturnValueOnce(
         throwError(() => new Error('parse failed'))
       );
-      store.selectResult(id, 'TEXT');
+      store.selectResult(id, 'TEXT', '2024-08-13');
       expect(store.resolvedResultEntries()[0].resolveResultError).toBe('parse failed');
 
       notepadParserService.fetchParsedResultDefinition.mockReturnValueOnce(
         of(buildResolvedResult('WDN', 'Enforcement warrant withdrawn'))
       );
-      store.selectResult(id, 'WDN');
+      store.selectResult(id, 'WDN', '2024-08-13');
 
       const [entry] = store.resolvedResultEntries();
       expect(entry.resolveResultError).toBeNull();
@@ -255,7 +298,7 @@ describe('withBulkResultEnforcementResultDefinitions', () => {
       notepadParserService.fetchParsedResultDefinition.mockReturnValue(
         of(buildResolvedResult('TEXT', 'Text'))
       );
-      store.selectResult(firstId, 'TEXT');
+      store.selectResult(firstId, 'TEXT', '2024-08-13');
 
       const entries = store.resolvedResultEntries();
       expect(entries.find(entry => entry.id === firstId)?.resolvedResultLabel).toBe('Text');
@@ -274,12 +317,12 @@ describe('withBulkResultEnforcementResultDefinitions', () => {
         })
       );
 
-      store.selectResult(id, 'TEXT');
+      store.selectResult(id, 'TEXT', '2024-08-13');
 
       notepadParserService.fetchParsedResultDefinition.mockReturnValueOnce(
         of(buildResolvedResult('WDN', 'Enforcement warrant withdrawn'))
       );
-      store.selectResult(id, 'WDN');
+      store.selectResult(id, 'WDN', '2024-08-13');
 
       resolveFirstRequest(buildResolvedResult('TEXT', 'Text'));
 
@@ -296,7 +339,7 @@ describe('withBulkResultEnforcementResultDefinitions', () => {
         of(buildResolvedResult('TEXT', 'Text', promptChoices, resolvedResultPrompts))
       );
 
-      store.selectResult(id, 'TEXT');
+      store.selectResult(id, 'TEXT', '2024-08-13');
 
       const [entry] = store.resolvedResultEntries();
       expect(entry.promptChoices).toEqual(promptChoices);
@@ -321,7 +364,7 @@ describe('withBulkResultEnforcementResultDefinitions', () => {
         )
         .mockReturnValueOnce(of(buildResolvedResult('nhmc', "Next hearing in magistrates' court")));
 
-      store.selectResult(id, 'AECB');
+      store.selectResult(id, 'AECB', '2024-08-13');
 
       const [entry] = store.resolvedResultEntries();
       expect(entry.children).toEqual([
@@ -361,7 +404,7 @@ describe('withBulkResultEnforcementResultDefinitions', () => {
         )
         .mockReturnValueOnce(of(buildResolvedResult('grandchild', 'Grandchild result')));
 
-      store.selectResult(id, 'AECB');
+      store.selectResult(id, 'AECB', '2024-08-13');
 
       const [entry] = store.resolvedResultEntries();
       expect(entry.children.map(child => child.path)).toEqual([['nhmc'], ['nhmc', 'grandchild']]);
@@ -385,7 +428,7 @@ describe('withBulkResultEnforcementResultDefinitions', () => {
         )
       );
 
-      store.selectResult(id, 'AECB');
+      store.selectResult(id, 'AECB', '2024-08-13');
 
       expect(store.resolvedResultEntries()[0].children).toEqual([]);
     });
@@ -406,7 +449,7 @@ describe('withBulkResultEnforcementResultDefinitions', () => {
         )
         .mockReturnValueOnce(throwError(() => new Error('child parse failed')));
 
-      store.selectResult(id, 'AECB');
+      store.selectResult(id, 'AECB', '2024-08-13');
 
       const [entry] = store.resolvedResultEntries();
       expect(entry.resolvedResultLabel).toBe('Adjournment (bulk enforcement case)');
@@ -450,7 +493,7 @@ describe('withBulkResultEnforcementResultDefinitions', () => {
       notepadParserService.fetchParsedResultDefinition.mockReturnValue(
         of(buildResolvedResult('TEXT', 'Text'))
       );
-      store.selectResult(id, 'TEXT');
+      store.selectResult(id, 'TEXT', '2024-08-13');
 
       store.removeResult(id);
 
@@ -486,7 +529,7 @@ describe('withBulkResultEnforcementResultDefinitions', () => {
       notepadParserService.fetchParsedResultDefinition.mockReturnValue(
         of(buildResolvedResult('TEXT', 'Text'))
       );
-      store.selectResult(id, 'TEXT');
+      store.selectResult(id, 'TEXT', '2024-08-13');
       const resultPrompts = [buildDraftResultPrompt('ref-1', 'Has previous convictions')];
 
       store.setResultPrompts(id, resultPrompts);
@@ -509,7 +552,7 @@ describe('withBulkResultEnforcementResultDefinitions', () => {
           )
         )
         .mockReturnValueOnce(of(buildResolvedResult('nhmc', "Next hearing in magistrates' court")));
-      store.selectResult(id, 'AECB');
+      store.selectResult(id, 'AECB', '2024-08-13');
       const resultPrompts = [buildDraftResultPrompt('ref-1', 'Has previous convictions')];
 
       store.setResultPrompts(id, resultPrompts, ['nhmc']);
@@ -524,7 +567,7 @@ describe('withBulkResultEnforcementResultDefinitions', () => {
       notepadParserService.fetchParsedResultDefinition.mockReturnValue(
         of(buildResolvedResult('WDN', 'Enforcement warrant withdrawn'))
       );
-      store.selectResult(id, 'WDN');
+      store.selectResult(id, 'WDN', '2024-08-13');
 
       expect(store.resolvedResultEntries()[0].enteredResultPrompts).toEqual([]);
     });
@@ -544,7 +587,7 @@ describe('withBulkResultEnforcementResultDefinitions', () => {
           )
         )
         .mockReturnValueOnce(of(buildResolvedResult('nhmc', "Next hearing in magistrates' court")));
-      store.selectResult(id, 'AECB');
+      store.selectResult(id, 'AECB', '2024-08-13');
       const resultPrompts = [buildDraftResultPrompt('ref-1', 'Has previous convictions')];
 
       store.setResultPrompts(id, resultPrompts, ['nhmc']);
@@ -552,6 +595,30 @@ describe('withBulkResultEnforcementResultDefinitions', () => {
       const [entry] = store.resolvedResultEntries();
       expect(entry.enteredResultPrompts).toEqual([]);
       expect(entry.children[0].enteredResultPrompts).toEqual(resultPrompts);
+    });
+  });
+
+  describe('resetSelectedResults', () => {
+    it('should discard entered results and prompts, resetting to a single empty entry', () => {
+      const id = store.selectedResults()[0].id;
+      notepadParserService.fetchParsedResultDefinition.mockReturnValue(
+        of(buildResolvedResult('TEXT', 'Text'))
+      );
+      store.selectResult(id, 'TEXT', '2024-08-13');
+      store.setResultPrompts(id, [buildDraftResultPrompt('ref-1', 'Has previous convictions')]);
+      store.addResult();
+
+      store.resetSelectedResults();
+
+      expect(store.resolvedResultEntries()).toHaveLength(1);
+      expect(store.resolvedResultEntries()[0]).toMatchObject({
+        shortCode: null,
+        resolvedResult: null,
+        resolvedResultLabel: null,
+        enteredResultPrompts: [],
+        resolveResultError: null
+      });
+      expect(store.canContinue()).toBe(false);
     });
   });
 
@@ -569,7 +636,7 @@ describe('withBulkResultEnforcementResultDefinitions', () => {
         of(buildResolvedResult('TEXT', 'Text'))
       );
 
-      store.selectResult(id, 'TEXT');
+      store.selectResult(id, 'TEXT', '2024-08-13');
 
       expect(store.canContinue()).toBe(true);
     });

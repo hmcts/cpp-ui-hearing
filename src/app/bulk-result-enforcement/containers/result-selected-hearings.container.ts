@@ -72,7 +72,7 @@ export class ResultSelectedHearingsContainer {
   }
 
   onSelectResult(id: string, shortCode: string): void {
-    this.store.selectResult(id, shortCode);
+    this.store.selectResult(id, shortCode, this.store.filterOptions().hearingDate);
   }
 
   onDeleteResult(id: string): void {

@@ -91,12 +91,18 @@ describe('BulkResultEnforcementContainer', () => {
   let fixture: ComponentFixture<BulkResultEnforcementContainer>;
   let navigate: jest.Mock;
   let getHearings: jest.Mock;
+  let fetchParsedResultDefinition: jest.Mock;
 
   const setup = () => {
     navigate = jest.fn().mockResolvedValue(true);
     getHearings = jest
       .fn()
       .mockReturnValue(of({ groups: [], totalPages: 0, totalMatched: 0, inFlightCount: 0 }));
+    fetchParsedResultDefinition = jest
+      .fn()
+      .mockReturnValue(
+        of({ orderedDate: '2024-08-13', originalText: 'TEXT', unresolvedParts: [] })
+      );
 
     TestBed.configureTestingModule({
       imports: [BulkResultEnforcementContainer],
@@ -109,7 +115,7 @@ describe('BulkResultEnforcementContainer', () => {
           provide: AppConfigService,
           useValue: { appUrl: 'appUrl' }
         },
-        { provide: NotepadParserService, useValue: { fetchParsedResultDefinition: jest.fn() } }
+        { provide: NotepadParserService, useValue: { fetchParsedResultDefinition } }
       ],
       teardown: { destroyAfterEach: false }
     })
@@ -242,6 +248,32 @@ describe('BulkResultEnforcementContainer', () => {
 
     expect(getHearings).toHaveBeenCalledWith({ courtSession: 'ANY', pageNumber: 2 });
     expect(component.store.selectedHearingIds()).toEqual(['1']);
+  }));
+
+  it('should reset the result-selection draft when new filters are submitted', waitForAsync(() => {
+    setup();
+    const id = component.store.selectedResults()[0].id;
+    component.store.selectResult(id, 'TEXT', '2024-08-13');
+
+    component.onSubmitFormFilters({ courtSession: 'ANY' });
+
+    expect(component.store.resolvedResultEntries()).toHaveLength(1);
+    expect(component.store.resolvedResultEntries()[0].shortCode).toBeNull();
+    expect(component.store.canContinue()).toBe(false);
+  }));
+
+  it('should preserve the result-selection draft when changing page', waitForAsync(() => {
+    setup();
+    getHearings.mockReturnValue(
+      of({ groups: toGroups([hearing]), totalPages: 2, totalMatched: 2, inFlightCount: 0 })
+    );
+    component.onSubmitFormFilters({ courtSession: 'ANY' });
+    const id = component.store.selectedResults()[0].id;
+    component.store.selectResult(id, 'TEXT', '2024-08-13');
+
+    component.onPageChange(2);
+
+    expect(component.store.resolvedResultEntries()[0].shortCode).toBe('TEXT');
   }));
 
   it('should navigate to result-selected-hearings', waitForAsync(() => {

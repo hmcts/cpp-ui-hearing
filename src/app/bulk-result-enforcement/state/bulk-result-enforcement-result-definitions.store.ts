@@ -10,7 +10,7 @@ import { SelectOption } from '@cpp/pdk';
 import { forkJoin, Observable, of } from 'rxjs';
 import { catchError, map, switchMap, tap } from 'rxjs/operators';
 import { v4 as uuid } from 'uuid';
-import { getCPPDate } from '../../core';
+import { getCPPDate, JurisdictionType } from '../../core';
 import { NotepadParserService } from '../../results/core/services/notepad-parser.service';
 import { DraftResultPrompt, ParsedResult } from '../../results/results.interfaces';
 import {
@@ -19,6 +19,9 @@ import {
   BulkResultEnforcementResultDefinition
 } from '../model';
 import { BulkResultEnforcementService } from '../services/bulk-result-enforcement.service';
+import { isResultReadyToContinue } from '../utils/bulk-result-enforcement.helper';
+
+const BULK_RESULT_ENFORCEMENT_HEARING_JURISDICTION: JurisdictionType = 'MAGISTRATES';
 
 interface ChildResultEntry {
   shortCode: string;
@@ -36,13 +39,15 @@ interface SelectedResultEntry {
   resolveResultError: string | null;
   requestId: number;
   enteredResultPrompts: DraftResultPrompt[];
+  childrenResolved: boolean;
   children: ChildResultEntry[];
 }
 
 function resolveMandatoryChildren(
   orderedDate: string,
   parsedResult: ParsedResult,
-  notepadParserService: NotepadParserService
+  notepadParserService: NotepadParserService,
+  hearingJurisdiction: JurisdictionType
 ): Observable<ChildResultEntry[]> {
   const mandatoryChildDefinitions =
     'resultDefinitionId' in parsedResult
@@ -58,10 +63,18 @@ function resolveMandatoryChildren(
   return forkJoin(
     mandatoryChildDefinitions.map(childResultDefinition =>
       notepadParserService
-        .fetchParsedResultDefinition({ orderedDate, shortCode: childResultDefinition.shortCode })
+        .fetchParsedResultDefinition(
+          { orderedDate, shortCode: childResultDefinition.shortCode },
+          hearingJurisdiction
+        )
         .pipe(
           switchMap(childResult =>
-            resolveMandatoryChildren(orderedDate, childResult, notepadParserService).pipe(
+            resolveMandatoryChildren(
+              orderedDate,
+              childResult,
+              notepadParserService,
+              hearingJurisdiction
+            ).pipe(
               map(
                 (children): ChildResultEntry => ({
                   shortCode: childResultDefinition.shortCode,
@@ -147,6 +160,7 @@ function updateChildTreeAtPath(
 
 export interface BulkResultEnforcementResultDefinitionsState {
   resultDefinitions: BulkResultEnforcementResultDefinition[];
+  resultDefinitionsHearingDate: string | null;
   selectedResults: SelectedResultEntry[];
 }
 
@@ -158,6 +172,7 @@ function createEmptyResultEntry(): SelectedResultEntry {
     resolveResultError: null,
     requestId: 0,
     enteredResultPrompts: [],
+    childrenResolved: false,
     children: []
   };
 }
@@ -165,6 +180,7 @@ function createEmptyResultEntry(): SelectedResultEntry {
 export function createInitialBulkResultEnforcementResultDefinitionsState(): BulkResultEnforcementResultDefinitionsState {
   return {
     resultDefinitions: [],
+    resultDefinitionsHearingDate: null,
     selectedResults: [createEmptyResultEntry()]
   };
 }
@@ -187,8 +203,8 @@ export const withBulkResultEnforcementResultDefinitions = () =>
           )
       )
     })),
-    withComputed(({ selectedResults }) => ({
-      resolvedResultEntries: computed((): BulkResultEnforcementResolvedResult[] =>
+    withComputed(({ selectedResults }) => {
+      const resolvedResultEntries = computed((): BulkResultEnforcementResolvedResult[] =>
         selectedResults().map(entry => {
           const result = entry.resolvedResult;
           const isResolved = !!result && 'resultDefinitionId' in result;
@@ -204,14 +220,23 @@ export const withBulkResultEnforcementResultDefinitions = () =>
               : [],
             enteredResultPrompts: entry.enteredResultPrompts,
             resolveResultError: entry.resolveResultError,
+            childrenResolved: entry.childrenResolved,
             children: flattenChildren(entry.children)
           };
         })
-      ),
-      canContinue: computed((): boolean =>
-        selectedResults().some(entry => entry.shortCode !== null)
-      )
-    })),
+      );
+
+      return {
+        resolvedResultEntries,
+        canContinue: computed((): boolean => {
+          const entries = resolvedResultEntries();
+          return (
+            entries.some(entry => entry.shortCode !== null) &&
+            entries.every(isResultReadyToContinue)
+          );
+        })
+      };
+    }),
     withMethods(
       (
         store,
@@ -222,7 +247,9 @@ export const withBulkResultEnforcementResultDefinitions = () =>
         let requestSequence = 0;
 
         return {
-          hasResultDefinitions: () => store.resultDefinitions().length > 0,
+          hasResultDefinitions: (hearingDate: string) =>
+            store.resultDefinitions().length > 0 &&
+            store.resultDefinitionsHearingDate() === hearingDate,
           loadResultDefinitions: (
             hearingDate: string
           ): Observable<BulkResultEnforcementResultDefinition[]> =>
@@ -230,12 +257,19 @@ export const withBulkResultEnforcementResultDefinitions = () =>
               .getBulkResultEnforcemenrtResultDefinitions(hearingDate)
               .pipe(
                 map(({ resultDefinitions }) => resultDefinitions),
-                tap(resultDefinitions => patchState(store, () => ({ resultDefinitions })))
+                tap(resultDefinitions =>
+                  patchState(store, () => ({
+                    resultDefinitions,
+                    resultDefinitionsHearingDate: hearingDate
+                  }))
+                )
               ),
           addResult: (): void =>
             patchState(store, state => ({
               selectedResults: [...state.selectedResults, createEmptyResultEntry()]
             })),
+          resetSelectedResults: (): void =>
+            patchState(store, () => ({ selectedResults: [createEmptyResultEntry()] })),
           removeResult: (id: string): void =>
             patchState(store, state => {
               const remaining = state.selectedResults.filter(entry => entry.id !== id);
@@ -243,7 +277,7 @@ export const withBulkResultEnforcementResultDefinitions = () =>
                 selectedResults: remaining.length > 0 ? remaining : [createEmptyResultEntry()]
               };
             }),
-          selectResult: (id: string, shortCode: string): void => {
+          selectResult: (id: string, shortCode: string, hearingDate: string): void => {
             const requestId = ++requestSequence;
 
             patchState(store, state => ({
@@ -256,47 +290,54 @@ export const withBulkResultEnforcementResultDefinitions = () =>
                       resolveResultError: null,
                       requestId,
                       enteredResultPrompts: [],
+                      childrenResolved: false,
                       children: []
                     }
                   : entry
               )
             }));
 
-            const orderedDate = cppDate.format(new Date(), cppDate.US_DATE_FORMAT);
+            const orderedDate = cppDate.format(hearingDate, cppDate.US_DATE_FORMAT);
 
-            notepadParserService.fetchParsedResultDefinition({ orderedDate, shortCode }).subscribe({
-              next: (resolvedResult: ParsedResult) => {
-                patchState(store, state => ({
-                  selectedResults: state.selectedResults.map(entry =>
-                    entry.id === id && entry.requestId === requestId
-                      ? { ...entry, resolvedResult }
-                      : entry
-                  )
-                }));
-
-                resolveMandatoryChildren(
-                  orderedDate,
-                  resolvedResult,
-                  notepadParserService
-                ).subscribe(children =>
+            notepadParserService
+              .fetchParsedResultDefinition(
+                { orderedDate, shortCode },
+                BULK_RESULT_ENFORCEMENT_HEARING_JURISDICTION
+              )
+              .subscribe({
+                next: (resolvedResult: ParsedResult) => {
                   patchState(store, state => ({
                     selectedResults: state.selectedResults.map(entry =>
                       entry.id === id && entry.requestId === requestId
-                        ? { ...entry, children }
+                        ? { ...entry, resolvedResult }
+                        : entry
+                    )
+                  }));
+
+                  resolveMandatoryChildren(
+                    orderedDate,
+                    resolvedResult,
+                    notepadParserService,
+                    BULK_RESULT_ENFORCEMENT_HEARING_JURISDICTION
+                  ).subscribe(children =>
+                    patchState(store, state => ({
+                      selectedResults: state.selectedResults.map(entry =>
+                        entry.id === id && entry.requestId === requestId
+                          ? { ...entry, children, childrenResolved: true }
+                          : entry
+                      )
+                    }))
+                  );
+                },
+                error: (error: Error) =>
+                  patchState(store, state => ({
+                    selectedResults: state.selectedResults.map(entry =>
+                      entry.id === id && entry.requestId === requestId
+                        ? { ...entry, resolveResultError: error.message }
                         : entry
                     )
                   }))
-                );
-              },
-              error: (error: Error) =>
-                patchState(store, state => ({
-                  selectedResults: state.selectedResults.map(entry =>
-                    entry.id === id && entry.requestId === requestId
-                      ? { ...entry, resolveResultError: error.message }
-                      : entry
-                  )
-                }))
-            });
+              });
           },
           setResultPrompts: (
             id: string,

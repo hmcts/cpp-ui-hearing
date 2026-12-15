@@ -92,6 +92,25 @@ function buildEmptyResultEntry(id: string): BulkResultEnforcementResolvedResult 
     resultPrompts: [],
     enteredResultPrompts: [],
     resolveResultError: null,
+    childrenResolved: false,
+    children: []
+  };
+}
+
+function buildPendingResultEntry(
+  id: string,
+  shortCode: string
+): BulkResultEnforcementResolvedResult {
+  return {
+    id,
+    shortCode,
+    resolvedResult: null,
+    resolvedResultLabel: null,
+    promptChoices: [],
+    resultPrompts: [],
+    enteredResultPrompts: [],
+    resolveResultError: null,
+    childrenResolved: false,
     children: []
   };
 }
@@ -114,6 +133,7 @@ function buildResolvedResultEntry(
     resultPrompts,
     enteredResultPrompts,
     resolveResultError: null,
+    childrenResolved: true,
     children
   };
 }
@@ -131,20 +151,26 @@ function buildUnresolvedResultEntry(
     resultPrompts: [],
     enteredResultPrompts: [],
     resolveResultError: null,
+    childrenResolved: true,
     children: []
   };
 }
 
-function buildErroredResultEntry(id: string, error: string): BulkResultEnforcementResolvedResult {
+function buildErroredResultEntry(
+  id: string,
+  shortCode: string,
+  error: string
+): BulkResultEnforcementResolvedResult {
   return {
     id,
-    shortCode: null,
+    shortCode,
     resolvedResult: null,
     resolvedResultLabel: null,
     promptChoices: [],
     resultPrompts: [],
     enteredResultPrompts: [],
     resolveResultError: error,
+    childrenResolved: true,
     children: []
   };
 }
@@ -289,7 +315,9 @@ describe('ResultInformationComponent', () => {
   });
 
   it('should show the resolve error message when the parser service fails', () => {
-    fixture.componentRef.setInput('results', [buildErroredResultEntry('entry-1', 'parse failed')]);
+    fixture.componentRef.setInput('results', [
+      buildErroredResultEntry('entry-1', 'TEXT', 'parse failed')
+    ]);
     fixture.detectChanges();
 
     expect(errorElements()[0].nativeElement.textContent.trim()).toBe('parse failed');
@@ -336,7 +364,7 @@ describe('ResultInformationComponent', () => {
     expect(addAnotherResultEvents.length).toBe(1);
   });
 
-  it('should emit continueClicked with an empty array when no rows render a prompts form', () => {
+  it('should not emit continueClicked when a selected result has not resolved to a match', () => {
     fixture.componentRef.setInput('results', [
       buildEmptyResultEntry('entry-1'),
       buildUnresolvedResultEntry('entry-2', 'UNKNOWN')
@@ -345,7 +373,27 @@ describe('ResultInformationComponent', () => {
 
     component.onContinue();
 
-    expect(continueClickedEvents).toEqual([[]]);
+    expect(continueClickedEvents).toEqual([]);
+  });
+
+  it("should not emit continueClicked while a selected result's lookup is still pending", () => {
+    fixture.componentRef.setInput('results', [buildPendingResultEntry('entry-1', 'TEXT')]);
+    fixture.detectChanges();
+
+    component.onContinue();
+
+    expect(continueClickedEvents).toEqual([]);
+  });
+
+  it("should not emit continueClicked when a selected result's lookup has failed", () => {
+    fixture.componentRef.setInput('results', [
+      buildErroredResultEntry('entry-1', 'TEXT', 'parse failed')
+    ]);
+    fixture.detectChanges();
+
+    component.onContinue();
+
+    expect(continueClickedEvents).toEqual([]);
   });
 
   it('should capture and emit the prompt values each resolved row submits on continue', () => {
@@ -595,6 +643,63 @@ describe('ResultInformationComponent', () => {
     });
 
     it('should capture and emit prompt values from both the parent and a resolved child on continue', () => {
+      fixture.componentRef.setInput('results', [
+        buildResolvedResultEntry(
+          'entry-1',
+          'AECB',
+          'Adjournment (bulk enforcement case)',
+          [],
+          [],
+          [buildChildResultPrompts('child', 'Child result', ['child'])]
+        )
+      ]);
+      fixture.detectChanges();
+      component.onParentFormValidityChange('entry-1', true);
+      fixture.detectChanges();
+
+      const parentPrompts = [buildDraftResultPrompt('ref-parent', 'Parent prompt')];
+      const childPrompts = [buildDraftResultPrompt('ref-child', 'Child prompt')];
+      const [parentForm, childForm] = promptsFormElements().map(
+        element => element.componentInstance as ResultPromptsFormComponent
+      );
+      jest.spyOn(parentForm, 'submit').mockImplementation(() => {
+        parentForm.formSubmit.emit(parentPrompts);
+      });
+      jest.spyOn(childForm, 'submit').mockImplementation(() => {
+        childForm.formSubmit.emit(childPrompts);
+      });
+
+      component.onContinue();
+
+      expect(continueClickedEvents).toEqual([
+        [
+          {
+            id: 'entry-1',
+            resultPrompts: parentPrompts,
+            children: [{ path: ['child'], resultPrompts: childPrompts }]
+          }
+        ]
+      ]);
+    });
+
+    it('should not emit continueClicked until both the parent and its mandatory child have resolved, even if the parent resolves first', () => {
+      fixture.componentRef.setInput('results', [buildPendingResultEntry('entry-1', 'AECB')]);
+      fixture.detectChanges();
+
+      component.onContinue();
+      expect(continueClickedEvents).toEqual([]);
+
+      fixture.componentRef.setInput('results', [
+        {
+          ...buildResolvedResultEntry('entry-1', 'AECB', 'Adjournment (bulk enforcement case)'),
+          childrenResolved: false
+        }
+      ]);
+      fixture.detectChanges();
+
+      component.onContinue();
+      expect(continueClickedEvents).toEqual([]);
+
       fixture.componentRef.setInput('results', [
         buildResolvedResultEntry(
           'entry-1',

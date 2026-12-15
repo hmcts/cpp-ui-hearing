@@ -13,6 +13,7 @@ import {
 import { ResultPromptsFormComponent } from '../../../results/enter-results/result-prompts-form/result-prompts-form.component';
 import { DraftResultPrompt } from '../../../results/results.interfaces';
 import { BulkResultEnforcementResolvedResult } from '../../model';
+import { isResultReadyToContinue } from '../../utils/bulk-result-enforcement.helper';
 
 export interface SelectResultEvent {
   id: string;
@@ -98,6 +99,10 @@ export class ResultInformationComponent {
   }
 
   onContinue(): void {
+    if (!this.results().every(isResultReadyToContinue)) {
+      return;
+    }
+
     this.promptsForms().forEach(promptsForm => promptsForm.submit());
 
     const allPromptsFormsValid = this.promptsForms().every(promptsForm => promptsForm.isValid());
