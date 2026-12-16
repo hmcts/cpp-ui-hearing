@@ -27,8 +27,11 @@ export interface BulkResultEnforcementSearchState {
   hearingsById: Record<string, BulkResultEnforcementHearing>;
   totalPages: number;
   totalMatched: number;
+  displayedCount: number;
+  pageSize: number;
   selectedHearingIds: string[];
   hasSearched: boolean;
+  inFlightCount: number;
 }
 
 export const initialBulkResultEnforcementSearchState: BulkResultEnforcementSearchState = {
@@ -41,8 +44,11 @@ export const initialBulkResultEnforcementSearchState: BulkResultEnforcementSearc
   hearingsById: {},
   totalPages: 0,
   totalMatched: 0,
+  displayedCount: 0,
+  pageSize: 100,
   selectedHearingIds: [],
-  hasSearched: false
+  hasSearched: false,
+  inFlightCount: 0
 };
 
 export interface SearchBulkResultEnforcement {
@@ -54,6 +60,9 @@ interface SearchBulkResultEnforcementResult {
   groups: BulkResultEnforcementHearingGroup[];
   totalPages?: number;
   totalMatched?: number;
+  displayedCount?: number;
+  pageSize?: number;
+  inFlightCount?: number;
   resetSelection?: boolean;
 }
 
@@ -79,10 +88,13 @@ export const withBulkResultEnforcementSearch = () =>
     })),
     withMethods((store, bulkResultEnforcementService = inject(BulkResultEnforcementService)) => {
       const applySearchResult = (result: SearchBulkResultEnforcementResult) => {
-        patchState(store, () => ({
+        patchState(store, state => ({
           groups: result.groups,
           totalPages: result.totalPages ?? 0,
-          totalMatched: result.totalMatched ?? 0
+          totalMatched: result.totalMatched ?? 0,
+          displayedCount: result.displayedCount ?? toHearings(result.groups).length,
+          pageSize: result.pageSize ?? state.pageSize,
+          inFlightCount: result.inFlightCount ?? 0
         }));
 
         const hearings = store.hearings();
@@ -97,27 +109,56 @@ export const withBulkResultEnforcementSearch = () =>
       };
 
       return {
-        setHearingsSelection: (hearingIds: string[], selected: boolean) =>
+        setHearingsSelection: (hearingIds: string[], selected: boolean, maxSelection: number) =>
           patchState(store, state => ({
             selectedHearingIds: updateHearingsSelection(
               state.selectedHearingIds,
               hearingIds,
-              selected
+              selected,
+              maxSelection
             )
           })),
+        // Used once a batch has been submitted and the user wants to start a
+        // fresh search/selection (e.g. "Result more cases"), rather than
+        // leaving the just-submitted (now in-flight) hearings looking
+        // selectable in a stale, unrefreshed table.
+        clearHearingsSelection: (): void =>
+          patchState(
+            store,
+            (): Partial<BulkResultEnforcementSearchState> => ({
+              selectedHearingIds: []
+            })
+          ),
         search: rxMethod<SearchBulkResultEnforcement>(
           pipe(
             tap(({ filterOptions }) => patchState(store, () => ({ filterOptions }))),
             switchMap(({ filterOptions, resetSelection }) =>
               bulkResultEnforcementService.getHearings(filterOptions).pipe(
                 tapResponse({
-                  next: ({ groups, totalPages, totalMatched }) =>
-                    applySearchResult({ groups, totalPages, totalMatched, resetSelection }),
+                  next: ({
+                    groups,
+                    totalPages,
+                    totalMatched,
+                    displayedCount,
+                    pageSize,
+                    inFlightCount
+                  }) =>
+                    applySearchResult({
+                      groups,
+                      totalPages,
+                      totalMatched,
+                      displayedCount,
+                      pageSize,
+                      inFlightCount,
+                      resetSelection
+                    }),
                   error: () =>
                     applySearchResult({
                       groups: [],
                       totalPages: 0,
                       totalMatched: 0,
+                      displayedCount: 0,
+                      inFlightCount: 0,
                       resetSelection
                     })
                 })

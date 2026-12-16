@@ -1,0 +1,9 @@
+<pdk-form-field label="Is the defendant present?" labelType="small" pdk-padding-top="6">
+  <pdk-radio-group
+    [ngModel]="selectedOption()"
+    [ngModelOptions]="{ standalone: true }"
+    [options]="options"
+    (ngModelChange)="onSelectedOptionChange($event)"
+  >
+  </pdk-radio-group>
+</pdk-form-field>

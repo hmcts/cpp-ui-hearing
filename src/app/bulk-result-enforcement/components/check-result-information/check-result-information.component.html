@@ -1,0 +1,16 @@
+<h2 pdk-typography="heading-medium" pdk-margin-top="6">Result information</h2>
+
+@for (group of groups(); track $index) { @if (groups().length > 1) {
+<h3 pdk-typography="heading-small" pdk-margin-top="4" data-test-id="resultGroupLabel">
+  {{ group.label }}
+</h3>
+}
+<dl pdk-summary-list>
+  @for (row of group.rows; track row.label) {
+  <div pdk-summary-list-item>
+    <dt pdk-summary-list-key>{{ row.label }}</dt>
+    <dd pdk-summary-list-value>{{ row.value }}</dd>
+  </div>
+  }
+</dl>
+}

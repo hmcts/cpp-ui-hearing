@@ -32,13 +32,19 @@
         >
           <span pdk-visually-hidden
             >Select all hearings for {{ section.hearingDate | date : 'dd/MM/yyyy' }}:
-            {{ section.courtRoomName }}</span
+            {{ section.failedToShare ? 'Failed to share' : section.courtRoomName }}</span
           >
         </pdk-checkbox>
       </td>
       <td pdk-table-cell [attr.colspan]="columnConfig.length" pdk-fill-colour="light-grey">
         <span pdk-typography="heading-medium" data-test-id="section-header"
-          >{{ section.hearingDate | date : 'dd/MM/yyyy' }}: {{ section.courtRoomName }}</span
+          >{{ section.hearingDate | date : 'dd/MM/yyyy' }}:
+          {{
+            section.failedToShare
+              ? 'Failed to
+          share'
+              : section.courtRoomName
+          }}</span
         >
       </td>
     </tr>
@@ -71,8 +77,16 @@
         } @else if (column.key === 'offences') {
         {{ hearing.offences.join(', ') }}
         } @else {
-        {{ hearing[column.key] }}
-        }
+        {{ hearing[column.key] }} @if (column.key === 'businessType' && hearing.failedToShare) {
+        <div pdk-margin-top="2">
+          <pdk-tag color="red">Failed to share</pdk-tag>
+        </div>
+        <div pdk-margin-top="2">
+          <a pdk-link [routerLink]="['/manage', hearing.id, 'enter-results']"
+            >Result individually</a
+          >
+        </div>
+        } }
       </td>
       }
     </tr>

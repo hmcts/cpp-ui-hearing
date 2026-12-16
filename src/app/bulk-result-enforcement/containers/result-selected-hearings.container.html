@@ -25,11 +25,13 @@
 
   <pdk-grid one-half>
     <result-information
-      [resultOptions]="resultOptions"
-      [selectedResult]="selectedResult"
-      (selectResult)="onSelectResult($event)"
+      [resultOptions]="resultOptions()"
+      [results]="results()"
+      [canContinue]="canContinue()"
+      (selectResult)="onSelectResult($event.id, $event.shortCode)"
+      (deleteResult)="onDeleteResult($event)"
       (addAnotherResult)="onAddAnotherResult()"
-      (continueClicked)="onContinue()"
+      (continueClicked)="onContinue($event)"
     >
     </result-information>
   </pdk-grid>

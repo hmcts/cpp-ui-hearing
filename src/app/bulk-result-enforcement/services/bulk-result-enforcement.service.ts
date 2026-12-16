@@ -4,7 +4,14 @@ import { CppHttp } from '@cpp/core';
 import { RotaBusinessType } from '@cpp/reference-data';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
-import { BulkResultEnforcementFilters, BulkResultEnforcementHearingsResponse } from '../model';
+import {
+  BatchSubmission,
+  BatchSubmitted,
+  BulkResultEnforcementFilters,
+  BulkResultEnforcementHearingsResponse,
+  BulkResultEnforcementResultDefinitionsResponse,
+  BulkResultingConfigResponse
+} from '../model';
 
 @Injectable({ providedIn: 'root' })
 export class BulkResultEnforcementService {
@@ -37,6 +44,20 @@ export class BulkResultEnforcementService {
     });
   }
 
+  getBulkResultEnforcemenrtResultDefinitions(
+    hearingDate: string
+  ): Observable<BulkResultEnforcementResultDefinitionsResponse> {
+    const params = new HttpParams()
+      .set('resultDefinitionGroup', 'bulkResulting')
+      .set('on', hearingDate);
+
+    return this.api.query<BulkResultEnforcementResultDefinitionsResponse>({
+      url: '/referencedata-query-api/query/api/rest/referencedata/result-definitions',
+      requestType: 'application/vnd.referencedata.query-result-definitions-for-bulk-resulting+json',
+      params
+    });
+  }
+
   getBusinessTypes(): Observable<RotaBusinessType[]> {
     const params = new HttpParams().set('jurisdiction', 'ALL').set('bulkResulting', 'true');
 
@@ -47,5 +68,20 @@ export class BulkResultEnforcementService {
         params
       })
       .pipe(map(res => res.rotaBusinessTypes));
+  }
+
+  getConfig(): Observable<BulkResultingConfigResponse> {
+    return this.api.query<BulkResultingConfigResponse>({
+      url: '/bulkresulting/config',
+      requestType: 'application/json'
+    });
+  }
+
+  submitBatch(body: BatchSubmission): Observable<BatchSubmitted> {
+    return this.api.command({
+      url: '/bulkresulting/batches',
+      requestType: 'application/json',
+      body
+    });
   }
 }

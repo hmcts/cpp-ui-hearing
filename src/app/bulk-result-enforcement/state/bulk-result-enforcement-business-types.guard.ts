@@ -1,29 +1,15 @@
 import { inject } from '@angular/core';
-import { ActivatedRouteSnapshot, CanActivateFn, Router } from '@angular/router';
+import { CanActivateFn } from '@angular/router';
 import { Observable, of } from 'rxjs';
-import { catchError, map, tap } from 'rxjs/operators';
+import { map } from 'rxjs/operators';
 import { BulkResultEnforcementStore } from './bulk-result-enforcement.store';
 
-export const bulkResultEnforcementBusinessTypesGuard: CanActivateFn = (
-  route: ActivatedRouteSnapshot
-): Observable<boolean> => {
-  const { referenceDataErrorRedirectTo } = route.data as { referenceDataErrorRedirectTo?: string };
+export const bulkResultEnforcementBusinessTypesGuard: CanActivateFn = (): Observable<boolean> => {
   const store = inject(BulkResultEnforcementStore);
-  const router = inject(Router);
 
   if (store.hasBusinessTypes()) {
     return of(true);
   }
 
-  return store.loadBusinessTypes().pipe(
-    map(() => true),
-    tap({
-      error: () => {
-        if (referenceDataErrorRedirectTo) {
-          router.navigateByUrl(referenceDataErrorRedirectTo);
-        }
-      }
-    }),
-    catchError(() => of(false))
-  );
+  return store.loadBusinessTypes().pipe(map(() => true));
 };

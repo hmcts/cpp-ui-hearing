@@ -1,0 +1,9 @@
+<pdk-grid container pdk-padding-top="6">
+  <pdk-grid full>
+    <results-submitted
+      [hearingsCount]="hearingsCount()"
+      [summaryMessage]="summaryMessage()"
+      (resultMoreCases)="onResultMoreCases()"
+    ></results-submitted>
+  </pdk-grid>
+</pdk-grid>

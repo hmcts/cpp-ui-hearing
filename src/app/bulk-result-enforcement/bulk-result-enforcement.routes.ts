@@ -1,6 +1,12 @@
 import { Routes } from '@angular/router';
 import { OrganisationUnitsGuard } from '@cpp/reference-data';
-import { BulkResultEnforcementStore, bulkResultEnforcementBusinessTypesGuard } from './state';
+import {
+  BulkResultEnforcementStore,
+  bulkResultEnforcementBusinessTypesGuard,
+  bulkResultEnforcementResultDefinitionsGuard,
+  bulkResultingConfigGuard,
+  resultSelectedHearingsGuard
+} from './state';
 import { ERROR_ROUTE_PATHS } from '@cpp/application';
 import { permissionsExist, RolePermission, UserPermissionsExistGuard } from '@cpp/users-groups';
 import { userPermissions } from '../config';
@@ -12,6 +18,16 @@ export const routes: Routes = [
   {
     path: '',
     providers: [BulkResultEnforcementStore],
+    canActivate: [
+      UserPermissionsExistGuard,
+      OrganisationUnitsGuard,
+      bulkResultEnforcementBusinessTypesGuard,
+      bulkResultingConfigGuard
+    ],
+    data: {
+      userPermissionsExistsPredicate: manageBulkResultEnforcementGuardHelper,
+      userPermissionsExistsErrorRedirectTo: `/${ERROR_ROUTE_PATHS.unauthorised}`
+    },
     children: [
       {
         path: '',
@@ -19,15 +35,8 @@ export const routes: Routes = [
           import('./containers/bulk-result-enforcement.container').then(
             c => c.BulkResultEnforcementContainer
           ),
-        canActivate: [
-          UserPermissionsExistGuard,
-          OrganisationUnitsGuard,
-          bulkResultEnforcementBusinessTypesGuard
-        ],
         data: {
-          title: 'Bulk Result Enforcement | Common Platform | GOV.UK',
-          userPermissionsExistsPredicate: manageBulkResultEnforcementGuardHelper,
-          userPermissionsExistsErrorRedirectTo: `/${ERROR_ROUTE_PATHS.unauthorised}`
+          title: 'Bulk Result Enforcement | Common Platform | GOV.UK'
         }
       },
       {
@@ -36,8 +45,40 @@ export const routes: Routes = [
           import('./containers/result-selected-hearings.container').then(
             c => c.ResultSelectedHearingsContainer
           ),
+        canActivate: [resultSelectedHearingsGuard, bulkResultEnforcementResultDefinitionsGuard],
         data: {
           title: 'Result Selected Hearings | Common Platform | GOV.UK'
+        }
+      },
+      {
+        path: 'check-result-selection',
+        loadComponent: () =>
+          import('./containers/check-bulk-result-selection.container').then(
+            c => c.CheckBulkResultSelectionContainer
+          ),
+        canActivate: [resultSelectedHearingsGuard],
+        data: {
+          title: 'Check Your Selection | Common Platform | GOV.UK'
+        }
+      },
+      {
+        path: 'apply-share-results-confirmation',
+        loadComponent: () =>
+          import('./containers/apply-share-results-confirmation.container').then(
+            c => c.ApplyShareResultsConfirmationContainer
+          ),
+        canActivate: [resultSelectedHearingsGuard],
+        data: {
+          title: 'Apply and Share Results | Common Platform | GOV.UK'
+        }
+      },
+      {
+        path: 'results-submitted',
+        loadComponent: () =>
+          import('./containers/results-submitted.container').then(c => c.ResultsSubmittedContainer),
+        canActivate: [resultSelectedHearingsGuard],
+        data: {
+          title: 'Results Submitted | Common Platform | GOV.UK'
         }
       }
     ]

@@ -1,7 +1,14 @@
 import { TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
-import { RotaBusinessType, RotaBusinessTypeCode } from '@cpp/reference-data';
-import { BulkResultEnforcementHearing, BulkResultEnforcementHearingGroup } from '../../model';
+import { of, throwError } from 'rxjs';
+import { OrganisationUnit, RotaBusinessType, RotaBusinessTypeCode } from '@cpp/reference-data';
+import { AttendanceTypeEnum } from '../../../core';
+import { NotepadParserService } from '../../../results/core/services/notepad-parser.service';
+import { ResolvedParsedResult } from '../../../results/results.interfaces';
+import {
+  BatchSubmitted,
+  BulkResultEnforcementHearing,
+  BulkResultEnforcementHearingGroup
+} from '../../model';
 import { BulkResultEnforcementService } from '../../services/bulk-result-enforcement.service';
 import { BulkResultEnforcementStore } from '../bulk-result-enforcement.store';
 
@@ -32,6 +39,9 @@ function toGroups(hearings: BulkResultEnforcementHearing[]): BulkResultEnforceme
         hearingType: hearing.hearingType,
         businessType: hearing.businessType,
         defendantName: hearing.defendantName,
+        firstName: hearing.firstName,
+        lastName: hearing.lastName,
+        organisationName: hearing.organisationName,
         dateOfBirth: hearing.dateOfBirth,
         accountNumber: hearing.accountNumber,
         urn: hearing.urn,
@@ -46,7 +56,10 @@ describe('BulkResultEnforcementStore', () => {
   type TestStore = InstanceType<typeof BulkResultEnforcementStore>;
   let store: TestStore;
   let bulkResultEnforcementService: jest.Mocked<
-    Pick<BulkResultEnforcementService, 'getHearings' | 'getBusinessTypes'>
+    Pick<
+      BulkResultEnforcementService,
+      'getHearings' | 'getBusinessTypes' | 'getConfig' | 'submitBatch'
+    >
   >;
 
   const hearing = {
@@ -58,15 +71,21 @@ describe('BulkResultEnforcementStore', () => {
     businessType: 'ENF'
   } as BulkResultEnforcementHearing;
 
+  let fetchParsedResultDefinition: jest.Mock;
+
   beforeEach(() => {
     bulkResultEnforcementService = {
       getHearings: jest.fn(),
-      getBusinessTypes: jest.fn()
+      getBusinessTypes: jest.fn(),
+      getConfig: jest.fn().mockReturnValue(of({ maxBatchSize: 100 })),
+      submitBatch: jest.fn()
     };
+    fetchParsedResultDefinition = jest.fn();
 
     TestBed.configureTestingModule({
       providers: [
         { provide: BulkResultEnforcementService, useValue: bulkResultEnforcementService },
+        { provide: NotepadParserService, useValue: { fetchParsedResultDefinition } },
         BulkResultEnforcementStore
       ],
       teardown: { destroyAfterEach: false }
@@ -82,7 +101,7 @@ describe('BulkResultEnforcementStore', () => {
 
   it('should group hearings into sections for the view model', () => {
     bulkResultEnforcementService.getHearings.mockReturnValue(
-      of({ groups: toGroups([hearing]), totalPages: 1, totalMatched: 237 })
+      of({ groups: toGroups([hearing]), totalPages: 1, totalMatched: 237, inFlightCount: 0 })
     );
 
     store.search({ filterOptions: {} });
@@ -91,15 +110,43 @@ describe('BulkResultEnforcementStore', () => {
     expect(vm.totalNumber).toBe(1);
     expect(vm.totalMatched).toBe(237);
     expect(vm.hasSearched).toBe(true);
+    expect(vm.inFlightCount).toBe(0);
     expect(vm.sections).toEqual([
       {
         key: '2024-08-13|room-1',
         hearingDate: '2024-08-13',
         courtRoomName: 'Courtroom 1',
         judiciary: undefined,
+        failedToShare: false,
         hearings: [{ ...hearing, businessType: 'ENF' }]
       }
     ]);
+  });
+
+  it('should use the backend-provided displayedCount for totalNumber when present', () => {
+    bulkResultEnforcementService.getHearings.mockReturnValue(
+      of({
+        groups: toGroups([hearing]),
+        totalPages: 1,
+        totalMatched: 237,
+        displayedCount: 100,
+        inFlightCount: 0
+      })
+    );
+
+    store.search({ filterOptions: {} });
+
+    expect(store.vm().totalNumber).toBe(100);
+  });
+
+  it('should report the number of cases currently being shared in the view model', () => {
+    bulkResultEnforcementService.getHearings.mockReturnValue(
+      of({ groups: toGroups([hearing]), totalPages: 1, totalMatched: 1, inFlightCount: 3 })
+    );
+
+    store.search({ filterOptions: {} });
+
+    expect(store.vm().inFlightCount).toBe(3);
   });
 
   it('should show the business type description, not the code, in the view model sections once business types are loaded', () => {
@@ -107,7 +154,7 @@ describe('BulkResultEnforcementStore', () => {
       of([buildBusinessType('ENF', 'Enforcement', 1)])
     );
     bulkResultEnforcementService.getHearings.mockReturnValue(
-      of({ groups: toGroups([hearing]), totalPages: 1, totalMatched: 1 })
+      of({ groups: toGroups([hearing]), totalPages: 1, totalMatched: 1, inFlightCount: 0 })
     );
 
     store.loadBusinessTypes().subscribe();
@@ -121,15 +168,93 @@ describe('BulkResultEnforcementStore', () => {
       of([buildBusinessType('ENF', 'Enforcement', 1)])
     );
     bulkResultEnforcementService.getHearings.mockReturnValue(
-      of({ groups: toGroups([hearing]), totalPages: 1, totalMatched: 1 })
+      of({ groups: toGroups([hearing]), totalPages: 1, totalMatched: 1, inFlightCount: 0 })
     );
 
     store.loadBusinessTypes().subscribe();
     store.search({ filterOptions: {} });
-    store.setHearingsSelection(['1'], true);
+    store.setHearingsSelection(['1'], true, 100);
 
     expect(store.selectedHearingsWithBusinessTypeDescription()).toEqual([
       { ...hearing, businessType: 'Enforcement' }
     ]);
+  });
+
+  describe('submitBatch', () => {
+    function buildResolvedResult(shortCode: string, label: string): ResolvedParsedResult {
+      return {
+        orderedDate: '2026-12-14',
+        originalText: shortCode,
+        resultDefinitionId: `id-${shortCode}`,
+        label,
+        shortCode,
+        resultLevel: 'C',
+        excludedFromResults: false,
+        promptChoices: [],
+        conditionalMandatory: false,
+        unresolvedParts: [],
+        resolvedResultPrompts: []
+      };
+    }
+
+    beforeEach(() => {
+      bulkResultEnforcementService.getHearings.mockReturnValue(
+        of({ groups: toGroups([hearing]), totalPages: 1, totalMatched: 1, inFlightCount: 0 })
+      );
+      store.search({
+        filterOptions: {
+          courtCentre: { id: 'court-centre-1' } as OrganisationUnit,
+          hearingDate: '2024-08-13'
+        }
+      });
+      store.setHearingsSelection(['1'], true, 100);
+
+      fetchParsedResultDefinition.mockReturnValue(of(buildResolvedResult('TEXT', 'Text')));
+      const id = store.selectedResults()[0].id;
+      store.selectResult(id, 'TEXT', '2024-08-13');
+      store.setAttendanceType(AttendanceTypeEnum.IN_PERSON);
+    });
+
+    it('should build the payload from the current selection, hearings and attendance type, and submit it', () => {
+      bulkResultEnforcementService.submitBatch.mockReturnValue(
+        of<BatchSubmitted>({ bulkId: 'bulk-1', takenCount: 1, notTakenHearingIds: [] })
+      );
+
+      store.submitBatch();
+
+      const submittedBody = bulkResultEnforcementService.submitBatch.mock.calls[0][0];
+      expect(submittedBody.courtCentreId).toBe('court-centre-1');
+      expect(submittedBody.hearingDate).toBe('2024-08-13');
+      expect(submittedBody.hearingIds).toEqual(['1']);
+      expect(submittedBody.attendanceType).toBe(AttendanceTypeEnum.IN_PERSON);
+      expect(submittedBody.template).toEqual([
+        expect.objectContaining({ shortCode: 'TEXT', resultLabel: 'Text' })
+      ]);
+    });
+
+    it('should record the response as the last submission once it succeeds', () => {
+      const response: BatchSubmitted = { bulkId: 'bulk-1', takenCount: 1, notTakenHearingIds: [] };
+      bulkResultEnforcementService.submitBatch.mockReturnValue(of(response));
+
+      store.submitBatch();
+
+      expect(store.lastSubmission()).toEqual(response);
+      expect(store.submitting()).toBe(false);
+      expect(store.submitError()).toBeNull();
+    });
+
+    it('should record a mapped error message when the submission fails, without touching lastSubmission', () => {
+      bulkResultEnforcementService.submitBatch.mockReturnValue(
+        throwError(() => ({ error: { code: 'BATCH_SIZE_EXCEEDED' } }))
+      );
+
+      store.submitBatch();
+
+      expect(store.submitError()).toBe(
+        'Too many cases selected. Reduce your selection and try again.'
+      );
+      expect(store.submitting()).toBe(false);
+      expect(store.lastSubmission()).toBeNull();
+    });
   });
 });

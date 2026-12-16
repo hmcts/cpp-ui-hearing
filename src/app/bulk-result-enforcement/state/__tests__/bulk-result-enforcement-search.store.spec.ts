@@ -4,14 +4,15 @@ import { of, throwError } from 'rxjs';
 import {
   BulkResultEnforcementHearing,
   BulkResultEnforcementHearingGroup,
-  BulkResultEnforcementHearingsResponse,
-  MAX_BULK_RESULT_ENFORCEMENT_SELECTION
+  BulkResultEnforcementHearingsResponse
 } from '../../model';
 import { BulkResultEnforcementService } from '../../services/bulk-result-enforcement.service';
 import {
   initialBulkResultEnforcementSearchState,
   withBulkResultEnforcementSearch
 } from '../bulk-result-enforcement-search.store';
+
+const maxSelection = 100;
 
 function toGroups(hearings: BulkResultEnforcementHearing[]): BulkResultEnforcementHearingGroup[] {
   return hearings.map(hearing => ({
@@ -25,6 +26,9 @@ function toGroups(hearings: BulkResultEnforcementHearing[]): BulkResultEnforceme
         hearingType: hearing.hearingType,
         businessType: hearing.businessType,
         defendantName: hearing.defendantName,
+        firstName: hearing.firstName,
+        lastName: hearing.lastName,
+        organisationName: hearing.organisationName,
         dateOfBirth: hearing.dateOfBirth,
         accountNumber: hearing.accountNumber,
         urn: hearing.urn,
@@ -71,7 +75,7 @@ describe('withBulkResultEnforcementSearch', () => {
 
     it('should not select any hearings on search success', () => {
       bulkResultEnforcementService.getHearings.mockReturnValue(
-        of({ groups: toGroups([hearing]), totalPages: 0, totalMatched: 0 })
+        of({ groups: toGroups([hearing]), totalPages: 0, totalMatched: 0, inFlightCount: 0 })
       );
 
       store.search({ filterOptions: {} });
@@ -83,16 +87,17 @@ describe('withBulkResultEnforcementSearch', () => {
 
     it('should retain the current selection when a search success is for a page change', () => {
       bulkResultEnforcementService.getHearings.mockReturnValueOnce(
-        of({ groups: toGroups([hearing]), totalPages: 0, totalMatched: 0 })
+        of({ groups: toGroups([hearing]), totalPages: 0, totalMatched: 0, inFlightCount: 0 })
       );
       store.search({ filterOptions: {} });
-      store.setHearingsSelection(['1'], true);
+      store.setHearingsSelection(['1'], true, maxSelection);
 
       bulkResultEnforcementService.getHearings.mockReturnValueOnce(
         of({
           groups: toGroups([{ id: '2', caseId: '' } as BulkResultEnforcementHearing]),
           totalPages: 0,
-          totalMatched: 0
+          totalMatched: 0,
+          inFlightCount: 0
         })
       );
       store.search({ filterOptions: {}, resetSelection: false });
@@ -103,20 +108,21 @@ describe('withBulkResultEnforcementSearch', () => {
 
     it('should keep selected hearings from earlier pages available after navigating to another page', () => {
       bulkResultEnforcementService.getHearings.mockReturnValueOnce(
-        of({ groups: toGroups([hearing]), totalPages: 0, totalMatched: 0 })
+        of({ groups: toGroups([hearing]), totalPages: 0, totalMatched: 0, inFlightCount: 0 })
       );
       store.search({ filterOptions: {} });
-      store.setHearingsSelection(['1'], true);
+      store.setHearingsSelection(['1'], true, maxSelection);
 
       bulkResultEnforcementService.getHearings.mockReturnValueOnce(
         of({
           groups: toGroups([{ id: '2', caseId: '' } as BulkResultEnforcementHearing]),
           totalPages: 0,
-          totalMatched: 0
+          totalMatched: 0,
+          inFlightCount: 0
         })
       );
       store.search({ filterOptions: {}, resetSelection: false });
-      store.setHearingsSelection(['2'], true);
+      store.setHearingsSelection(['2'], true, maxSelection);
 
       expect(store.selectedHearingIds()).toEqual(['1', '2']);
       expect(store.hearingsById()['1']).toEqual(hearing);
@@ -125,7 +131,7 @@ describe('withBulkResultEnforcementSearch', () => {
 
     it('should discard the cached hearings when the selection is reset for a new search', () => {
       bulkResultEnforcementService.getHearings.mockReturnValueOnce(
-        of({ groups: toGroups([hearing]), totalPages: 0, totalMatched: 0 })
+        of({ groups: toGroups([hearing]), totalPages: 0, totalMatched: 0, inFlightCount: 0 })
       );
       store.search({ filterOptions: {} });
 
@@ -133,7 +139,8 @@ describe('withBulkResultEnforcementSearch', () => {
         of({
           groups: toGroups([{ id: '2', caseId: '' } as BulkResultEnforcementHearing]),
           totalPages: 0,
-          totalMatched: 0
+          totalMatched: 0,
+          inFlightCount: 0
         })
       );
       store.search({ filterOptions: {}, resetSelection: true });
@@ -143,7 +150,7 @@ describe('withBulkResultEnforcementSearch', () => {
 
     it('should store the totalMatched count returned by the search', () => {
       bulkResultEnforcementService.getHearings.mockReturnValue(
-        of({ groups: toGroups([hearing]), totalPages: 0, totalMatched: 237 })
+        of({ groups: toGroups([hearing]), totalPages: 0, totalMatched: 237, inFlightCount: 0 })
       );
 
       store.search({ filterOptions: {} });
@@ -164,9 +171,35 @@ describe('withBulkResultEnforcementSearch', () => {
       expect(store.totalMatched()).toBe(0);
     });
 
+    it('should store the displayedCount returned by the search', () => {
+      bulkResultEnforcementService.getHearings.mockReturnValue(
+        of({
+          groups: toGroups([hearing]),
+          totalPages: 0,
+          totalMatched: 237,
+          displayedCount: 100,
+          inFlightCount: 0
+        })
+      );
+
+      store.search({ filterOptions: {} });
+
+      expect(store.displayedCount()).toBe(100);
+    });
+
+    it('should default displayedCount to the number of hearings returned when not provided', () => {
+      bulkResultEnforcementService.getHearings.mockReturnValue(
+        of({ groups: toGroups([hearing]), totalPages: 0, totalMatched: 1, inFlightCount: 0 })
+      );
+
+      store.search({ filterOptions: {} });
+
+      expect(store.displayedCount()).toBe(1);
+    });
+
     it('should mark hasSearched even when the search returns no hearings', () => {
       bulkResultEnforcementService.getHearings.mockReturnValue(
-        of({ groups: [], totalPages: 0, totalMatched: 0 })
+        of({ groups: [], totalPages: 0, totalMatched: 0, inFlightCount: 0 })
       );
 
       store.search({ filterOptions: {} });
@@ -188,7 +221,7 @@ describe('withBulkResultEnforcementSearch', () => {
 
     it('should update the filterOptions as soon as a search is triggered', () => {
       bulkResultEnforcementService.getHearings.mockReturnValue(
-        of({ groups: [], totalPages: 0, totalMatched: 0 })
+        of({ groups: [], totalPages: 0, totalMatched: 0, inFlightCount: 0 })
       );
 
       store.search({ filterOptions: { courtSession: 'AM' } });
@@ -199,41 +232,42 @@ describe('withBulkResultEnforcementSearch', () => {
 
   describe('setHearingsSelection', () => {
     it('should toggle a hearing into the selection', () => {
-      store.setHearingsSelection(['1'], true);
+      store.setHearingsSelection(['1'], true, maxSelection);
       expect(store.selectedHearingIds()).toEqual(['1']);
     });
 
     it('should toggle a hearing out of the selection', () => {
-      store.setHearingsSelection(['1'], true);
-      store.setHearingsSelection(['1'], false);
+      store.setHearingsSelection(['1'], true, maxSelection);
+      store.setHearingsSelection(['1'], false, maxSelection);
       expect(store.selectedHearingIds()).toEqual([]);
     });
 
     it('should not select more than the maximum allowed number of hearings', () => {
-      const hearingIds = Array.from(
-        { length: MAX_BULK_RESULT_ENFORCEMENT_SELECTION + 10 },
-        (_, i) => `${i}`
-      );
+      const hearingIds = Array.from({ length: maxSelection + 10 }, (_, i) => `${i}`);
 
-      store.setHearingsSelection(hearingIds, true);
+      store.setHearingsSelection(hearingIds, true, maxSelection);
 
-      expect(store.selectedHearingIds()).toHaveLength(MAX_BULK_RESULT_ENFORCEMENT_SELECTION);
-      expect(store.selectedHearingIds()).toEqual(
-        hearingIds.slice(0, MAX_BULK_RESULT_ENFORCEMENT_SELECTION)
-      );
+      expect(store.selectedHearingIds()).toHaveLength(maxSelection);
+      expect(store.selectedHearingIds()).toEqual(hearingIds.slice(0, maxSelection));
     });
 
     it('should still allow deselecting hearings once the maximum has been reached', () => {
-      const hearingIds = Array.from(
-        { length: MAX_BULK_RESULT_ENFORCEMENT_SELECTION },
-        (_, i) => `${i}`
-      );
-      store.setHearingsSelection(hearingIds, true);
+      const hearingIds = Array.from({ length: maxSelection }, (_, i) => `${i}`);
+      store.setHearingsSelection(hearingIds, true, maxSelection);
 
-      store.setHearingsSelection(['0'], false);
+      store.setHearingsSelection(['0'], false, maxSelection);
 
-      expect(store.selectedHearingIds()).toHaveLength(MAX_BULK_RESULT_ENFORCEMENT_SELECTION - 1);
+      expect(store.selectedHearingIds()).toHaveLength(maxSelection - 1);
       expect(store.selectedHearingIds()).not.toContain('0');
+    });
+
+    it('should cap the selection at whatever maxSelection value the caller supplies', () => {
+      const hearingIds = Array.from({ length: 10 }, (_, i) => `${i}`);
+
+      store.setHearingsSelection(hearingIds, true, 5);
+
+      expect(store.selectedHearingIds()).toHaveLength(5);
+      expect(store.selectedHearingIds()).toEqual(hearingIds.slice(0, 5));
     });
   });
 
@@ -242,16 +276,21 @@ describe('withBulkResultEnforcementSearch', () => {
       const otherPageHearing = { id: '2', caseId: '' } as BulkResultEnforcementHearing;
 
       bulkResultEnforcementService.getHearings.mockReturnValueOnce(
-        of({ groups: toGroups([hearing]), totalPages: 0, totalMatched: 0 })
+        of({ groups: toGroups([hearing]), totalPages: 0, totalMatched: 0, inFlightCount: 0 })
       );
       store.search({ filterOptions: {} });
-      store.setHearingsSelection(['1'], true);
+      store.setHearingsSelection(['1'], true, maxSelection);
 
       bulkResultEnforcementService.getHearings.mockReturnValueOnce(
-        of({ groups: toGroups([otherPageHearing]), totalPages: 0, totalMatched: 0 })
+        of({
+          groups: toGroups([otherPageHearing]),
+          totalPages: 0,
+          totalMatched: 0,
+          inFlightCount: 0
+        })
       );
       store.search({ filterOptions: {}, resetSelection: false });
-      store.setHearingsSelection(['2'], true);
+      store.setHearingsSelection(['2'], true, maxSelection);
 
       expect(store.selectedHearings()).toEqual([hearing, otherPageHearing]);
     });
@@ -264,11 +303,11 @@ describe('withBulkResultEnforcementSearch', () => {
 
     it('should be true once every hearing on the page is selected', () => {
       bulkResultEnforcementService.getHearings.mockReturnValue(
-        of({ groups: toGroups([hearing]), totalPages: 0, totalMatched: 0 })
+        of({ groups: toGroups([hearing]), totalPages: 0, totalMatched: 0, inFlightCount: 0 })
       );
       store.search({ filterOptions: {} });
 
-      store.setHearingsSelection(['1'], true);
+      store.setHearingsSelection(['1'], true, maxSelection);
 
       expect(store.allHearingsSelected()).toBe(true);
     });

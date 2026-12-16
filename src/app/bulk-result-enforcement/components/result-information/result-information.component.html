@@ -1,25 +1,97 @@
 <h2 pdk-typography="heading-medium" pdk-margin-top="6">Result information</h2>
 
-<pdk-form-field
-  label="Select result"
-  labelType="small"
-  hintText="Start typing to view results you can apply"
->
-  <pdk-select
-    [ngModel]="selectedResult()"
-    [ngModelOptions]="{ standalone: true }"
-    [options]="resultOptions()"
-    placeholder="Select results"
-    justified
-    (ngModelChange)="onSelectResult($event)"
-  >
-  </pdk-select>
-</pdk-form-field>
+<ng-template #nhmcLink>
+  <p pdk-margin-top="2" pdk-margin-bottom="0">
+    <a pdk-link href="#" data-test-id="nhmcFindAvailableHearing" (click)="$event.preventDefault()"
+      >Find an available hearing</a
+    >
+  </p>
+</ng-template>
 
-<button pdk-button="secondary" pdk-margin-top="4" (click)="onAddAnotherResult()">
+@for (result of results(); track result.id) {
+<pdk-grid container pdk-margin-top="4">
+  <pdk-grid three-quarters>
+    <pdk-form-field label="Result selected hearings" labelType="small">
+      <pdk-select
+        [ngModel]="result.shortCode"
+        [ngModelOptions]="{ standalone: true }"
+        [options]="resultOptions()"
+        placeholder="Select results"
+        justified
+        (ngModelChange)="onSelectResult(result.id, $event)"
+      >
+      </pdk-select>
+    </pdk-form-field>
+  </pdk-grid>
+
+  <pdk-grid one-quarter pdk-padding-top="6">
+    <button
+      pdk-button="secondary"
+      type="button"
+      data-test-id="deleteResult"
+      (click)="onDeleteResult(result.id)"
+    >
+      Delete result
+    </button>
+  </pdk-grid>
+</pdk-grid>
+
+@if (result.resolvedResult) { @if (result.resolvedResultLabel; as resolvedResultLabel) { @if
+(result.shortCode?.toUpperCase() === 'NHMC') {
+<h3 pdk-typography="heading-small" pdk-margin-top="4" data-test-id="nhmcResultLabel">
+  {{ resolvedResultLabel }}
+</h3>
+<ng-container *ngTemplateOutlet="nhmcLink"></ng-container>
+} @else {
+<cpp-result-prompts-form
+  [promptChoices]="result.promptChoices"
+  [resultPrompts]="result.resultPrompts"
+  [includeSaveDraftResult]="false"
+  (formSubmit)="onFormSubmit(result.id, [], $event)"
+  (formValidityChange)="onParentFormValidityChange(result.id, $event)"
+>
+</cpp-result-prompts-form>
+} } @else {
+<p pdk-margin-top="4" data-test-id="unresolvedResult">
+  No matching result definition found for "{{ result.shortCode }}"
+</p>
+} } @if (result.resolveResultError; as resolveResultError) {
+<p pdk-margin-top="4" data-test-id="resolveResultError">{{ resolveResultError }}</p>
+} @if (showChildrenFor(result.id)) { @for (child of result.children; track child.path.join('>')) {
+<h3 pdk-typography="heading-small" pdk-margin-top="4" data-test-id="childResultLabel">
+  {{ child.label }}
+</h3>
+@if (child.resolvedResult) { @if (child.resolvedResultLabel) { @if (child.shortCode.toUpperCase()
+=== 'NHMC') {
+<ng-container *ngTemplateOutlet="nhmcLink"></ng-container>
+} @else {
+<cpp-result-prompts-form
+  [promptChoices]="child.promptChoices"
+  [resultPrompts]="child.resultPrompts"
+  [includeSaveDraftResult]="false"
+  (formSubmit)="onFormSubmit(result.id, child.path, $event)"
+>
+</cpp-result-prompts-form>
+} } @else {
+<p pdk-margin-top="4" data-test-id="unresolvedResult">
+  No matching result definition found for "{{ child.shortCode }}"
+</p>
+} } @if (child.resolveResultError; as resolveResultError) {
+<p pdk-margin-top="4" data-test-id="resolveResultError">{{ resolveResultError }}</p>
+} } } }
+
+<button pdk-button="secondary" pdk-margin-top="6" (click)="onAddAnotherResult()">
   Add another result
 </button>
 
 <div pdk-margin-top="4">
-  <button pdk-button type="button" (click)="onContinue()">Continue</button>
+  <button
+    pdk-button
+    type="button"
+    data-test-id="continue"
+    [disabled]="!canContinue()"
+    (click)="onContinue()"
+  >
+    Continue
+  </button>
 </div>

@@ -20,7 +20,7 @@ import {
 } from '../../../core/helpers';
 import { ReusableInfoService } from '../../../core/services/reusable-info.service';
 import { DraftResultPrompt, OneOfPromptChoice } from '../../../results.interfaces';
-import { DraftResultLineComponent } from '../../draft-result-line/draft-result-line.component';
+import { DRAFT_RESULT_LINE_CONTEXT } from '../../draft-result-line/draft-result-line-context.token';
 
 import { ResultPromptsFormControlComponent } from '../result-prompts-form-control.component';
 import { ResultPromptsFormLabelPipe } from '../result-prompts-form-label.pipe';
@@ -80,10 +80,15 @@ export class OneOfPromptChoiceComponent implements OnChanges {
   selectedChildIndex: number | null;
   selectedChildIndexChange$ = new Subject<number>();
   private readonly destroyRef = inject(DestroyRef);
+  // Only present when this prompt choice is rendered within the main
+  // enter-results flow (i.e. under a <cpp-draft-result-line> ancestor). Other
+  // consumers of <cpp-result-prompts-form>, such as bulk-result-enforcement,
+  // render prompt choices with no hearing/case context to resolve ROI values
+  // against, so this is optional rather than a hard dependency.
+  private readonly draftResultLineContext = inject(DRAFT_RESULT_LINE_CONTEXT, { optional: true });
 
   constructor(
     changeDetectorRef: ChangeDetectorRef,
-    { resultLine }: DraftResultLineComponent,
     reusableInfoService: ReusableInfoService,
     route: ActivatedRoute
   ) {
@@ -101,7 +106,9 @@ export class OneOfPromptChoiceComponent implements OnChanges {
       .pipe(
         map(index => this.promptChoice.children[index]),
         switchMap(child => {
-          if (!isBooleanPromptChoice(child)) {
+          if (!isBooleanPromptChoice(child) && this.draftResultLineContext) {
+            const { resultLine } = this.draftResultLineContext;
+
             return reusableInfoService
               .getValueForPromptChoice(child, {
                 ...getForeignKeysForTarget(resultLine),

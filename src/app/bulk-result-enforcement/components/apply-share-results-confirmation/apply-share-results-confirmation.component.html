@@ -1,0 +1,22 @@
+<h1 pdk-typography="heading-xlarge">
+  Do you want to apply and share results to the selected cases?
+</h1>
+
+<p pdk-typography="body">
+  <strong>This will apply and share the results for all the selected cases.</strong>
+</p>
+
+<p pdk-typography="body">Future amendments will have to be done by accessing individual case(s).</p>
+
+<pdk-button-group pdk-margin-top="6">
+  <button
+    pdk-button
+    type="button"
+    data-test-id="continueAndShareResults"
+    [disabled]="disabled()"
+    (click)="onContinueAndShareResults()"
+  >
+    Continue and share results
+  </button>
+  <a pdk-back-link href="javascript:void(0)" (click)="onBack()" data-test-id="backLink">Back</a>
+</pdk-button-group>

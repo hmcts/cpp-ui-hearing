@@ -13,6 +13,7 @@ import {
   ValidationError
 } from '@cpp/pdk';
 import { OrganisationUnit, OrganisationUnitAutosuggestComponent } from '@cpp/reference-data';
+import { getCPPDate } from '../../../core';
 import { BulkResultEnforcementFilters } from '../../model';
 
 @Component({
@@ -35,6 +36,8 @@ import { BulkResultEnforcementFilters } from '../../model';
 export class BulkResultEnforcementFiltersComponent implements OnInit {
   readonly initialValues = input.required<BulkResultEnforcementFilters>();
   readonly businessTypeOptions = input<SelectOption<string>[]>([]);
+
+  readonly today = getCPPDate().getCurrentDate();
 
   readonly submitForm = output<BulkResultEnforcementFilters>();
   readonly errors = output<ValidationError[] | null>();
