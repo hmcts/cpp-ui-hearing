@@ -3,6 +3,8 @@ import { HearingDetail } from '../../../core/model/hearing-detail';
 import { Offence } from '../../../core/model/offence';
 import { CourtApplication } from '../../../core/model/court-application';
 import { ProsecutionCaseDetails } from '../../../core/model/shared/prosecution-case-details';
+import { Defendant } from '../../../core/model/defendant';
+import { BailStatus } from '../../../core/model/bail-status';
 import { DraftResult, DraftResultPromptValue, OffenceLike } from '../../results.interfaces';
 import {
   ResultsValidation,
@@ -161,6 +163,18 @@ const buildApplicationOffences = (
   }, []);
 };
 
+const getDefendantBailStatusCode = (d: Defendant): string | undefined => {
+  // Usage of BailStatus as an object and an array is incorrect. Created a tech ticket to address this issue.
+  // CRA-441
+  const rawBailStatus: BailStatus | BailStatus[] | undefined = d.personDefendant?.bailStatus;
+  const bailStatuses = Array.isArray(rawBailStatus)
+    ? rawBailStatus
+    : rawBailStatus
+    ? [rawBailStatus]
+    : [];
+  return bailStatuses[0]?.code;
+};
+
 const buildCaseOffences = (
   prosecutionCases: ProsecutionCaseDetails[]
 ): OffenceWithCaseAndDefendant[] => {
@@ -172,12 +186,26 @@ const buildCaseOffences = (
     }
     return acc.concat(
       (kase.defendants || [])
-        .reduce<{ offence: Offence; defendantId: string }[]>(
-          (offAcc, d) =>
-            offAcc.concat((d.offences || []).map(offence => ({ offence, defendantId: d.id }))),
+        .reduce<{ offence: Offence; defendantId: string; defendantBailStatus?: string }[]>(
+          (offAcc, d) => {
+            const defendantBailStatus = getDefendantBailStatusCode(d);
+            return offAcc.concat(
+              (d.offences || []).map(offence => ({
+                offence,
+                defendantId: d.id,
+                defendantBailStatus
+              }))
+            );
+          },
           []
         )
-        .map(({ offence, defendantId }) => ({ offence, caseUrn, defendantId, isCivil }))
+        .map(({ offence, defendantId, defendantBailStatus }) => ({
+          offence,
+          caseUrn,
+          defendantId,
+          isCivil,
+          defendantBailStatus
+        }))
     );
   }, []);
 };
@@ -196,7 +224,7 @@ const buildOffences = (hearing: HearingDetail): ResultsValidationOffence[] => {
       uniqueOffences.add(offence.id);
       return true;
     })
-    .map(({ offence, caseUrn, defendantId, isCivil }) => {
+    .map(({ offence, caseUrn, defendantId, isCivil, defendantBailStatus }) => {
       let isConvicted = !!offence.convictionDate;
       if (isConvicted && offence?.verdict?.isDeleted) {
         isConvicted = false;
@@ -216,6 +244,8 @@ const buildOffences = (hearing: HearingDetail): ResultsValidationOffence[] => {
 
       if (offence?.bailStatus) {
         result.bailStatus = offence.bailStatus.code;
+      } else if (defendantBailStatus) {
+        result.bailStatus = defendantBailStatus;
       }
 
       return result;
