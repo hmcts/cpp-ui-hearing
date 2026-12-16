@@ -282,7 +282,7 @@ describe('BulkResultEnforcementContainer', () => {
     expect(component.store.resolvedResultEntries()[0].shortCode).toBe('TEXT');
   }));
 
-  it('should navigate to result-selected-hearings', waitForAsync(() => {
+  it('should navigate to result-selected-hearings route', waitForAsync(() => {
     setup();
 
     component.onResultSelectedCases();
