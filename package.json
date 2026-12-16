@@ -103,6 +103,8 @@
     "@types/node": "^12.11.1",
     "@typescript-eslint/eslint-plugin": "^8.46.2",
     "@typescript-eslint/parser": "^8.46.2",
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1",
     "eslint": "^9.39.1",
     "eslint-formatter-checkstyle": "^8.40.0",
     "husky": "^4.3.8",
@@ -120,6 +122,7 @@
     "sonar-scanner": "^3.0.3",
     "timezone-mock": "^1.0.8",
     "typescript": "~5.8.3",
+    "yaml": "^1.10.2",
     "yargs": "^14.2.0"
   }
 }
