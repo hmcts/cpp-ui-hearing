@@ -3,7 +3,12 @@ import { HearingDetail } from '../../../../core/model/hearing-detail';
 import { HearingPersonDetails } from '../../../../core/model/hearing-person-details';
 import { Offence } from '../../../../core/model/offence';
 import { ProsecutionCaseDetails } from '../../../../core/model/shared/prosecution-case-details';
-import { DraftResult, ResolvedDraftResultLine } from '../../../results.interfaces';
+import {
+  DraftResult,
+  DraftResultRelation,
+  ExtendedResolvedDraftResultLine,
+  ResolvedDraftResultLine
+} from '../../../results.interfaces';
 import {
   ResultsLineValidation,
   ValidationIssueSeverityEnum
@@ -1158,6 +1163,45 @@ describe('buildResultsValidationRequest', () => {
           expect.objectContaining({ hasActiveElectronicMonitoring: false })
         );
       });
+
+      it('should set hasActiveElectronicMonitoring per offence when only some offences are EM offences', () => {
+        const hearing = createMinimalHearing({
+          prosecutionCases: [
+            {
+              id: 'prosecutionCaseId1',
+              prosecutionCaseIdentifier: { caseURN: 'caseURN1' },
+              defendants: [
+                createDefendant({
+                  offences: ['offenceId1', 'offenceId2'].map(
+                    (id, index) =>
+                      ({
+                        id,
+                        offenceCode: 'TH68023',
+                        offenceTitle: 'Robbery',
+                        orderIndex: index + 1
+                      } as Partial<Offence> as Offence)
+                  )
+                })
+              ]
+            } as ProsecutionCaseDetails
+          ]
+        });
+
+        const request = buildResultsValidationRequest(
+          createDraftResult({}),
+          hearing,
+          [],
+          [{ id: 'offenceId2' } as Offence]
+        );
+
+        expect(request.offences).toEqual([
+          expect.objectContaining({
+            offenceId: 'offenceId1',
+            hasActiveElectronicMonitoring: false
+          }),
+          expect.objectContaining({ offenceId: 'offenceId2', hasActiveElectronicMonitoring: true })
+        ]);
+      });
     });
 
     describe('bailStatus field', () => {
@@ -1227,73 +1271,318 @@ describe('buildResultsValidationRequest', () => {
         expect(request.offences[0]).toEqual(expect.objectContaining({ bailStatus: undefined }));
       });
     });
+  });
 
-    describe('hasActiveElectronicMonitoring field', () => {
-      const buildHearingWithOffences = (offenceIds: string[]) =>
-        createMinimalHearing({
-          prosecutionCases: [
-            {
-              id: 'prosecutionCaseId1',
-              prosecutionCaseIdentifier: { caseURN: 'caseURN1' },
-              defendants: [
-                createDefendant({
-                  offences: offenceIds.map(
-                    (id, index) =>
-                      ({
-                        id,
-                        offenceCode: 'TH68023',
-                        offenceTitle: 'Robbery',
-                        orderIndex: index + 1
-                      } as Partial<Offence> as Offence)
-                  )
-                })
-              ]
-            } as any
+  // Jira CRA-38 v3 — "Example combinations that must all pass" (results validator DR-EMON-017; see its
+  // contracts/caller-contract.md). Three EM-flagged offences per row. "= Yes" means the Yes/No question
+  // has its "Yes" follow-on result (NORDR under ELMONDET, NORDRC under EMREQ); RC / COEW are the parents
+  // of the question and their other results, all linked via draftResult.relations.
+  // Each question line must reach the validator with the answer prompt, e.g. EMREQ = Yes; without
+  // it the validator raises a false error on every continued offence.
+  describe('CRA-38 v3 example combinations (DR-EMON-017)', () => {
+    const OFFENCE_IDS = ['offence1', 'offence2', 'offence3'];
+    const QUESTION_CODES = ['ELMONDET', 'EMREQ'];
+
+    /** One offence's lines and relations; lines[0] is the top-level result of the cell. */
+    interface OffenceCell {
+      lines: ResolvedDraftResultLine[];
+      relations: DraftResultRelation[];
+    }
+
+    const hearing = createMinimalHearing({
+      prosecutionCases: [
+        {
+          id: 'prosecutionCaseId1',
+          prosecutionCaseIdentifier: { caseURN: 'caseURN1' },
+          defendants: [
+            createDefendant({
+              offences: OFFENCE_IDS.map(
+                (id, index) =>
+                  ({
+                    id,
+                    offenceCode: 'TH68023',
+                    offenceTitle: 'Robbery',
+                    orderIndex: index + 1
+                  } as Partial<Offence> as Offence)
+              )
+            })
           ]
-        });
+        } as ProsecutionCaseDetails
+      ]
+    });
+    const emOffences = OFFENCE_IDS.map(id => ({ id } as Offence));
 
-      it('should set hasActiveElectronicMonitoring=true for offences in the EM offences', () => {
-        const hearing = buildHearingWithOffences(['offenceId1']);
+    const line = (
+      offenceId: string,
+      shortCode: string,
+      category: string,
+      overrides: Partial<ResolvedDraftResultLine> = {}
+    ) =>
+      createResolvedResultLine({
+        resultLineId: `${shortCode}-${offenceId}`,
+        shortCode,
+        label: shortCode,
+        category,
+        offenceId,
+        ...overrides
+      } as Partial<ResolvedDraftResultLine>);
 
-        const request = buildResultsValidationRequest(
-          createDraftResult({}),
-          hearing,
-          [],
-          [{ id: 'offenceId1' } as Offence]
-        );
+    const question = (
+      offenceId: string,
+      shortCode: string,
+      category: string,
+      yesChildShortCode: string
+    ) => {
+      const conditionalMandatoryFields: Partial<ExtendedResolvedDraftResultLine> = {
+        conditionalMandatory: true,
+        promptChoices: [],
+        childResultDefinitions: [
+          {
+            code: `${yesChildShortCode}DefinitionId`,
+            shortCode: yesChildShortCode.toUpperCase(),
+            label: yesChildShortCode,
+            ruleType: 'mandatory',
+            excludedFromResults: false
+          }
+        ]
+      };
+      return line(
+        offenceId,
+        shortCode,
+        category,
+        conditionalMandatoryFields as Partial<ResolvedDraftResultLine>
+      );
+    };
 
-        expect(request.offences[0]).toEqual(
-          expect.objectContaining({ offenceId: 'offenceId1', hasActiveElectronicMonitoring: true })
-        );
-      });
+    /** A question answered "Yes": the question line plus its Yes follow-on line as its child. */
+    const answeredYes = (
+      offenceId: string,
+      shortCode: string,
+      category: string,
+      yesChildShortCode: string,
+      childOverrides: Partial<ResolvedDraftResultLine> = {}
+    ): OffenceCell => {
+      const parent = question(offenceId, shortCode, category, yesChildShortCode);
+      const child = line(offenceId, yesChildShortCode, 'A', childOverrides);
+      return {
+        lines: [parent, child],
+        relations: [
+          {
+            resultLineId: parent.resultLineId,
+            ruleType: 'mandatory',
+            childResultLineIds: [child.resultLineId]
+          },
+          { resultLineId: child.resultLineId, ruleType: 'mandatory', childResultLineIds: [] }
+        ]
+      };
+    };
 
-      it('should set hasActiveElectronicMonitoring=false for offences not in the EM offences', () => {
-        const hearing = buildHearingWithOffences(['offenceId1', 'offenceId2']);
+    const merge = (...cells: OffenceCell[]): OffenceCell =>
+      cells.reduce<OffenceCell>(
+        (acc, cell) => ({
+          lines: acc.lines.concat(cell.lines),
+          relations: acc.relations.concat(cell.relations)
+        }),
+        { lines: [], relations: [] }
+      );
 
-        const request = buildResultsValidationRequest(
-          createDraftResult({}),
-          hearing,
-          [],
-          [{ id: 'offenceId2' } as Offence]
-        );
+    const single =
+      (
+        shortCode: string,
+        category: string,
+        ruleType: DraftResultRelation['ruleType'] = 'standalone'
+      ) =>
+      (offenceId: string): OffenceCell => {
+        const resultLine = line(offenceId, shortCode, category);
+        return {
+          lines: [resultLine],
+          relations: [{ resultLineId: resultLine.resultLineId, ruleType, childResultLineIds: [] }]
+        };
+      };
 
-        expect(request.offences).toEqual([
-          expect.objectContaining({
-            offenceId: 'offenceId1',
-            hasActiveElectronicMonitoring: false
-          }),
-          expect.objectContaining({ offenceId: 'offenceId2', hasActiveElectronicMonitoring: true })
+    /** A standalone main result whose children are the top-level results of `children`. */
+    const withChildren = (
+      offenceId: string,
+      shortCode: string,
+      category: string,
+      children: OffenceCell[]
+    ): OffenceCell => {
+      const parent = line(offenceId, shortCode, category);
+      return merge(
+        {
+          lines: [parent],
+          relations: [
+            {
+              resultLineId: parent.resultLineId,
+              ruleType: 'standalone',
+              childResultLineIds: children.map(child => child.lines[0].resultLineId)
+            }
+          ]
+        },
+        ...children
+      );
+    };
+
+    const blank = (): OffenceCell => ({ lines: [], relations: [] });
+
+    /** RC (inc ELMONDET) = Yes: rc (I) → elmondet (A) answered Yes → nordr (A); rc → baic (A). */
+    const rcElmondetYes = (offenceId: string) =>
+      withChildren(offenceId, 'rc', 'I', [
+        answeredYes(offenceId, 'elmondet', 'A', 'nordr'),
+        single('baic', 'A', 'optional')(offenceId)
+      ]);
+
+    /** COEW (inc EMREQ) = Yes: coew (F) → emreq (I) answered Yes → nordrc (A); coew → upwr, crs (A). */
+    const coewEmreqYes = (offenceId: string) =>
+      withChildren(offenceId, 'coew', 'F', [
+        answeredYes(offenceId, 'emreq', 'I', 'nordrc'),
+        single('upwr', 'A', 'optional')(offenceId),
+        single('crs', 'A', 'optional')(offenceId)
+      ]);
+
+    const emone = single('emone', 'A');
+    const neme = single('neme', 'A');
+
+    type CellBuilder = (offenceId: string) => OffenceCell;
+
+    const buildRow = (cells: CellBuilder[]) => {
+      const offenceCells = cells.map((cell, index) => cell(OFFENCE_IDS[index]));
+      const row = merge(...offenceCells);
+      const draftResult = createDraftResult(
+        row.lines.reduce<Record<string, ResolvedDraftResultLine>>(
+          (acc, resultLine) => ({ ...acc, [resultLine.resultLineId]: resultLine }),
+          {}
+        ),
+        { relations: row.relations }
+      );
+      return { row, offenceCells, draftResult };
+    };
+
+    const rows: { name: string; cells: CellBuilder[] }[] = [
+      { name: 'Row 1 — All ended — EMONE / EMONE / EMONE', cells: [emone, emone, emone] },
+      {
+        name: 'Row 2 — All continued — RC (inc ELMONDET) = Yes ×3',
+        cells: [rcElmondetYes, rcElmondetYes, rcElmondetYes]
+      },
+      {
+        name: 'Row 3 — All continued — COEW (inc EMREQ) = Yes ×3',
+        cells: [coewEmreqYes, coewEmreqYes, coewEmreqYes]
+      },
+      {
+        name: 'Row 4 — Mixed continue / end — COEW (inc EMREQ) = Yes / EMONE / EMONE',
+        cells: [coewEmreqYes, emone, emone]
+      },
+      {
+        name: 'Row 5 — Mixed continue / end — RC (inc ELMONDET) = Yes / EMONE / EMONE',
+        cells: [rcElmondetYes, emone, emone]
+      },
+      {
+        name: 'Row 6 — Mixed with blank — RC (inc ELMONDET) = Yes / EMONE / no result',
+        cells: [rcElmondetYes, emone, blank]
+      },
+      { name: 'Row 7 — All blank — no result ×3', cells: [blank, blank, blank] },
+      {
+        name: 'Row 8 — Exempt main result — NHMC / A / ADJNN',
+        cells: [single('nhmc', 'I'), single('a', 'I'), single('adjnn', 'I')]
+      },
+      {
+        name: 'Row 9 — Ancillary only — ODIR / SMP / no result',
+        cells: [single('odir', 'A'), single('smp', 'A'), blank]
+      },
+      { name: 'Row 10 — All ended (NEME) — NEME / NEME / NEME', cells: [neme, neme, neme] },
+      { name: 'Row 11 — Mixed ending results — EMONE / NEME / NEME', cells: [emone, neme, neme] },
+      {
+        name: 'Row 12 — Mixed continue / end — RC (inc ELMONDET) = Yes / NEME / EMONE',
+        cells: [rcElmondetYes, neme, emone]
+      }
+    ];
+
+    it.each(rows)(
+      '$name: flags every offence and sends Yes on every answered question',
+      ({ cells }) => {
+        const { offenceCells, draftResult } = buildRow(cells);
+
+        const request = buildResultsValidationRequest(draftResult, hearing, [], emOffences);
+
+        expect(request.offences.map(offence => offence.hasActiveElectronicMonitoring)).toEqual([
+          true,
+          true,
+          true
         ]);
+        OFFENCE_IDS.forEach((offenceId, index) => {
+          expect(
+            request.resultLines
+              .filter(resultLine => resultLine.offenceId === offenceId)
+              .map(resultLine => resultLine.shortCode)
+              .sort()
+          ).toEqual(offenceCells[index].lines.map(resultLine => resultLine.shortCode).sort());
+        });
+        // Fixtures carry no other prompts, so each line's full prompts value is asserted: the
+        // question lines carry exactly <CODE>=Yes and no other line carries any prompt at all.
+        request.resultLines.forEach(resultLine => {
+          const code = resultLine.shortCode.toUpperCase();
+          expect(resultLine.prompts).toEqual(
+            QUESTION_CODES.includes(code) ? [{ promptRef: code, promptValue: 'Yes' }] : undefined
+          );
+        });
+      }
+    );
+
+    describe('EMREQ (category I) controls', () => {
+      const emreqLine = (request: { resultLines: ResultsLineValidation[] }) =>
+        request.resultLines.find(resultLine => resultLine.shortCode === 'emreq');
+
+      it('should send EMREQ=Yes and keep category I when the NORDRC child is present', () => {
+        const { draftResult } = buildRow([coewEmreqYes, blank, blank]);
+
+        const request = buildResultsValidationRequest(draftResult, hearing, [], emOffences);
+
+        expect(emreqLine(request)).toEqual(
+          expect.objectContaining({
+            category: 'I',
+            prompts: [{ promptRef: 'EMREQ', promptValue: 'Yes' }]
+          })
+        );
       });
 
-      it('should set hasActiveElectronicMonitoring=false when no EM offences are supplied', () => {
-        const hearing = buildHearingWithOffences(['offenceId1']);
+      it('should send EMREQ=No when no follow-on result was added', () => {
+        const { draftResult } = buildRow([
+          offenceId =>
+            withChildren(offenceId, 'coew', 'F', [
+              {
+                lines: [question(offenceId, 'emreq', 'I', 'nordrc')],
+                relations: [
+                  {
+                    resultLineId: `emreq-${offenceId}`,
+                    ruleType: 'mandatory',
+                    childResultLineIds: []
+                  }
+                ]
+              }
+            ]),
+          blank,
+          blank
+        ]);
 
-        const request = buildResultsValidationRequest(createDraftResult({}), hearing, []);
+        const request = buildResultsValidationRequest(draftResult, hearing, [], emOffences);
 
-        expect(request.offences[0]).toEqual(
-          expect.objectContaining({ hasActiveElectronicMonitoring: false })
-        );
+        expect(emreqLine(request).prompts).toEqual([{ promptRef: 'EMREQ', promptValue: 'No' }]);
+      });
+
+      it('should send EMREQ=No when the NORDRC follow-on result has been deleted', () => {
+        const { draftResult } = buildRow([
+          offenceId =>
+            withChildren(offenceId, 'coew', 'F', [
+              answeredYes(offenceId, 'emreq', 'I', 'nordrc', { deleted: true })
+            ]),
+          blank,
+          blank
+        ]);
+
+        const request = buildResultsValidationRequest(draftResult, hearing, [], emOffences);
+
+        expect(emreqLine(request).prompts).toEqual([{ promptRef: 'EMREQ', promptValue: 'No' }]);
+        expect(request.resultLines.map(resultLine => resultLine.shortCode)).not.toContain('nordrc');
       });
     });
   });
