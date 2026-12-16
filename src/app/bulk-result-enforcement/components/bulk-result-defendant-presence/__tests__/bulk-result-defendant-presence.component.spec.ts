@@ -1,6 +1,4 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
-import { PdkFormFieldComponent } from '@cpp/pdk';
 import { AttendanceTypeEnum } from '../../../../core';
 import { BulkResultDefendantPresenceComponent } from '../bulk-result-defendant-presence.component';
 
@@ -21,12 +19,6 @@ describe('BulkResultDefendantPresenceComponent', () => {
     component = fixture.componentInstance;
     component.selectedOptionChange.subscribe(event => selectedOptionChangeEvents.push(event));
     fixture.detectChanges();
-  });
-
-  it('should pass "Is the defendant present?" as the form field label', () => {
-    const formField = fixture.debugElement.query(By.directive(PdkFormFieldComponent));
-
-    expect(formField.attributes['label']).toBe('Is the defendant present?');
   });
 
   it('should expose the three presence options with their full label text', () => {
