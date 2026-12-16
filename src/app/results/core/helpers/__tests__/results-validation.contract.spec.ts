@@ -1,5 +1,4 @@
 import { readFileSync } from 'fs';
-import { join } from 'path';
 import Ajv, { ErrorObject, ValidateFunction } from 'ajv';
 import addFormats from 'ajv-formats';
 import { parse } from 'yaml';
@@ -17,20 +16,48 @@ import { buildResultsValidationRequest } from '../results-validation';
  *
  * The UI calls the validator directly (ResultsValidationService) with a request built by
  * buildResultsValidationRequest and reads the response through hand-written interfaces.
- * This spec checks both against the validator's OpenAPI spec, vendored in
- * fixtures/results-validator-openapi-<version>.yml (see the header of that file to refresh it).
+ * This spec checks both against the validator's OpenAPI spec, read from
+ * hmcts/api-cp-crime-hearing-results-validator (src/main/resources/openapi/openapi-spec.yml)
+ * at the tag pinned in package.json (resultsValidatorSpec.version). The jest global setup
+ * (scripts/fetch-results-validator-spec.js) downloads it; to move to a new validator version,
+ * change the pinned version. Set RESULTS_VALIDATOR_SPEC_FILE to check against a local copy.
  *
  * Schemas are checked twice: as published, and in a strict copy where every object schema
  * has additionalProperties: false, so a field the UI sends or reads that the spec does not
  * define is reported instead of being silently ignored by the validator.
  */
-const SPEC_FILE = 'results-validator-openapi-26.38.yml';
+const SPEC_VERSION = process.env.RESULTS_VALIDATOR_SPEC_VERSION;
 const SPEC_ID = 'results-validator-openapi';
 
 type JsonSchema = Record<string, unknown>;
 
-const loadSpec = (): JsonSchema =>
-  parse(readFileSync(join(__dirname, 'fixtures', SPEC_FILE), 'utf8')) as JsonSchema;
+const REQUIRED_SCHEMAS = ['DraftValidationRequest', 'DraftValidationResponse'];
+
+const loadSpec = (): JsonSchema => {
+  if (process.env.RESULTS_VALIDATOR_SPEC_ERROR) {
+    throw new Error(process.env.RESULTS_VALIDATOR_SPEC_ERROR);
+  }
+  const specFile = process.env.RESULTS_VALIDATOR_SPEC_FILE;
+  if (!specFile) {
+    throw new Error(
+      'RESULTS_VALIDATOR_SPEC_FILE is not set: run this spec through jest.config.js, whose ' +
+        'global setup downloads the results validator OpenAPI spec'
+    );
+  }
+  const spec = parse(readFileSync(specFile, 'utf8')) as JsonSchema;
+  const schemas = ((spec.components || {}) as JsonSchema).schemas as JsonSchema | undefined;
+  const missing = REQUIRED_SCHEMAS.filter(
+    name => !(schemas && schemas[name] && (schemas[name] as JsonSchema).properties)
+  );
+  if (!String(spec.openapi || '').startsWith('3.') || missing.length) {
+    throw new Error(
+      `${specFile} is not the results validator OpenAPI spec (missing: ${
+        missing.join(', ') || 'openapi 3 version'
+      })`
+    );
+  }
+  return spec;
+};
 
 const withNoAdditionalProperties = (node: unknown): unknown => {
   if (Array.isArray(node)) {
@@ -72,7 +99,7 @@ const expectValid = (validate: ValidateFunction, payload: unknown) => {
   expect(valid ? '' : describeErrors(validate.errors)).toBe('');
 };
 
-describe('results validator contract (OpenAPI ' + SPEC_FILE + ')', () => {
+describe('results validator contract (OpenAPI ' + SPEC_VERSION + ')', () => {
   const spec = loadSpec();
   const published = compileSchemas(spec);
   const strict = compileSchemas(withNoAdditionalProperties(spec) as JsonSchema);

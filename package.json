@@ -26,6 +26,9 @@
   "jest-junit": {
     "output": "build/test/test-results.xml"
   },
+  "resultsValidatorSpec": {
+    "version": "26.38"
+  },
   "private": true,
   "dependencies": {
     "@angular/animations": "^19.2.15",
