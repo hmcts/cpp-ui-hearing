@@ -1,12 +1,11 @@
 import { provideCppFakeSession } from '@cpp/core';
-import { LEGAL_ADVISER_III } from '@cpp/testing/resources';
 import { provideStoreDevtools } from '@ngrx/store-devtools';
 
 export const environment = {
   production: false,
   providers: [
     provideCppFakeSession({
-      defaultUserId: LEGAL_ADVISER_III.userId,
+      defaultUserId: '93c60ef2-d6d4-4586-b885-1c1aa529b1ed',
       queryParamInitializer: true
     }),
     provideStoreDevtools({ connectInZone: true })
