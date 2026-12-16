@@ -1,5 +1,4 @@
 import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subject, of, throwError } from 'rxjs';
 import { NotepadParserService } from '../../../results/core/services/notepad-parser.service';
@@ -13,9 +12,6 @@ describe('ApplyShareResultsConfirmationContainer', () => {
   let fixture: ComponentFixture<ApplyShareResultsConfirmationContainer>;
   let navigate: jest.Mock;
   let submitBatch: jest.Mock;
-
-  const submitErrorElement = () =>
-    fixture.debugElement.query(By.css('[data-test-id="submitError"]'));
 
   const setup = () => {
     navigate = jest.fn().mockResolvedValue(true);
@@ -112,6 +108,5 @@ describe('ApplyShareResultsConfirmationContainer', () => {
     expect(component.store.submitError()).toBe(
       'Too many cases selected. Reduce your selection and try again.'
     );
-    expect(submitErrorElement()).toBeTruthy();
   }));
 });

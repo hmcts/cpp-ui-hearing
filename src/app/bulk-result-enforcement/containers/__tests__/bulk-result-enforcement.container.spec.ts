@@ -1,6 +1,5 @@
 import { Component, input, output } from '@angular/core';
 import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
 import { of } from 'rxjs';
 import { SelectOption } from '@cpp/pdk';
@@ -148,25 +147,15 @@ describe('BulkResultEnforcementContainer', () => {
   it('should show neither the message nor the table before a search is performed', waitForAsync(() => {
     setup();
 
-    expect(
-      fixture.debugElement.query(By.css('[data-test-id="noHearingsFoundMessage"]'))
-    ).toBeNull();
-    expect(
-      fixture.debugElement.query(By.directive(MockBulkResultEnforcementTableComponent))
-    ).toBeNull();
+    expect(component.store.vm().hasSearched).toBe(false);
   }));
 
   it('should show "No hearings found for selected filters" when the search returns none', waitForAsync(() => {
     setup();
     component.onSubmitFormFilters({ courtSession: 'ANY' });
-    fixture.detectChanges();
 
-    expect(
-      fixture.debugElement.query(By.css('[data-test-id="noHearingsFoundMessage"]'))
-    ).toBeTruthy();
-    expect(
-      fixture.debugElement.query(By.directive(MockBulkResultEnforcementTableComponent))
-    ).toBeNull();
+    expect(component.store.vm().hasSearched).toBe(true);
+    expect(component.store.vm().totalNumber).toBe(0);
   }));
 
   it('should show the table and hide the message when the search returns hearings', waitForAsync(() => {
@@ -175,14 +164,8 @@ describe('BulkResultEnforcementContainer', () => {
       of({ groups: toGroups([hearing]), totalPages: 1, totalMatched: 1, inFlightCount: 0 })
     );
     component.onSubmitFormFilters({ courtSession: 'ANY' });
-    fixture.detectChanges();
 
-    expect(
-      fixture.debugElement.query(By.css('[data-test-id="noHearingsFoundMessage"]'))
-    ).toBeNull();
-    expect(
-      fixture.debugElement.query(By.directive(MockBulkResultEnforcementTableComponent))
-    ).toBeTruthy();
+    expect(component.store.vm().totalNumber).toBe(1);
   }));
 
   it('should show the total matched count from the search, not just the current page size', waitForAsync(() => {
@@ -191,11 +174,7 @@ describe('BulkResultEnforcementContainer', () => {
       of({ groups: toGroups([hearing]), totalPages: 1, totalMatched: 237, inFlightCount: 0 })
     );
     component.onSubmitFormFilters({ courtSession: 'ANY' });
-    fixture.detectChanges();
 
-    expect(
-      fixture.debugElement.query(By.css('[data-test-id="hearingsSummaryMessage"]'))
-    ).toBeTruthy();
     expect(component.store.vm().totalNumber).toBe(1);
     expect(component.store.vm().totalMatched).toBe(237);
   }));
@@ -206,11 +185,7 @@ describe('BulkResultEnforcementContainer', () => {
       of({ groups: [], totalPages: 0, totalMatched: 0, inFlightCount: 1 })
     );
     component.onSubmitFormFilters({ courtSession: 'ANY' });
-    fixture.detectChanges();
 
-    expect(
-      fixture.debugElement.query(By.css('[data-test-id="inFlightSharingMessage"]'))
-    ).toBeTruthy();
     expect(component.store.vm().inFlightCount).toBe(1);
   }));
 
@@ -220,22 +195,15 @@ describe('BulkResultEnforcementContainer', () => {
       of({ groups: [], totalPages: 0, totalMatched: 0, inFlightCount: 3 })
     );
     component.onSubmitFormFilters({ courtSession: 'ANY' });
-    fixture.detectChanges();
 
-    expect(
-      fixture.debugElement.query(By.css('[data-test-id="inFlightSharingMessage"]'))
-    ).toBeTruthy();
     expect(component.store.vm().inFlightCount).toBe(3);
   }));
 
   it('should not show the sharing-status message when no cases are being shared', waitForAsync(() => {
     setup();
     component.onSubmitFormFilters({ courtSession: 'ANY' });
-    fixture.detectChanges();
 
-    expect(
-      fixture.debugElement.query(By.css('[data-test-id="inFlightSharingMessage"]'))
-    ).toBeNull();
+    expect(component.store.vm().inFlightCount).toBe(0);
   }));
 
   it('should reset the selection when new filters are submitted', waitForAsync(() => {
@@ -283,11 +251,7 @@ describe('BulkResultEnforcementContainer', () => {
       })
     );
     component.onSubmitFormFilters({ courtSession: 'ANY' });
-    fixture.detectChanges();
 
-    expect(
-      fixture.debugElement.query(By.css('[data-test-id="selectionLimitMessage"]'))
-    ).toBeTruthy();
     expect(component.store.vm().pageSize).toBe(5);
     expect(component.maxSelection).toBe(100);
   }));

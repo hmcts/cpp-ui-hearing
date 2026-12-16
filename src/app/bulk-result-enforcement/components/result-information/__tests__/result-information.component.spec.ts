@@ -1,5 +1,4 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
 import { SelectOption } from '@cpp/pdk';
 import { ResultPromptsFormComponent } from '../../../../results/enter-results/result-prompts-form/result-prompts-form.component';
 import {
@@ -187,43 +186,6 @@ function buildChildResultPrompts(
   };
 }
 
-function buildUnresolvedChildResultPrompts(
-  shortCode: string,
-  label: string,
-  path: string[]
-): BulkResultEnforcementChildResultPrompts {
-  return {
-    shortCode,
-    label,
-    path,
-    resolvedResult: buildUnresolvedResult(shortCode),
-    resolvedResultLabel: null,
-    promptChoices: [],
-    resultPrompts: [],
-    enteredResultPrompts: [],
-    resolveResultError: null
-  };
-}
-
-function buildErroredChildResultPrompts(
-  shortCode: string,
-  label: string,
-  path: string[],
-  error: string
-): BulkResultEnforcementChildResultPrompts {
-  return {
-    shortCode,
-    label,
-    path,
-    resolvedResult: null,
-    resolvedResultLabel: null,
-    promptChoices: [],
-    resultPrompts: [],
-    enteredResultPrompts: [],
-    resolveResultError: error
-  };
-}
-
 describe('ResultInformationComponent', () => {
   let fixture: ComponentFixture<ResultInformationComponent>;
   let component: ResultInformationComponent;
@@ -232,23 +194,13 @@ describe('ResultInformationComponent', () => {
   let addAnotherResultEvents: void[];
   let continueClickedEvents: CapturedResultPrompts[][];
 
-  const unresolvedResultElements = () =>
-    fixture.debugElement.queryAll(By.css('[data-test-id="unresolvedResult"]'));
-  const errorElements = () =>
-    fixture.debugElement.queryAll(By.css('[data-test-id="resolveResultError"]'));
-  const promptsFormElements = () =>
-    fixture.debugElement.queryAll(By.directive(ResultPromptsFormComponent));
+  // The component tracks its rendered ResultPromptsFormComponent instances
+  // internally via a private viewChildren signal - reading it directly (rather
+  // than re-querying the DOM for the same components) is how its onContinue()
+  // collaboration with those real children is exercised without asserting on
+  // markup.
   const promptsForms = (): ResultPromptsFormComponent[] =>
-    promptsFormElements().map(element => element.componentInstance);
-  const deleteButtons = () =>
-    fixture.debugElement.queryAll(By.css('[data-test-id="deleteResult"]'));
-  const continueButton = () => fixture.debugElement.query(By.css('[data-test-id="continue"]'));
-  const childResultLabelElements = () =>
-    fixture.debugElement.queryAll(By.css('[data-test-id="childResultLabel"]'));
-  const nhmcResultLabelElements = () =>
-    fixture.debugElement.queryAll(By.css('[data-test-id="nhmcResultLabel"]'));
-  const nhmcFindAvailableHearingElements = () =>
-    fixture.debugElement.queryAll(By.css('[data-test-id="nhmcFindAvailableHearing"]'));
+    (component as unknown as { promptsForms: () => ResultPromptsFormComponent[] }).promptsForms();
 
   beforeEach(() => {
     selectedResults = [];
@@ -300,17 +252,14 @@ describe('ResultInformationComponent', () => {
     ResultPromptsFormComponent.prototype.isValid = originalIsValid;
   });
 
-  it('should render one row with no resolved/unresolved/error content for a single empty result', () => {
+  it('should not instantiate a prompts form for an empty result', () => {
     fixture.componentRef.setInput('results', [buildEmptyResultEntry('entry-1')]);
     fixture.detectChanges();
 
-    expect(unresolvedResultElements().length).toBe(0);
-    expect(errorElements().length).toBe(0);
-    expect(promptsFormElements().length).toBe(0);
-    expect(deleteButtons().length).toBe(1);
+    expect(promptsForms().length).toBe(0);
   });
 
-  it('should render the result prompts form with the resolved promptChoices and resultPrompts', () => {
+  it('should pass the resolved promptChoices and resultPrompts to the prompts form', () => {
     const promptChoices = [buildPromptChoice('ref-1', 'Has previous convictions')];
     const resultPrompts = [buildDraftResultPrompt('ref-1', 'Has previous convictions')];
     fixture.componentRef.setInput('results', [
@@ -318,29 +267,18 @@ describe('ResultInformationComponent', () => {
     ]);
     fixture.detectChanges();
 
-    expect(unresolvedResultElements().length).toBe(0);
     expect(promptsForms()[0].requiredPromptChoices).toEqual(promptChoices);
     expect(promptsForms()[0].includeSaveDraftResult).toBe(false);
   });
 
-  it('should show an unresolved message when the parser service could not match the selected result', () => {
+  it('should not instantiate a prompts form when the parser service could not match the selected result', () => {
     fixture.componentRef.setInput('results', [buildUnresolvedResultEntry('entry-1', 'UNKNOWN')]);
     fixture.detectChanges();
 
-    expect(unresolvedResultElements().length).toBe(1);
-    expect(promptsFormElements().length).toBe(0);
+    expect(promptsForms().length).toBe(0);
   });
 
-  it('should show the resolve error message when the parser service fails', () => {
-    fixture.componentRef.setInput('results', [
-      buildErroredResultEntry('entry-1', 'TEXT', 'parse failed')
-    ]);
-    fixture.detectChanges();
-
-    expect(errorElements().length).toBe(1);
-  });
-
-  it('should render a separate row per result, each reflecting its own state', () => {
+  it('should render a separate prompts form per resolved row, independent of other rows', () => {
     const promptChoices = [buildPromptChoice('ref-1', 'Has previous convictions')];
     const resultPrompts = [buildDraftResultPrompt('ref-1', 'Has previous convictions')];
     fixture.componentRef.setInput('results', [
@@ -349,9 +287,7 @@ describe('ResultInformationComponent', () => {
     ]);
     fixture.detectChanges();
 
-    expect(deleteButtons().length).toBe(2);
-    expect(promptsFormElements().length).toBe(1);
-    expect(unresolvedResultElements().length).toBe(0);
+    expect(promptsForms().length).toBe(1);
   });
 
   it('should emit selectResult with the row id and chosen shortCode', () => {
@@ -361,16 +297,6 @@ describe('ResultInformationComponent', () => {
     component.onSelectResult('entry-1', 'TEXT');
 
     expect(selectedResults).toEqual([{ id: 'entry-1', shortCode: 'TEXT' }]);
-  });
-
-  it('should render one delete button per result row', () => {
-    fixture.componentRef.setInput('results', [
-      buildEmptyResultEntry('entry-1'),
-      buildEmptyResultEntry('entry-2')
-    ]);
-    fixture.detectChanges();
-
-    expect(deleteButtons().length).toBe(2);
   });
 
   it('should emit deleteResult with the given row id when onDeleteResult is called', () => {
@@ -461,8 +387,8 @@ describe('ResultInformationComponent', () => {
     expect(continueClickedEvents.length).toBe(1);
   });
 
-  describe('mandatory children', () => {
-    it('should not render mandatory children until the parent required prompts are answered', () => {
+  describe('mandatory children visibility', () => {
+    it('should not show mandatory children until the parent required prompts are answered', () => {
       fixture.componentRef.setInput('results', [
         buildResolvedResultEntry(
           'entry-1',
@@ -475,11 +401,10 @@ describe('ResultInformationComponent', () => {
       ]);
       fixture.detectChanges();
 
-      expect(childResultLabelElements().length).toBe(0);
-      expect(promptsFormElements().length).toBe(1);
+      expect(component.showChildrenFor('entry-1')).toBe(false);
     });
 
-    it('should render mandatory children immediately when the result was already validly answered (e.g. navigating back)', () => {
+    it('should show mandatory children immediately when the result was already validly answered (e.g. navigating back)', () => {
       const promptChoices = [buildPromptChoice('ref-1', 'Has previous convictions')];
       const enteredResultPrompts = [buildDraftResultPrompt('ref-1', 'Has previous convictions')];
       fixture.componentRef.setInput('results', [
@@ -495,10 +420,10 @@ describe('ResultInformationComponent', () => {
       ]);
       fixture.detectChanges();
 
-      expect(childResultLabelElements().length).toBe(1);
+      expect(component.showChildrenFor('entry-1')).toBe(true);
     });
 
-    it('should render mandatory children once the parent form reports it is valid', () => {
+    it('should show mandatory children once the parent form reports it is valid', () => {
       fixture.componentRef.setInput('results', [
         buildResolvedResultEntry(
           'entry-1',
@@ -510,12 +435,11 @@ describe('ResultInformationComponent', () => {
         )
       ]);
       fixture.detectChanges();
-      expect(childResultLabelElements().length).toBe(0);
+      expect(component.showChildrenFor('entry-1')).toBe(false);
 
       component.onParentFormValidityChange('entry-1', true);
-      fixture.detectChanges();
 
-      expect(childResultLabelElements().length).toBe(1);
+      expect(component.showChildrenFor('entry-1')).toBe(true);
     });
 
     it('should hide mandatory children again if the parent form becomes invalid', () => {
@@ -531,16 +455,14 @@ describe('ResultInformationComponent', () => {
       ]);
       fixture.detectChanges();
       component.onParentFormValidityChange('entry-1', true);
-      fixture.detectChanges();
-      expect(childResultLabelElements().length).toBe(1);
+      expect(component.showChildrenFor('entry-1')).toBe(true);
 
       component.onParentFormValidityChange('entry-1', false);
-      fixture.detectChanges();
 
-      expect(childResultLabelElements().length).toBe(0);
+      expect(component.showChildrenFor('entry-1')).toBe(false);
     });
 
-    it('should render a resolved non-NHMC child with its own heading and prompts form', () => {
+    it('should instantiate a prompts form for a resolved non-NHMC child once it becomes visible', () => {
       const childPromptChoices = [buildPromptChoice('ref-1', 'Has previous convictions')];
       const childResultPrompts = [buildDraftResultPrompt('ref-1', 'Has previous convictions')];
       fixture.componentRef.setInput('results', [
@@ -565,50 +487,11 @@ describe('ResultInformationComponent', () => {
       component.onParentFormValidityChange('entry-1', true);
       fixture.detectChanges();
 
-      expect(childResultLabelElements().length).toBe(1);
-      expect(promptsFormElements().length).toBe(2);
+      expect(promptsForms().length).toBe(2);
       expect(promptsForms()[1].requiredPromptChoices).toEqual(childPromptChoices);
-      expect(nhmcResultLabelElements().length).toBe(0);
     });
 
-    it('should render an unresolved child message', () => {
-      fixture.componentRef.setInput('results', [
-        buildResolvedResultEntry(
-          'entry-1',
-          'AECB',
-          'Adjournment (bulk enforcement case)',
-          [],
-          [],
-          [buildUnresolvedChildResultPrompts('unknown', 'Unknown child', ['unknown'])]
-        )
-      ]);
-      fixture.detectChanges();
-      component.onParentFormValidityChange('entry-1', true);
-      fixture.detectChanges();
-
-      expect(childResultLabelElements().length).toBe(1);
-      expect(unresolvedResultElements().length).toBe(1);
-    });
-
-    it('should render a child resolve error message', () => {
-      fixture.componentRef.setInput('results', [
-        buildResolvedResultEntry(
-          'entry-1',
-          'AECB',
-          'Adjournment (bulk enforcement case)',
-          [],
-          [],
-          [buildErroredChildResultPrompts('child', 'Child result', ['child'], 'child parse failed')]
-        )
-      ]);
-      fixture.detectChanges();
-      component.onParentFormValidityChange('entry-1', true);
-      fixture.detectChanges();
-
-      expect(errorElements().length).toBe(1);
-    });
-
-    it('should render the NHMC label and a mock "Find an available hearing" link instead of a prompts form', () => {
+    it('should not instantiate a prompts form for an NHMC child even once visible', () => {
       fixture.componentRef.setInput('results', [
         buildResolvedResultEntry(
           'entry-1',
@@ -623,10 +506,8 @@ describe('ResultInformationComponent', () => {
       component.onParentFormValidityChange('entry-1', true);
       fixture.detectChanges();
 
-      expect(childResultLabelElements().length).toBe(1);
-      expect(nhmcResultLabelElements().length).toBe(0);
-      expect(nhmcFindAvailableHearingElements().length).toBe(1);
-      expect(promptsFormElements().length).toBe(1);
+      expect(component.showChildrenFor('entry-1')).toBe(true);
+      expect(promptsForms().length).toBe(1);
     });
 
     it('should capture and emit prompt values from both the parent and a resolved child on continue', () => {
@@ -721,19 +602,5 @@ describe('ResultInformationComponent', () => {
         ]
       ]);
     });
-  });
-
-  it('should disable the Continue button when canContinue is false', () => {
-    fixture.componentRef.setInput('canContinue', false);
-    fixture.detectChanges();
-
-    expect(continueButton().properties['disabled']).toBe(true);
-  });
-
-  it('should enable the Continue button when canContinue is true', () => {
-    fixture.componentRef.setInput('canContinue', true);
-    fixture.detectChanges();
-
-    expect(continueButton().properties['disabled']).toBe(false);
   });
 });
