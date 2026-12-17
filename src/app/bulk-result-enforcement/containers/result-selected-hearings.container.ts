@@ -1,11 +1,12 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { PdkBackLink, PdkCore, PdkGrid } from '@cpp/pdk';
+import { PdkBackLink, PdkCore, PdkErrorSummaryComponent, PdkGrid, ValidationError } from '@cpp/pdk';
 import { groupHearingsIntoSections } from '../utils/bulk-result-enforcement.helper';
 import { BulkResultEnforcementStore } from '../state';
 import {
   BulkResultEnforcementColumn,
   CapturedResultPrompts,
+  FindAvailableHearingEvent,
   ResultInformationComponent,
   ResultSelectedHearingsTableComponent
 } from '../components';
@@ -19,6 +20,7 @@ const PAGE_SIZE = 10;
     PdkGrid,
     PdkCore,
     PdkBackLink,
+    PdkErrorSummaryComponent,
     ResultSelectedHearingsTableComponent,
     ResultInformationComponent
   ]
@@ -31,6 +33,7 @@ export class ResultSelectedHearingsContainer {
 
   readonly pageSize = PAGE_SIZE;
   readonly currentPage = signal(1);
+  readonly errors = signal<ValidationError[] | null>(null);
 
   readonly columnConfig: BulkResultEnforcementColumn[] = [
     { key: 'businessType', label: 'Business type' },
@@ -71,6 +74,10 @@ export class ResultSelectedHearingsContainer {
     this.router.navigate(['..'], { relativeTo: this.route });
   }
 
+  onResultInformationErrors(errors: ValidationError[] | null): void {
+    this.errors.set(errors);
+  }
+
   onSelectResult(id: string, shortCode: string): void {
     this.store.selectResult(id, shortCode, this.store.filterOptions().hearingDate);
   }
@@ -83,11 +90,21 @@ export class ResultSelectedHearingsContainer {
     this.store.addResult();
   }
 
+  onFindAvailableHearing({ id, path, capturedResults }: FindAvailableHearingEvent): void {
+    this.persistCapturedResultPrompts(capturedResults);
+    this.store.setPendingAllocateHearingTarget({ id, path });
+    this.router.navigate(['..', 'court-selection'], { relativeTo: this.route });
+  }
+
   onContinue(capturedResults: CapturedResultPrompts[]): void {
+    this.persistCapturedResultPrompts(capturedResults);
+    this.router.navigate(['..', 'check-result-selection'], { relativeTo: this.route });
+  }
+
+  private persistCapturedResultPrompts(capturedResults: CapturedResultPrompts[]): void {
     capturedResults.forEach(({ id, resultPrompts, children }) => {
       this.store.setResultPrompts(id, resultPrompts);
       children.forEach(child => this.store.setResultPrompts(id, child.resultPrompts, child.path));
     });
-    this.router.navigate(['..', 'check-result-selection'], { relativeTo: this.route });
   }
 }

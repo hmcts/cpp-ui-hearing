@@ -16,6 +16,7 @@ import { withBulkResultEnforcementBusinessTypes } from './bulk-result-enforcemen
 import { withBulkResultEnforcementResultDefinitions } from './bulk-result-enforcement-result-definitions.store';
 import { withBulkResultingConfig } from './bulk-result-enforcement-config.store';
 import { withBulkResultEnforcementSubmission } from './bulk-result-enforcement-submission.store';
+import { withBulkResultEnforcementAllocateHearing } from './bulk-result-enforcement-allocate-hearing.store';
 
 function resolveHearingsBusinessTypeDescription(
   hearings: BulkResultEnforcementHearing[],
@@ -33,6 +34,7 @@ export const BulkResultEnforcementStore = signalStore(
   withBulkResultEnforcementResultDefinitions(),
   withBulkResultingConfig(),
   withBulkResultEnforcementSubmission(),
+  withBulkResultEnforcementAllocateHearing(),
   withComputed(store => ({
     hearingsWithBusinessTypeDescription: computed(() =>
       resolveHearingsBusinessTypeDescription(

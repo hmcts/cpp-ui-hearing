@@ -26,6 +26,21 @@ import {
 } from '../model';
 import { CheckResultInformationGroup, CheckResultInformationRow } from '../components';
 
+// NHMC ("Next hearing in magistrates' court") results/children never get a
+// prompts form of their own (see the nhmcLink template branch in
+// result-information.component.html) - whether one has an allocated hearing
+// is surfaced as a Continue-time validation error (see
+// ResultInformationComponent.buildMissingHearingErrors), the same way every
+// other result type's required fields are validated, rather than as a
+// Continue-button readiness gate.
+export function requiresAllocatedHearing(shortCode: string | null): boolean {
+  return shortCode?.toUpperCase() === 'NHMC';
+}
+
+function isChildReadyToContinue(child: BulkResultEnforcementChildResultPrompts): boolean {
+  return child.resolvedResultLabel !== null && child.resolveResultError === null;
+}
+
 export function isResultReadyToContinue(result: BulkResultEnforcementResolvedResult): boolean {
   if (result.shortCode === null) {
     return true;
@@ -35,9 +50,7 @@ export function isResultReadyToContinue(result: BulkResultEnforcementResolvedRes
     result.resolvedResultLabel !== null &&
     result.resolveResultError === null &&
     result.childrenResolved &&
-    result.children.every(
-      child => child.resolvedResultLabel !== null && child.resolveResultError === null
-    )
+    result.children.every(isChildReadyToContinue)
   );
 }
 
@@ -349,10 +362,6 @@ export function buildBatchSubmission({
       prompts: buildTemplatePrompts(result.enteredResultPrompts)
     });
 
-    // Known gap: an NHMC ("Next hearing in magistrates' court") child's
-    // enteredResultPrompts is always empty today, since "Find an available
-    // hearing" is a not-yet-implemented placeholder - this line still
-    // submits, just with no prompts, until that flow exists.
     resolvedChildren.forEach((child, index) => {
       template.push({
         lineId: childLineIds[index],

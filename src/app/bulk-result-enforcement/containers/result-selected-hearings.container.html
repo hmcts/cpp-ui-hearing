@@ -1,5 +1,8 @@
 <pdk-grid container pdk-padding-top="6">
   <pdk-grid full>
+    @if (errors(); as errorList) {
+    <pdk-error-summary [errors]="errorList"></pdk-error-summary>
+    }
     <div pdk-margin-bottom="4">
       <a pdk-back-link href="javascript:void(0)" (click)="onBack()" data-test-id="backLink">Back</a>
     </div>
@@ -32,6 +35,8 @@
       (deleteResult)="onDeleteResult($event)"
       (addAnotherResult)="onAddAnotherResult()"
       (continueClicked)="onContinue($event)"
+      (findAvailableHearing)="onFindAvailableHearing($event)"
+      (errors)="onResultInformationErrors($event)"
     >
     </result-information>
   </pdk-grid>

@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
 import { of } from 'rxjs';
+import { SchedulingService } from '@cpp/scheduling';
 import { AttendanceTypeEnum } from '../../../core';
 import { NotepadParserService } from '../../../results/core/services/notepad-parser.service';
 import { ResolvedParsedResult } from '../../../results/results.interfaces';
@@ -44,7 +45,8 @@ describe('CheckBulkResultSelectionContainer', () => {
         },
         { provide: NotepadParserService, useValue: { fetchParsedResultDefinition } },
         { provide: ActivatedRoute, useValue: {} },
-        { provide: Router, useValue: { navigate } }
+        { provide: Router, useValue: { navigate } },
+        { provide: SchedulingService, useValue: { searchHearingSlots: jest.fn() } }
       ],
       teardown: { destroyAfterEach: false }
     }).compileComponents();

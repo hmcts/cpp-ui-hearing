@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { SelectOption } from '@cpp/pdk';
+import { SelectOption, ValidationError } from '@cpp/pdk';
 import { ResultPromptsFormComponent } from '../../../../results/enter-results/result-prompts-form/result-prompts-form.component';
 import {
   BooleanPromptChoice,
@@ -12,7 +12,11 @@ import {
   BulkResultEnforcementChildResultPrompts,
   BulkResultEnforcementResolvedResult
 } from '../../../model';
-import { CapturedResultPrompts, ResultInformationComponent } from '../result-information.component';
+import {
+  CapturedResultPrompts,
+  FindAvailableHearingEvent,
+  ResultInformationComponent
+} from '../result-information.component';
 
 const originalNgAfterViewInit = ResultPromptsFormComponent.prototype.ngAfterViewInit;
 const originalSubmit = ResultPromptsFormComponent.prototype.submit;
@@ -171,7 +175,8 @@ function buildChildResultPrompts(
   label: string,
   path: string[],
   promptChoices: BooleanPromptChoice[] = [],
-  resultPrompts: DraftResultPrompt[] = []
+  resultPrompts: DraftResultPrompt[] = [],
+  enteredResultPrompts: DraftResultPrompt[] = []
 ): BulkResultEnforcementChildResultPrompts {
   return {
     shortCode,
@@ -181,7 +186,7 @@ function buildChildResultPrompts(
     resolvedResultLabel: label,
     promptChoices,
     resultPrompts,
-    enteredResultPrompts: [],
+    enteredResultPrompts,
     resolveResultError: null
   };
 }
@@ -193,6 +198,7 @@ describe('ResultInformationComponent', () => {
   let deletedResultIds: string[];
   let addAnotherResultEvents: void[];
   let continueClickedEvents: CapturedResultPrompts[][];
+  let findAvailableHearingEvents: FindAvailableHearingEvent[];
 
   // The component tracks its rendered ResultPromptsFormComponent instances
   // internally via a private viewChildren signal - reading it directly (rather
@@ -207,6 +213,7 @@ describe('ResultInformationComponent', () => {
     deletedResultIds = [];
     addAnotherResultEvents = [];
     continueClickedEvents = [];
+    findAvailableHearingEvents = [];
 
     // ResultPromptsFormComponent belongs to a different feature, has its own
     // dedicated test suite, and depends on a real NgForm. Rather than
@@ -241,6 +248,7 @@ describe('ResultInformationComponent', () => {
     component.deleteResult.subscribe(id => deletedResultIds.push(id));
     component.addAnotherResult.subscribe(() => addAnotherResultEvents.push(undefined));
     component.continueClicked.subscribe(captured => continueClickedEvents.push(captured));
+    component.findAvailableHearing.subscribe(event => findAvailableHearingEvents.push(event));
 
     fixture.detectChanges();
   });
@@ -309,6 +317,44 @@ describe('ResultInformationComponent', () => {
     component.onAddAnotherResult();
 
     expect(addAnotherResultEvents.length).toBe(1);
+  });
+
+  it('should emit findAvailableHearing with the row id and an empty path for a parent result', () => {
+    component.onFindAvailableHearing('entry-1', []);
+
+    expect(findAvailableHearingEvents).toEqual([{ id: 'entry-1', path: [], capturedResults: [] }]);
+  });
+
+  it('should emit findAvailableHearing with the row id and the child path for a child result', () => {
+    component.onFindAvailableHearing('entry-1', ['child']);
+
+    expect(findAvailableHearingEvents).toEqual([
+      { id: 'entry-1', path: ['child'], capturedResults: [] }
+    ]);
+  });
+
+  it('should submit any rendered prompts forms and include their captured values when finding an available hearing', () => {
+    fixture.componentRef.setInput('results', [
+      buildResolvedResultEntry('entry-1', 'TEXT', 'Text'),
+      buildEmptyResultEntry('entry-2')
+    ]);
+    fixture.detectChanges();
+
+    const submittedPrompts = [buildDraftResultPrompt('ref-1', 'Has previous convictions')];
+    const promptsForm = promptsForms()[0];
+    jest.spyOn(promptsForm, 'submit').mockImplementation(() => {
+      promptsForm.formSubmit.emit(submittedPrompts);
+    });
+
+    component.onFindAvailableHearing('entry-2', []);
+
+    expect(findAvailableHearingEvents).toEqual([
+      {
+        id: 'entry-2',
+        path: [],
+        capturedResults: [{ id: 'entry-1', resultPrompts: submittedPrompts, children: [] }]
+      }
+    ]);
   });
 
   it('should not emit continueClicked when a selected result has not resolved to a match', () => {
@@ -510,6 +556,76 @@ describe('ResultInformationComponent', () => {
       expect(promptsForms().length).toBe(1);
     });
 
+    it('should surface a validation error instead of continuing when an NHMC child has no hearing allocated, and continue once one is allocated', () => {
+      const errorEvents: (ValidationError[] | null)[] = [];
+      component.errors.subscribe(event => errorEvents.push(event));
+      fixture.componentRef.setInput('results', [
+        buildResolvedResultEntry(
+          'entry-1',
+          'AECB',
+          'Adjournment (bulk enforcement case)',
+          [],
+          [],
+          [buildChildResultPrompts('nhmc', "Next hearing in magistrates' court", ['nhmc'])]
+        )
+      ]);
+      fixture.detectChanges();
+      component.onParentFormValidityChange('entry-1', true);
+      fixture.detectChanges();
+
+      component.onContinue();
+      expect(continueClickedEvents).toEqual([]);
+      expect(errorEvents[errorEvents.length - 1]).toEqual([
+        {
+          id: expect.any(String),
+          message: 'Select a next hearing for Adjournment (bulk enforcement case)'
+        }
+      ]);
+
+      const allocatedHearingPrompts = [buildDraftResultPrompt('HDATE', 'Date of hearing')];
+      fixture.componentRef.setInput('results', [
+        buildResolvedResultEntry(
+          'entry-1',
+          'AECB',
+          'Adjournment (bulk enforcement case)',
+          [],
+          [],
+          [
+            buildChildResultPrompts(
+              'nhmc',
+              "Next hearing in magistrates' court",
+              ['nhmc'],
+              [],
+              [],
+              allocatedHearingPrompts
+            )
+          ]
+        )
+      ]);
+      fixture.detectChanges();
+      component.onParentFormValidityChange('entry-1', true);
+      fixture.detectChanges();
+
+      const [parentForm] = promptsForms();
+      const parentPrompts = [buildDraftResultPrompt('ref-parent', 'Parent prompt')];
+      jest.spyOn(parentForm, 'submit').mockImplementation(() => {
+        parentForm.formSubmit.emit(parentPrompts);
+      });
+
+      component.onContinue();
+
+      expect(continueClickedEvents).toEqual([
+        [
+          {
+            id: 'entry-1',
+            resultPrompts: parentPrompts,
+            children: [{ path: ['nhmc'], resultPrompts: allocatedHearingPrompts }]
+          }
+        ]
+      ]);
+      expect(errorEvents[errorEvents.length - 1]).toBeNull();
+    });
+
     it('should capture and emit prompt values from both the parent and a resolved child on continue', () => {
       fixture.componentRef.setInput('results', [
         buildResolvedResultEntry(
@@ -601,6 +717,56 @@ describe('ResultInformationComponent', () => {
           }
         ]
       ]);
+    });
+  });
+
+  describe('errors', () => {
+    let errorEvents: (ValidationError[] | null)[];
+
+    beforeEach(() => {
+      errorEvents = [];
+      component.errors.subscribe(event => errorEvents.push(event));
+    });
+
+    it('should combine validation errors emitted by the parent and a child form', () => {
+      fixture.componentRef.setInput('results', [
+        buildResolvedResultEntry(
+          'entry-1',
+          'AECB',
+          'Adjournment (bulk enforcement case)',
+          [],
+          [],
+          [buildChildResultPrompts('child', 'Child result', ['child'])]
+        )
+      ]);
+      fixture.detectChanges();
+      component.onParentFormValidityChange('entry-1', true);
+      fixture.detectChanges();
+      const [parentForm, childForm] = promptsForms();
+      const parentError: ValidationError = {
+        id: 'parent-error',
+        message: 'Enter account note line 1'
+      };
+      const childError: ValidationError = { id: 'child-error', message: 'Enter child field' };
+
+      parentForm.errors.emit([parentError]);
+      childForm.errors.emit([childError]);
+
+      expect(errorEvents[errorEvents.length - 1]).toEqual([parentError, childError]);
+    });
+
+    it('should reset to null once every form reports no errors', () => {
+      fixture.componentRef.setInput('results', [
+        buildResolvedResultEntry('entry-1', 'AECB', 'Adjournment (bulk enforcement case)')
+      ]);
+      fixture.detectChanges();
+      const [parentForm] = promptsForms();
+      parentForm.errors.emit([{ id: 'parent-error', message: 'Enter account note line 1' }]);
+      expect(errorEvents[errorEvents.length - 1]).not.toBeNull();
+
+      parentForm.errors.emit(null);
+
+      expect(errorEvents[errorEvents.length - 1]).toBeNull();
     });
   });
 });

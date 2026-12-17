@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
+import { SchedulingService } from '@cpp/scheduling';
 import { NotepadParserService } from '../../../results/core/services/notepad-parser.service';
 import {
   BooleanPromptChoice,
@@ -147,7 +148,8 @@ describe('ResultSelectedHearingsContainer', () => {
         },
         { provide: NotepadParserService, useValue: { fetchParsedResultDefinition } },
         { provide: ActivatedRoute, useValue: {} },
-        { provide: Router, useValue: { navigate } }
+        { provide: Router, useValue: { navigate } },
+        { provide: SchedulingService, useValue: { searchHearingSlots: jest.fn() } }
       ],
       teardown: { destroyAfterEach: false }
     }).compileComponents();
@@ -370,5 +372,43 @@ describe('ResultSelectedHearingsContainer', () => {
     component.onBack();
 
     expect(navigate).toHaveBeenCalledWith(['..'], { relativeTo: expect.anything() });
+  }));
+
+  it('should store the validation errors emitted by result-information, and reset them to null', waitForAsync(() => {
+    setup();
+    const errors = [{ id: 'account-note-line1', message: 'Enter account note line 1' }];
+
+    component.onResultInformationErrors(errors);
+
+    expect(component.errors()).toEqual(errors);
+
+    component.onResultInformationErrors(null);
+
+    expect(component.errors()).toBeNull();
+  }));
+
+  it('should store the pending target and navigate to court-selection when findAvailableHearing is emitted', waitForAsync(() => {
+    setup();
+
+    component.onFindAvailableHearing({ id: 'entry-1', path: ['child'], capturedResults: [] });
+
+    expect(component.store.pendingTarget()).toEqual({ id: 'entry-1', path: ['child'] });
+    expect(navigate).toHaveBeenCalledWith(['..', 'court-selection'], {
+      relativeTo: expect.anything()
+    });
+  }));
+
+  it('should persist captured result prompts for other rows before navigating to find an available hearing', waitForAsync(() => {
+    setup();
+    const id = component.results()[0].id;
+    const resultPrompts = [buildDraftResultPrompt('ref-1', 'Has previous convictions')];
+
+    component.onFindAvailableHearing({
+      id: 'entry-nhmc',
+      path: [],
+      capturedResults: [{ id, resultPrompts, children: [] }]
+    });
+
+    expect(component.results()[0].enteredResultPrompts).toEqual(resultPrompts);
   }));
 });
