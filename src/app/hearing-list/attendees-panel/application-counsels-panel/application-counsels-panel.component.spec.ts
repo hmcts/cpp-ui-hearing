@@ -211,7 +211,29 @@ describe('ApplicationCounselsPanelComponent', () => {
       expect(fixture.componentInstance.formState).toHaveBeenCalledWith({
         added: [],
         updated: [],
-        valid: false
+        valid: true
+      });
+    });
+
+    it('should emit an invalid form state when a mandatory field is cleared', () => {
+      setCounselValuesByIndex(0, { firstName: '', lastName: 'Gray' });
+      expect(fixture.componentInstance.formState).toHaveBeenLastCalledWith(
+        expect.objectContaining({ valid: false })
+      );
+    });
+
+    it('should include a single keystroke edit in the updated counsels', () => {
+      const lastNameElem = fixture.debugElement
+        .queryAll(By.css('section'))[0]
+        .query(By.css('[name=lastName]')).nativeElement;
+
+      lastNameElem.value = 'Gra';
+      lastNameElem.dispatchEvent(new Event('input'));
+
+      expect(fixture.componentInstance.formState).toHaveBeenLastCalledWith({
+        added: [],
+        updated: [expect.objectContaining({ id: 'counselId1', lastName: 'Gra' })],
+        valid: true
       });
     });
 
