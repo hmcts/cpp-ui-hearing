@@ -357,6 +357,65 @@ describe('ResultInformationComponent', () => {
     ]);
   });
 
+  it("should preserve a top-level NHMC result's entered prompts on continue, since it has no form to capture from", () => {
+    const allocatedHearingPrompts = [buildDraftResultPrompt('HDATE', 'Date of hearing')];
+    fixture.componentRef.setInput('results', [
+      buildResolvedResultEntry(
+        'entry-1',
+        'NHMC',
+        "Next hearing in magistrates' court",
+        [],
+        [],
+        [],
+        allocatedHearingPrompts
+      )
+    ]);
+    fixture.detectChanges();
+
+    component.onContinue();
+
+    expect(continueClickedEvents).toEqual([
+      [{ id: 'entry-1', resultPrompts: allocatedHearingPrompts, children: [] }]
+    ]);
+  });
+
+  it("should preserve a top-level NHMC result's entered prompts when finding an available hearing for a different result", () => {
+    const allocatedHearingPrompts = [buildDraftResultPrompt('HDATE', 'Date of hearing')];
+    fixture.componentRef.setInput('results', [
+      buildResolvedResultEntry(
+        'entry-1',
+        'NHMC',
+        "Next hearing in magistrates' court",
+        [],
+        [],
+        [],
+        allocatedHearingPrompts
+      ),
+      buildResolvedResultEntry(
+        'entry-2',
+        'AECB',
+        'Adjournment (bulk enforcement case)',
+        [],
+        [],
+        [buildChildResultPrompts('nhmc', "Next hearing in magistrates' court", ['nhmc'])]
+      )
+    ]);
+    fixture.detectChanges();
+
+    component.onFindAvailableHearing('entry-2', ['nhmc']);
+
+    expect(findAvailableHearingEvents).toEqual([
+      {
+        id: 'entry-2',
+        path: ['nhmc'],
+        capturedResults: [
+          { id: 'entry-1', resultPrompts: allocatedHearingPrompts, children: [] },
+          { id: 'entry-2', resultPrompts: [], children: [{ path: ['nhmc'], resultPrompts: [] }] }
+        ]
+      }
+    ]);
+  });
+
   it('should not emit continueClicked when a selected result has not resolved to a match', () => {
     fixture.componentRef.setInput('results', [
       buildEmptyResultEntry('entry-1'),

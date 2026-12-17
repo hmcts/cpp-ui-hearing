@@ -167,8 +167,15 @@ export class ResultInformationComponent {
 
     return resultsWithPromptsForm.map(result => ({
       id: result.id,
+      // A top-level NHMC result is rendered as a read-only summary rather
+      // than a form (see nhmcLink in the template), so nothing is ever
+      // captured via onFormSubmit for its path. Falling back to [] in that
+      // case would wipe out prompts already set elsewhere (e.g. by
+      // allocating a hearing), so fall back to what was already entered
+      // instead - same reasoning as the per-child fallback just below.
       resultPrompts:
-        this.capturedResultPrompts.get(this.capturedResultPromptsKey(result.id, [])) ?? [],
+        this.capturedResultPrompts.get(this.capturedResultPromptsKey(result.id, [])) ??
+        result.enteredResultPrompts,
       children: result.children
         .filter(child => child.resolvedResult && child.resolvedResultLabel)
         .map(child => ({
