@@ -222,6 +222,21 @@ describe('ApplicationCounselsPanelComponent', () => {
       );
     });
 
+    it('should include a single keystroke edit in the updated counsels', () => {
+      const lastNameElem = fixture.debugElement
+        .queryAll(By.css('section'))[0]
+        .query(By.css('[name=lastName]')).nativeElement;
+
+      lastNameElem.value = 'Gra';
+      lastNameElem.dispatchEvent(new Event('input'));
+
+      expect(fixture.componentInstance.formState).toHaveBeenLastCalledWith({
+        added: [],
+        updated: [expect.objectContaining({ id: 'counselId1', lastName: 'Gra' })],
+        valid: true
+      });
+    });
+
     it('should handle a counsel being updated', () => {
       setCounselValuesByIndex(0, { firstName: '*', lastName: '*' });
       expect(fixture.componentInstance.formState).toHaveBeenLastCalledWith({

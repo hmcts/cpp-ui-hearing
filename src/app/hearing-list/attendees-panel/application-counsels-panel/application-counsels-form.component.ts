@@ -210,19 +210,21 @@ export class ApplicationCounselsFormComponent implements OnInit, AfterViewInit {
   }
 
   handleCounselsChanged() {
+    // form.value is already up to date when valueChanges fires, whereas
+    // [(ngModel)] only writes into each item afterwards, so read from the form
+    const latest = this.counselItems.map(item => ({ ...item, ...this.form.value[item.id] }));
+
     // Determine the counsels added by the form by virtue of their ids not
     // existing in the initial (persisted) counsels array. When the form is in
     // its default state, we do not consider this item as added until it is modified
     const added = this.isDefaultForm
       ? []
-      : this.counselItems.filter(
-          item => !this.initialCounsels.find(counsel => counsel.id === item.id)
-        );
+      : latest.filter(item => !this.initialCounsels.find(counsel => counsel.id === item.id));
 
     // Determine the counsels updated by this form by inspecting for any differences
     // existing in the initial (persisted) counsels and those counsels with the same
     // id that may have received updates through the form inputs
-    const updated = this.counselItems.filter(next => {
+    const updated = latest.filter(next => {
       const prev = this.initialCounsels.find(counsel => counsel.id === next.id);
 
       return (
