@@ -298,6 +298,7 @@ describe('AllocateHearingContainer', () => {
   it('should map the submitted filters to search params and start a search', waitForAsync(() => {
     setup();
     fixture.detectChanges();
+    component.store.setHearingsSelection(['hearing-1', 'hearing-2', 'hearing-3'], true, 100);
     const organisationUnit = { id: 'court-1', oucode: 'B01CX' } as OrganisationUnit;
     const filters = {
       organisationUnit,
@@ -313,13 +314,15 @@ describe('AllocateHearingContainer', () => {
       ouCode: 'B01CX',
       pageNumber: 1,
       pageSize: 10,
-      jurisdiction: 'MAGISTRATES'
+      jurisdiction: 'MAGISTRATES',
+      slots: 3
     });
   }));
 
   it('should re-search with the previous filters and the new page number', waitForAsync(() => {
     setup();
     fixture.detectChanges();
+    component.store.setHearingsSelection(['hearing-1', 'hearing-2', 'hearing-3'], true, 100);
     component.onSearch({ sessionStartDate: '2026-12-16' } as SchedulingFilters);
     searchHearingSlots.mockClear();
 
@@ -329,7 +332,8 @@ describe('AllocateHearingContainer', () => {
       sessionStartDate: '2026-12-16',
       pageNumber: 2,
       pageSize: 10,
-      jurisdiction: 'MAGISTRATES'
+      jurisdiction: 'MAGISTRATES',
+      slots: 3
     });
   }));
 

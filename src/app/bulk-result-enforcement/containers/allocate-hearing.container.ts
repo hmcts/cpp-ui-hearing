@@ -111,7 +111,11 @@ export class AllocateHearingContainer {
       ouCode: organisationUnit?.oucode,
       pageNumber,
       pageSize: this.store.hearingSlotsPageSize(),
-      jurisdiction: 'MAGISTRATES'
+      jurisdiction: 'MAGISTRATES',
+      // The one allocated session is shared across every selected case, so
+      // it must have at least this many free slots, or a booking for a large
+      // batch could silently short-change some cases.
+      slots: this.store.selectedHearingIds().length
     };
   }
 
