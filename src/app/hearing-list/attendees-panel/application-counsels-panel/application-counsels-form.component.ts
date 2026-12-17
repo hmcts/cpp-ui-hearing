@@ -233,9 +233,9 @@ export class ApplicationCounselsFormComponent implements OnInit, AfterViewInit {
       );
     });
 
-    // Validity of the form is when no counsels have been removed, and a new or
-    // updated counsel exists
-    const valid = this.form.valid && (added.length !== 0 || updated.length !== 0);
+    // Valid whenever all mandatory fields are populated, even if nothing has
+    // changed, to match the other attendee panels
+    const valid = this.form.valid;
 
     this.state.emit({
       added,
