@@ -596,6 +596,13 @@ describe('ResultInformationComponent', () => {
       expect(promptsForms()[1].requiredPromptChoices).toEqual(childPromptChoices);
     });
 
+    it('should build the missing-hearing id without CSS-special characters, even for a multi-segment path', () => {
+      const id = component.nhmcErrorId('entry-1', ['nhmc', 'grandchild-nhmc']);
+
+      expect(id).toBe('missing-hearing-entry-1-nhmc-grandchild-nhmc');
+      expect(id).not.toContain('>');
+    });
+
     it('should not instantiate a prompts form for an NHMC child even once visible', () => {
       fixture.componentRef.setInput('results', [
         buildResolvedResultEntry(
@@ -824,6 +831,57 @@ describe('ResultInformationComponent', () => {
       expect(errorEvents[errorEvents.length - 1]).not.toBeNull();
 
       parentForm.errors.emit(null);
+
+      expect(errorEvents[errorEvents.length - 1]).toBeNull();
+    });
+
+    it("should clear a deleted result's form errors from the aggregated output", () => {
+      fixture.componentRef.setInput('results', [
+        buildResolvedResultEntry('entry-1', 'AECB', 'Adjournment (bulk enforcement case)')
+      ]);
+      fixture.detectChanges();
+      const [parentForm] = promptsForms();
+      parentForm.errors.emit([{ id: 'parent-error', message: 'Enter account note line 1' }]);
+      expect(errorEvents[errorEvents.length - 1]).not.toBeNull();
+
+      component.onDeleteResult('entry-1');
+
+      expect(errorEvents[errorEvents.length - 1]).toBeNull();
+    });
+
+    it("should clear a result's form errors when its selected result changes", () => {
+      fixture.componentRef.setInput('results', [
+        buildResolvedResultEntry('entry-1', 'AECB', 'Adjournment (bulk enforcement case)')
+      ]);
+      fixture.detectChanges();
+      const [parentForm] = promptsForms();
+      parentForm.errors.emit([{ id: 'parent-error', message: 'Enter account note line 1' }]);
+      expect(errorEvents[errorEvents.length - 1]).not.toBeNull();
+
+      component.onSelectResult('entry-1', 'TEXT');
+
+      expect(errorEvents[errorEvents.length - 1]).toBeNull();
+    });
+
+    it("should clear a deleted result's child form errors from the aggregated output", () => {
+      fixture.componentRef.setInput('results', [
+        buildResolvedResultEntry(
+          'entry-1',
+          'AECB',
+          'Adjournment (bulk enforcement case)',
+          [],
+          [],
+          [buildChildResultPrompts('child', 'Child result', ['child'])]
+        )
+      ]);
+      fixture.detectChanges();
+      component.onParentFormValidityChange('entry-1', true);
+      fixture.detectChanges();
+      const [, childForm] = promptsForms();
+      childForm.errors.emit([{ id: 'child-error', message: 'Enter child field' }]);
+      expect(errorEvents[errorEvents.length - 1]).not.toBeNull();
+
+      component.onDeleteResult('entry-1');
 
       expect(errorEvents[errorEvents.length - 1]).toBeNull();
     });

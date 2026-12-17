@@ -119,16 +119,10 @@ export const withBulkResultEnforcementSearch = () =>
             )
           })),
         // Used once a batch has been submitted and the user wants to start a
-        // fresh search/selection (e.g. "Result more cases"), rather than
-        // leaving the just-submitted (now in-flight) hearings looking
-        // selectable in a stale, unrefreshed table.
-        clearHearingsSelection: (): void =>
-          patchState(
-            store,
-            (): Partial<BulkResultEnforcementSearchState> => ({
-              selectedHearingIds: []
-            })
-          ),
+        // fresh search (e.g. "Result more cases") - clears the previous
+        // batch's filters and results rather than leaving them looking
+        // live/selectable in a stale, unrefreshed table.
+        resetSearch: (): void => patchState(store, () => initialBulkResultEnforcementSearchState),
         search: rxMethod<SearchBulkResultEnforcement>(
           pipe(
             tap(({ filterOptions }) => patchState(store, () => ({ filterOptions }))),

@@ -230,6 +230,25 @@ describe('withBulkResultEnforcementSearch', () => {
     });
   });
 
+  describe('resetSearch', () => {
+    it('should reset the filters, results and selection back to the initial state', () => {
+      bulkResultEnforcementService.getHearings.mockReturnValueOnce(
+        of({ groups: toGroups([hearing]), totalPages: 2, totalMatched: 1, inFlightCount: 1 })
+      );
+      store.search({ filterOptions: { courtSession: 'AM', pageNumber: 1, pageSize: 100 } });
+      store.setHearingsSelection(['1'], true, maxSelection);
+
+      store.resetSearch();
+
+      expect(store.filterOptions()).toEqual(initialBulkResultEnforcementSearchState.filterOptions);
+      expect(store.hearings()).toEqual([]);
+      expect(store.hearingsById()).toEqual({});
+      expect(store.hasSearched()).toBe(false);
+      expect(store.selectedHearingIds()).toEqual([]);
+      expect(store.totalMatched()).toBe(0);
+    });
+  });
+
   describe('setHearingsSelection', () => {
     it('should toggle a hearing into the selection', () => {
       store.setHearingsSelection(['1'], true, maxSelection);

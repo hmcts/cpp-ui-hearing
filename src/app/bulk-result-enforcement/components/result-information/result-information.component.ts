@@ -87,10 +87,12 @@ export class ResultInformationComponent {
 
   onSelectResult(id: string, shortCode: string): void {
     this.parentFormValid.delete(id);
+    this.clearFormErrorsFor(id);
     this.selectResult.emit({ id, shortCode });
   }
 
   onDeleteResult(id: string): void {
+    this.clearFormErrorsFor(id);
     this.deleteResult.emit(id);
   }
 
@@ -117,7 +119,7 @@ export class ResultInformationComponent {
   }
 
   nhmcErrorId(id: string, path: string[]): string {
-    return `missing-hearing-${id}-${path.join('>')}`;
+    return `missing-hearing-${id}-${path.join('-')}`;
   }
 
   onParentFormValidityChange(id: string, valid: boolean): void {
@@ -194,6 +196,14 @@ export class ResultInformationComponent {
 
   private capturedResultPromptsKey(id: string, path: string[]): string {
     return `${id}|${path.join('>')}`;
+  }
+
+  private clearFormErrorsFor(id: string): void {
+    const prefix = this.capturedResultPromptsKey(id, []);
+    Array.from(this.formErrorsByKey.keys())
+      .filter(key => key.startsWith(prefix))
+      .forEach(key => this.formErrorsByKey.delete(key));
+    this.emitAggregatedErrors();
   }
 
   private emitAggregatedErrors(): void {
