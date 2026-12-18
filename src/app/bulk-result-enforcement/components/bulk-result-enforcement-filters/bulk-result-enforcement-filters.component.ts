@@ -38,6 +38,7 @@ export class BulkResultEnforcementFiltersComponent implements OnInit {
   readonly businessTypeOptions = input<SelectOption<string>[]>([]);
 
   readonly today = getCPPDate().getCurrentDate();
+  private readonly defaultHearingDate = getCPPDate().format(this.today);
 
   readonly submitForm = output<BulkResultEnforcementFilters>();
   readonly resetFilters = output<void>();
@@ -74,7 +75,7 @@ export class BulkResultEnforcementFiltersComponent implements OnInit {
   }
 
   handleResetForm(form: NgForm): void {
-    form.reset();
+    form.reset({ hearingDate: this.defaultHearingDate, courtSession: 'ANY' });
     this.courtroomOptions = [];
     this.resetFilters.emit();
   }
