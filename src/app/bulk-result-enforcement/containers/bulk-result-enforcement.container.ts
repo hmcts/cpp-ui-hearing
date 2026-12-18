@@ -42,6 +42,11 @@ export class BulkResultEnforcementContainer {
     this.store.resetSelectedResults();
   }
 
+  onResetFilters(): void {
+    this.store.resetSearch();
+    this.store.resetSelectedResults();
+  }
+
   onPageChange(pageNumber: number): void {
     this.store.search({
       filterOptions: { ...this.store.filterOptions(), pageNumber },

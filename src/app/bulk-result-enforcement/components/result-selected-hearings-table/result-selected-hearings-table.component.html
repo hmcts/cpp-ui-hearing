@@ -30,8 +30,9 @@
     <tr pdk-table-row data-test-id="resultSelectedHearingRow">
       @for (column of columnConfig(); track column.key) {
       <td pdk-table-cell>
-        @if (column.key === 'dateOfBirth') { {{ hearing.dateOfBirth | date : 'dd MMMM yyyy' }} }
-        @else if (column.key === 'urn') {
+        @if (column.key === 'dateOfBirth') { @if (hearing.dateOfBirth) {
+        {{ hearing.dateOfBirth | date : 'dd MMMM yyyy' }}
+        } @else { - } } @else if (column.key === 'urn') {
         <span pdk-link>{{ hearing.urn }}</span>
         } @else if (column.key === 'offences') { {{ hearing.offences.join(', ') }} } @else {
         {{ hearing[column.key] }} @if (column.key === 'businessType' && hearing.failedToShare) {
