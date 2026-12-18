@@ -59,6 +59,7 @@ import {
   getActiveOrdersExcludeForCurrentHearing,
   getCommissionOfNewOffenceBreachApplicationTypes,
   getCurrentHearingCasesAndApplicationsDefendants,
+  getCustodialEstablishmentsForSelectedDay,
   getStandaloneAncillaryResults,
   isPleaApplicable,
   isVerdictsPageAvailable,
@@ -164,6 +165,10 @@ export class ManageHearingContainer implements OnDestroy, OnInit {
 
   private readonly ancillaryErrorMessage =
     'result must include a final or interim result before it can be shared';
+
+  readonly custodialEstablishmentsForDay = this.store.selectSignal(
+    getCustodialEstablishmentsForSelectedDay
+  );
 
   constructor(
     private store: Store<ResultsState>,

@@ -1,3 +1,4 @@
+import { By } from '@angular/platform-browser';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ApplicationResultDetailsComponent } from './application-result-details.component';
 import { Component, Input, Output, EventEmitter } from '@angular/core';
@@ -42,6 +43,7 @@ class MockApplicationSubjectComponent {
   imports: [JsonPipe]
 })
 class MockDefendantLevelDetailComponent {
+  @Input() hearingDayCustodialEstablishment: string | undefined;
   @Input() hearing: HearingDetail;
   @Input() hearingId: string;
   @Input() defendant: any;
@@ -214,5 +216,46 @@ describe('ApplicationResultDetailsComponent', () => {
     const event = 'participantId';
     component.onSelectedParticipant.emit(event);
     expect(component.onSelectedParticipant.emit).toHaveBeenCalledWith(event);
+  });
+
+  describe('#getHearingDayCustodialEstablishment', () => {
+    const aggregate = {
+      applications: [
+        { id: 'app1', subject: { id: 'subject-1' } },
+        { id: 'app2', subject: { id: 'subject-2' } }
+      ],
+      subject: { id: 'subject-1' },
+      masterDefendant: { prosecutionCases: [{ id: 'case-1' }], masterDefendantId: 'master-1' }
+    } as unknown as ApplicationAggregate;
+
+    it('should return the establishment recorded for the master defendant on the selected day', () => {
+      fixture.componentRef.setInput('custodialEstablishmentsForDay', {
+        'master-1': 'HMP Brixton',
+        'subject-2': 'HMP Durham'
+      });
+
+      expect(component.getHearingDayCustodialEstablishment(aggregate)).toBe('HMP Brixton');
+    });
+
+    it("should fall back to an application subject's establishment", () => {
+      fixture.componentRef.setInput('custodialEstablishmentsForDay', { 'subject-2': 'HMP Durham' });
+
+      expect(component.getHearingDayCustodialEstablishment(aggregate)).toBe('HMP Durham');
+    });
+
+    it('should return undefined when nothing is recorded for the day', () => {
+      expect(component.getHearingDayCustodialEstablishment(aggregate)).toBeUndefined();
+    });
+
+    it('should pass the establishment to the defendant details', () => {
+      component.courtApplications = [aggregate];
+      fixture.componentRef.setInput('custodialEstablishmentsForDay', { 'master-1': 'HMP Brixton' });
+      fixture.detectChanges();
+
+      const defendantDetails: MockDefendantLevelDetailComponent = fixture.debugElement.query(
+        By.directive(MockDefendantLevelDetailComponent)
+      ).componentInstance;
+      expect(defendantDetails.hearingDayCustodialEstablishment).toBe('HMP Brixton');
+    });
   });
 });

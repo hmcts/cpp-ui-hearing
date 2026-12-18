@@ -20,6 +20,7 @@ import {
   CheckInAsProsecutor,
   SearchAvailableHearingsFormOptions,
   ExtendMagistratesAccessPermission,
+  HearingDayCustodialEstablishment,
   HearingDetailResponse,
   CheckInPayload,
   HearingLockState,
@@ -725,6 +726,17 @@ export const setTrialEffectivenessError = createAction(
   props<{ error: ValidationError[] | null }>()
 );
 
+/**
+ * Replaces the hearing's custodial establishments per day with the ones recorded after a share.
+ */
+export const updateHearingDayCustodialEstablishments = createAction(
+  'UPDATE_HEARING_DAY_CUSTODIAL_ESTABLISHMENTS',
+  props<{
+    hearingId: string;
+    hearingDayCustodialEstablishments: HearingDayCustodialEstablishment[];
+  }>()
+);
+
 export type HearingAction =
   | LoadHearingListAction
   | LoadHearingListSuccessAction
@@ -805,4 +817,5 @@ export type HearingAction =
   | ReturnType<typeof storeDefendantVerdictData>
   | ReturnType<typeof resetVerdictAction>
   | ReturnType<typeof setDefendantOffence>
-  | ReturnType<typeof setTrialEffectivenessError>;
+  | ReturnType<typeof setTrialEffectivenessError>
+  | ReturnType<typeof updateHearingDayCustodialEstablishments>;

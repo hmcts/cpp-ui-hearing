@@ -12,3 +12,4 @@ export * from './route';
 export * from './extend-magistrates-access';
 export * from './court-order';
 export * from './future-hearings';
+export * from './hearing-day-custodial-establishment';

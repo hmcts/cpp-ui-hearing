@@ -5,6 +5,7 @@ exports[`Applications result details container should have the expected template
   applicationCaseStatus$={[Function _Store]}
   applicationResults={[Function Array]}
   courtApplications={[Function Array]}
+  custodialEstablishmentsForDay={[Function Function]}
   guiltyPleasValues={[Function Array]}
   hearingType={[Function String]}
   isAmendApplicationPermission$={[Function _Store]}
@@ -78,6 +79,11 @@ exports[`Applications result details container should have the expected template
     </div>
     <div>
       applicationCaseStatus: 
+    </div>
+    <div>
+      custodialEstablishmentsForDay: {
+    "master-a": "HMP Brixton"
+  }
     </div>
   </application-result-details>
 </application-result-details-container>

@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  EventEmitter,
+  Input,
+  input,
+  Output
+} from '@angular/core';
 import {
   ApplicationAggregate,
   CourtApplication,
@@ -17,6 +24,10 @@ import { ApplicationSubjectComponent } from './application-subject.component';
 import { DefendantLevelDetailComponent } from '../defendant-level-detail/defendant-level-detail.component';
 import { ShareableResultsContainerComponent } from '../../results/share-results/shareable-results.container';
 import { ApplicationResultsComponent } from './application-results.component';
+import {
+  CustodialEstablishmentsForDay,
+  findCustodialEstablishmentForDay
+} from '../../core/selectors/hearing-day-custodial-establishment';
 
 @Component({
   selector: 'application-result-details',
@@ -42,6 +53,7 @@ import { ApplicationResultsComponent } from './application-results.component';
         [caseStatus]="caseStatus"
         [todayDefendantsAttendance]="todayDefendantsAttendance"
         [selectedHearingDate]="selectedHearingDate"
+        [hearingDayCustodialEstablishment]="getHearingDayCustodialEstablishment(application)"
         (onOutstandingFine)="onOutstandingFine.emit($event)"
         (onPresenceChanged)="onPresenceChanged.emit($event)"
         (onYouthCourtToggle)="onYouthCourtToggle.emit($event)"
@@ -129,6 +141,8 @@ export class ApplicationResultDetailsComponent {
   @Input() applicationCaseStatus: string;
   @Input() amendApplicationPermission: boolean;
   @Input() caseStatus: string;
+  /** Custodial establishments recorded for the selected hearing day (multi-day hearings only). */
+  readonly custodialEstablishmentsForDay = input<CustodialEstablishmentsForDay>({});
   @Output() onGoToEnterResult: EventEmitter<void> = new EventEmitter();
   @Output() onOutstandingFine: EventEmitter<{
     defendantId: string;
@@ -139,4 +153,12 @@ export class ApplicationResultDetailsComponent {
   @Output() onYouthCourtToggle: EventEmitter<string> = new EventEmitter();
   @Output() onPresenceChanged: EventEmitter<any> = new EventEmitter();
   @Output() onSelectedParticipant: EventEmitter<string> = new EventEmitter();
+
+  getHearingDayCustodialEstablishment = (application: ApplicationAggregate): string | undefined =>
+    findCustodialEstablishmentForDay(
+      this.custodialEstablishmentsForDay(),
+      application.masterDefendant?.masterDefendantId,
+      application.subject?.id,
+      ...(application.applications || []).map(courtApplication => courtApplication?.subject?.id)
+    );
 }
