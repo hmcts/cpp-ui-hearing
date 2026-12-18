@@ -73,9 +73,11 @@ export class ResultInformationComponent {
   private readonly promptsForms = viewChildren(ResultPromptsFormComponent);
   private readonly capturedResultPrompts = new Map<string, DraftResultPrompt[]>();
   private readonly formErrorsByKey = new Map<string, ValidationError[] | null>();
-  // Reserved formErrorsByKey entry for the "Select a next hearing" errors,
-  // which apply across all results/children rather than to one result's own
-  // prompts form, so they can't use a capturedResultPromptsKey(id, path) key.
+  // Reserved formErrorsByKey entry for Find Hearing only: the "Select a next hearing" errors
+  // built by buildMissingHearingErrors for NHMC results that still need a hearing allocated via
+  // "Find an available hearing". These aren't reported by any result's own prompts form (NHMC
+  // renders a read-only summary, not a form - see nhmcLink), so they can't use a
+  // capturedResultPromptsKey(id, path) key and get this one fixed key instead.
   private readonly missingHearingErrorsKey = '__missing_hearing_errors__';
   // Mandatory children only become relevant once the parent's own required
   // prompt choices (e.g. a ONEOF radio selection) have been answered, so their
@@ -201,9 +203,11 @@ export class ResultInformationComponent {
     return `${id}|${path.join('>')}`;
   }
 
-  // Clears errors for this result and all of its children in one go: every
-  // child's key is prefixed with its parent's capturedResultPromptsKey(id, []),
-  // so matching on that prefix catches the whole subtree.
+  // Prefix match, not an exact delete, because the caller (onSelectResult/onDeleteResult) only
+  // has the result's id - not the paths of whatever children it currently has - so it has no way
+  // to name their exact "<id>|<path>" keys. Every child's key still starts with the same "<id>|"
+  // prefix, so matching on that finds and clears the result's own entry plus all of its
+  // children's, without needing to know those paths up front.
   private clearFormErrorsFor(id: string): void {
     const prefix = this.capturedResultPromptsKey(id, []);
     Array.from(this.formErrorsByKey.keys())
