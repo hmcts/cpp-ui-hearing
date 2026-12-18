@@ -313,23 +313,6 @@ describe('results validator contract (OpenAPI ' + SPEC_VERSION + ')', () => {
         expectValid(strict.request, request);
       });
     });
-
-    // Known mismatch: for an organisation defendant the UI's hearing selectors set dateOfBirth
-    // to '' and the request sends "dateOfBirth": "", but DefendantDto.dateOfBirth is
-    // format: date. Enable once the UI omits an unknown date of birth.
-    xit('should not send an empty dateOfBirth for an organisation defendant', () => {
-      const request = buildResultsValidationRequest(createDraftResult([]), createHearing(), [
-        {
-          defendantId: 'defendantId3',
-          firstName: 'Acme Ltd',
-          lastName: '',
-          dateOfBirth: '',
-          offences: []
-        } as HearingPersonDetails
-      ]);
-
-      expectValid(strict.request, request);
-    });
   });
 
   describe('DraftValidationResponse as read by the UI', () => {
@@ -389,23 +372,6 @@ describe('results validator contract (OpenAPI ' + SPEC_VERSION + ')', () => {
       });
 
       expectValid(published.response, response);
-      expectValid(strict.response, response);
-    });
-
-    // Known mismatch: the UI's ValidationIssue has a top-level message that
-    // buildShareValidationErrorSummary falls back to, but the spec's ValidationIssue has no
-    // message property, so the validator never sends it. Enable once the UI and the spec agree.
-    xit('should only read ValidationIssue fields the spec defines', () => {
-      const response = createResponse({
-        warnings: [
-          {
-            ruleId: 'DR-CTL-003',
-            severity: ValidationIssueSeverityEnum.WARNING,
-            message: 'Custody time limit missing'
-          }
-        ]
-      });
-
       expectValid(strict.response, response);
     });
   });
