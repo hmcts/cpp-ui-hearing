@@ -30,7 +30,7 @@ export class ResultsSubmittedContainer {
   });
 
   onResultMoreCases(): void {
-    this.store.clearHearingsSelection();
+    this.store.resetSearch();
     this.store.resetSelectedResults();
     this.store.resetSubmission();
     this.router.navigate(['..'], { relativeTo: this.route });

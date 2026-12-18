@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
+import { SchedulingService } from '@cpp/scheduling';
 import { NotepadParserService } from '../../../results/core/services/notepad-parser.service';
 import { BulkResultEnforcementResultDefinition } from '../../model';
 import { bulkResultEnforcementResultDefinitionsGuard } from '../bulk-result-enforcement-result-definitions.guard';
@@ -41,7 +42,8 @@ describe('bulkResultEnforcementResultDefinitionsGuard', () => {
           provide: Router,
           useValue: { navigateByUrl }
         },
-        { provide: NotepadParserService, useValue: { fetchParsedResultDefinition: jest.fn() } }
+        { provide: NotepadParserService, useValue: { fetchParsedResultDefinition: jest.fn() } },
+        { provide: SchedulingService, useValue: { searchHearingSlots: jest.fn() } }
       ],
       teardown: { destroyAfterEach: false }
     });

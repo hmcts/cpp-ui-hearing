@@ -6,6 +6,7 @@
       [initialValues]="store.filterOptions()"
       [businessTypeOptions]="store.businessTypeOptions()"
       (submitForm)="onSubmitFormFilters($event)"
+      (resetFilters)="onResetFilters()"
     >
     </bulk-result-enforcement-filters>
 

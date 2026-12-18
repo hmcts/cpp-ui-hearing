@@ -10,6 +10,7 @@ import {
   buildCheckResultInformationGroups,
   buildCheckResultInformationRows,
   groupHearingsIntoSections,
+  isResultReadyToContinue,
   mapBatchSubmissionErrorToMessage,
   toHearings
 } from '../bulk-result-enforcement.helper';
@@ -416,6 +417,91 @@ describe('buildCheckResultInformationRows', () => {
     );
 
     expect(rows.find(row => row.label === 'Next hearing')).toBeUndefined();
+  });
+});
+
+describe('isResultReadyToContinue', () => {
+  function buildEnteredPrompt(): DraftResultPrompt {
+    return {
+      type: 'DATE',
+      promptId: 'id-HDATE',
+      promptRef: 'HDATE',
+      label: 'Date of hearing',
+      value: '2027-01-12'
+    };
+  }
+
+  function buildChild(
+    overrides: Partial<BulkResultEnforcementChildResultPrompts> = {}
+  ): BulkResultEnforcementChildResultPrompts {
+    return {
+      shortCode: 'nhmc',
+      label: "Next hearing in magistrates' court",
+      path: ['nhmc'],
+      resolvedResult: null,
+      resolvedResultLabel: "Next hearing in magistrates' court",
+      promptChoices: [],
+      resultPrompts: [],
+      enteredResultPrompts: [],
+      resolveResultError: null,
+      ...overrides
+    };
+  }
+
+  function buildResult(
+    overrides: Partial<BulkResultEnforcementResolvedResult> = {}
+  ): BulkResultEnforcementResolvedResult {
+    return {
+      id: 'entry-1',
+      shortCode: 'AECB',
+      resolvedResult: null,
+      resolvedResultLabel: 'Adjournment (bulk enforcement case)',
+      promptChoices: [],
+      resultPrompts: [],
+      enteredResultPrompts: [],
+      resolveResultError: null,
+      childrenResolved: true,
+      children: [],
+      ...overrides
+    };
+  }
+
+  it('is false when a result has not resolved to a label yet', () => {
+    expect(isResultReadyToContinue(buildResult({ resolvedResultLabel: null }))).toBe(false);
+  });
+
+  it('is true even when an NHMC child has no hearing allocated - that is surfaced as a Continue-time validation error, not a readiness gate', () => {
+    const result = buildResult({ children: [buildChild({ enteredResultPrompts: [] })] });
+
+    expect(isResultReadyToContinue(result)).toBe(true);
+  });
+
+  it('is true once the NHMC child has a hearing allocated', () => {
+    const result = buildResult({
+      children: [buildChild({ enteredResultPrompts: [buildEnteredPrompt()] })]
+    });
+
+    expect(isResultReadyToContinue(result)).toBe(true);
+  });
+
+  it('is unaffected by enteredResultPrompts for a non-NHMC child', () => {
+    const result = buildResult({
+      children: [buildChild({ shortCode: 'child', path: ['child'], enteredResultPrompts: [] })]
+    });
+
+    expect(isResultReadyToContinue(result)).toBe(true);
+  });
+
+  it('is true even for a top-level NHMC result with no hearing allocated', () => {
+    const result = buildResult({ shortCode: 'NHMC', enteredResultPrompts: [] });
+
+    expect(isResultReadyToContinue(result)).toBe(true);
+  });
+
+  it('is true for a top-level NHMC result once a hearing is allocated', () => {
+    const result = buildResult({ shortCode: 'NHMC', enteredResultPrompts: [buildEnteredPrompt()] });
+
+    expect(isResultReadyToContinue(result)).toBe(true);
   });
 });
 

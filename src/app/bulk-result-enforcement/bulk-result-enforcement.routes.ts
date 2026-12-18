@@ -1,5 +1,9 @@
 import { Routes } from '@angular/router';
-import { OrganisationUnitsGuard } from '@cpp/reference-data';
+import {
+  HearingTypesGuard,
+  OrganisationUnitsGuard,
+  RotaBusinessTypesGuard
+} from '@cpp/reference-data';
 import {
   BulkResultEnforcementStore,
   bulkResultEnforcementBusinessTypesGuard,
@@ -48,6 +52,24 @@ export const routes: Routes = [
         canActivate: [resultSelectedHearingsGuard, bulkResultEnforcementResultDefinitionsGuard],
         data: {
           title: 'Result Selected Hearings | Common Platform | GOV.UK'
+        }
+      },
+      {
+        path: 'court-selection',
+        loadComponent: () =>
+          import('./containers/court-selection.container').then(c => c.CourtSelectionContainer),
+        canActivate: [resultSelectedHearingsGuard],
+        data: {
+          title: 'Select Court | Common Platform | GOV.UK'
+        }
+      },
+      {
+        path: 'allocate-hearing',
+        loadComponent: () =>
+          import('./containers/allocate-hearing.container').then(c => c.AllocateHearingContainer),
+        canActivate: [resultSelectedHearingsGuard, RotaBusinessTypesGuard, HearingTypesGuard],
+        data: {
+          title: 'Search For Available Sessions | Common Platform | GOV.UK'
         }
       },
       {

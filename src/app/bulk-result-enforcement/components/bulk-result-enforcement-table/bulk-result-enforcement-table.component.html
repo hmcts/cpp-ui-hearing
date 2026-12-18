@@ -68,9 +68,9 @@
       </td>
       @for (column of columnConfig; track column.key) {
       <td pdk-table-cell [class.offences-cell]="column.key === 'offences'">
-        @if (column.key === 'dateOfBirth') {
+        @if (column.key === 'dateOfBirth') { @if (hearing.dateOfBirth) {
         {{ hearing.dateOfBirth | date : 'dd MMMM yyyy' }}
-        } @else if (column.key === 'urn') {
+        } @else { - } } @else if (column.key === 'urn') {
         <a pdk-link target="_blank" [attr.href]="caseAtAGlanceUrl(hearing.caseId)">{{
           hearing.urn
         }}</a>

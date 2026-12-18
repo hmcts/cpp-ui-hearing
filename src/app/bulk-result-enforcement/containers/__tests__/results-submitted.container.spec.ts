@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
 import { of } from 'rxjs';
+import { SchedulingService } from '@cpp/scheduling';
 import { NotepadParserService } from '../../../results/core/services/notepad-parser.service';
 import { ResolvedParsedResult } from '../../../results/results.interfaces';
 import { ResultsSubmittedContainer } from '../results-submitted.container';
@@ -39,11 +40,17 @@ describe('ResultsSubmittedContainer', () => {
         BulkResultEnforcementStore,
         {
           provide: BulkResultEnforcementService,
-          useValue: { getConfig: jest.fn().mockReturnValue(of({ maxBatchSize: 100 })) }
+          useValue: {
+            getConfig: jest.fn().mockReturnValue(of({ maxBatchSize: 100 })),
+            getHearings: jest
+              .fn()
+              .mockReturnValue(of({ groups: [], totalPages: 0, totalMatched: 0, inFlightCount: 0 }))
+          }
         },
         { provide: NotepadParserService, useValue: { fetchParsedResultDefinition } },
         { provide: ActivatedRoute, useValue: {} },
-        { provide: Router, useValue: { navigate } }
+        { provide: Router, useValue: { navigate } },
+        { provide: SchedulingService, useValue: { searchHearingSlots: jest.fn() } }
       ],
       teardown: { destroyAfterEach: false }
     }).compileComponents();
@@ -102,6 +109,9 @@ describe('ResultsSubmittedContainer', () => {
 
   it('should clear the selection, results and submission state and navigate back when onResultMoreCases is called', waitForAsync(() => {
     setup();
+    component['store'].search({
+      filterOptions: { courtSession: 'AM', pageNumber: 1, pageSize: 100 }
+    });
     component['store'].setHearingsSelection(['hearing-1'], true, 100);
     const id = component['store'].selectedResults()[0].id;
     fetchParsedResultDefinition.mockReturnValue(of(buildResolvedResult('TEXT', 'Text')));
@@ -110,6 +120,12 @@ describe('ResultsSubmittedContainer', () => {
 
     component.onResultMoreCases();
 
+    expect(component['store'].hasSearched()).toBe(false);
+    expect(component['store'].filterOptions()).toEqual({
+      courtSession: 'ANY',
+      pageNumber: 1,
+      pageSize: 100
+    });
     expect(component['store'].selectedHearingIds()).toEqual([]);
     expect(component['store'].resolvedResultEntries()).toHaveLength(1);
     expect(component['store'].resolvedResultEntries()[0].shortCode).toBeNull();

@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subject, of, throwError } from 'rxjs';
+import { SchedulingService } from '@cpp/scheduling';
 import { NotepadParserService } from '../../../results/core/services/notepad-parser.service';
 import { ApplyShareResultsConfirmationContainer } from '../apply-share-results-confirmation.container';
 import { BulkResultEnforcementStore } from '../../state';
@@ -30,7 +31,8 @@ describe('ApplyShareResultsConfirmationContainer', () => {
         },
         { provide: NotepadParserService, useValue: { fetchParsedResultDefinition: jest.fn() } },
         { provide: ActivatedRoute, useValue: {} },
-        { provide: Router, useValue: { navigate } }
+        { provide: Router, useValue: { navigate } },
+        { provide: SchedulingService, useValue: { searchHearingSlots: jest.fn() } }
       ],
       teardown: { destroyAfterEach: false }
     }).compileComponents();

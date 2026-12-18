@@ -1,8 +1,23 @@
 <h2 pdk-typography="heading-medium" pdk-margin-top="6">Result information</h2>
 
-<ng-template #nhmcLink>
+<ng-template #nhmcLink let-id="id" let-path="path" let-resultPrompts="resultPrompts">
+  @if (resultPrompts.length > 0) {
+  <cpp-result-prompts-summary [resultPrompts]="resultPrompts"></cpp-result-prompts-summary>
+  } @else if (hasAttemptedContinue()) {
+  <p
+    class="govuk-error-message"
+    [id]="nhmcErrorId(id, path)"
+    data-test-id="nhmcMissingHearingError"
+  >
+    Select a next hearing
+  </p>
+  }
   <p pdk-margin-top="2" pdk-margin-bottom="0">
-    <a pdk-link href="#" data-test-id="nhmcFindAvailableHearing" (click)="$event.preventDefault()"
+    <a
+      pdk-link
+      href="javascript:void(0)"
+      data-test-id="nhmcFindAvailableHearing"
+      (click)="onFindAvailableHearing(id, path)"
       >Find an available hearing</a
     >
   </p>
@@ -41,7 +56,12 @@
 <h3 pdk-typography="heading-small" pdk-margin-top="4" data-test-id="nhmcResultLabel">
   {{ resolvedResultLabel }}
 </h3>
-<ng-container *ngTemplateOutlet="nhmcLink"></ng-container>
+<ng-container
+  *ngTemplateOutlet="
+    nhmcLink;
+    context: { id: result.id, path: [], resultPrompts: result.enteredResultPrompts }
+  "
+></ng-container>
 } @else {
 <cpp-result-prompts-form
   [promptChoices]="result.promptChoices"
@@ -49,6 +69,7 @@
   [includeSaveDraftResult]="false"
   (formSubmit)="onFormSubmit(result.id, [], $event)"
   (formValidityChange)="onParentFormValidityChange(result.id, $event)"
+  (errors)="onFormErrors(result.id, [], $event)"
 >
 </cpp-result-prompts-form>
 } } @else {
@@ -63,13 +84,19 @@
 </h3>
 @if (child.resolvedResult) { @if (child.resolvedResultLabel) { @if (child.shortCode.toUpperCase()
 === 'NHMC') {
-<ng-container *ngTemplateOutlet="nhmcLink"></ng-container>
+<ng-container
+  *ngTemplateOutlet="
+    nhmcLink;
+    context: { id: result.id, path: child.path, resultPrompts: child.enteredResultPrompts }
+  "
+></ng-container>
 } @else {
 <cpp-result-prompts-form
   [promptChoices]="child.promptChoices"
   [resultPrompts]="child.resultPrompts"
   [includeSaveDraftResult]="false"
   (formSubmit)="onFormSubmit(result.id, child.path, $event)"
+  (errors)="onFormErrors(result.id, child.path, $event)"
 >
 </cpp-result-prompts-form>
 } } @else {

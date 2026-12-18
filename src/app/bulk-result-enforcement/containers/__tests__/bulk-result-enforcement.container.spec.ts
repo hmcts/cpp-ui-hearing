@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
 import { of } from 'rxjs';
 import { SelectOption } from '@cpp/pdk';
+import { SchedulingService } from '@cpp/scheduling';
 import { AppConfigService } from '../../../config';
 import { NotepadParserService } from '../../../results/core/services/notepad-parser.service';
 import { BulkResultEnforcementContainer } from '../bulk-result-enforcement.container';
@@ -116,7 +117,8 @@ describe('BulkResultEnforcementContainer', () => {
           provide: AppConfigService,
           useValue: { appUrl: 'appUrl' }
         },
-        { provide: NotepadParserService, useValue: { fetchParsedResultDefinition } }
+        { provide: NotepadParserService, useValue: { fetchParsedResultDefinition } },
+        { provide: SchedulingService, useValue: { searchHearingSlots: jest.fn() } }
       ],
       teardown: { destroyAfterEach: false }
     })

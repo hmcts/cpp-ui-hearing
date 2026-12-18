@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
 import { RotaBusinessType } from '@cpp/reference-data';
+import { SchedulingService } from '@cpp/scheduling';
 import { NotepadParserService } from '../../../results/core/services/notepad-parser.service';
 import { bulkResultEnforcementBusinessTypesGuard } from '../bulk-result-enforcement-business-types.guard';
 import { BulkResultEnforcementStore } from '../bulk-result-enforcement.store';
@@ -26,7 +27,8 @@ describe('bulkResultEnforcementBusinessTypesGuard', () => {
             getConfig: jest.fn().mockReturnValue(of({ maxBatchSize: 100 }))
           }
         },
-        { provide: NotepadParserService, useValue: { fetchParsedResultDefinition: jest.fn() } }
+        { provide: NotepadParserService, useValue: { fetchParsedResultDefinition: jest.fn() } },
+        { provide: SchedulingService, useValue: { searchHearingSlots: jest.fn() } }
       ],
       teardown: { destroyAfterEach: false }
     });

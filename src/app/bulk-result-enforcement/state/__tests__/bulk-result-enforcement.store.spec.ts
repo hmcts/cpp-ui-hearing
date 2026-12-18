@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { OrganisationUnit, RotaBusinessType, RotaBusinessTypeCode } from '@cpp/reference-data';
+import { SchedulingService } from '@cpp/scheduling';
 import { AttendanceTypeEnum } from '../../../core';
 import { NotepadParserService } from '../../../results/core/services/notepad-parser.service';
 import { ResolvedParsedResult } from '../../../results/results.interfaces';
@@ -86,6 +87,7 @@ describe('BulkResultEnforcementStore', () => {
       providers: [
         { provide: BulkResultEnforcementService, useValue: bulkResultEnforcementService },
         { provide: NotepadParserService, useValue: { fetchParsedResultDefinition } },
+        { provide: SchedulingService, useValue: { searchHearingSlots: jest.fn() } },
         BulkResultEnforcementStore
       ],
       teardown: { destroyAfterEach: false }

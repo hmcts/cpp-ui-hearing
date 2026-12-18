@@ -1,0 +1,40 @@
+<pdk-grid container pdk-padding-top="6">
+  <pdk-grid full>
+    <div pdk-margin-bottom="4">
+      <a pdk-back-link href="javascript:void(0)" (click)="onBack()" data-test-id="backLink">Back</a>
+    </div>
+    <h1 pdk-typography="heading-xlarge">Search for available sessions</h1>
+  </pdk-grid>
+
+  <pdk-grid full>
+    <magistrates-scheduling-filters
+      [organisationUnits]="organisationUnits()"
+      [rotaBusinessTypes]="rotaBusinessTypes()"
+      [defaultValues]="defaultValues()"
+      (filtersSubmit)="onSearch($event)"
+    ></magistrates-scheduling-filters>
+
+    @if (store.totalResults() > -1) {
+    <pdk-inset-text>
+      <b
+        >{{ store.totalResults() }} session{{ store.totalResults() === 1 ? '' : 's' }} found. Only
+        sessions with available time or slots are returned</b
+      >
+    </pdk-inset-text>
+    } @if (store.totalResults() > 0) {
+    <magistrates-scheduling-slots
+      selectionMode="single"
+      [hearingSlots]="store.hearingSlots()"
+      [rotaBusinessTypes]="rotaBusinessTypes()"
+      [currentPage]="store.currentPage()"
+      [pageSize]="store.hearingSlotsPageSize()"
+      [totalResults]="store.totalResults()"
+      [formConfig]="allocationFormConfig"
+      [hearingTypes]="hearingTypes()"
+      [hearingType]="defaultHearingType()"
+      (pageChange)="onPageChange($event)"
+      (hearingSlotAllocations)="onHearingSlotAllocations($event)"
+    ></magistrates-scheduling-slots>
+    }
+  </pdk-grid>
+</pdk-grid>

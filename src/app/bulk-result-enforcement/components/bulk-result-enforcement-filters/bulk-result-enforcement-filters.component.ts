@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, OnInit, input, output } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { FormsModule } from '@angular/forms';
+import { FormsModule, NgForm } from '@angular/forms';
 import {
   PdkForm,
   PdkGrid,
@@ -40,6 +40,7 @@ export class BulkResultEnforcementFiltersComponent implements OnInit {
   readonly today = getCPPDate().getCurrentDate();
 
   readonly submitForm = output<BulkResultEnforcementFilters>();
+  readonly resetFilters = output<void>();
   readonly errors = output<ValidationError[] | null>();
 
   courtroomOptions: SelectOption<string>[] = [];
@@ -70,5 +71,11 @@ export class BulkResultEnforcementFiltersComponent implements OnInit {
       ...values,
       courtSession: values.courtSession ?? 'ANY'
     });
+  }
+
+  handleResetForm(form: NgForm): void {
+    form.reset();
+    this.courtroomOptions = [];
+    this.resetFilters.emit();
   }
 }
