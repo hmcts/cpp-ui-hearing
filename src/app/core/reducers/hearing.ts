@@ -816,6 +816,15 @@ export const hearingReducer = createReducer(
       ...state,
       checkInSummaries: []
     })
+  ),
+
+  on(
+    HearingActions.updateHearingDayCustodialEstablishments,
+    (state, { hearingId, hearingDayCustodialEstablishments }): HearingState =>
+      // Only for the hearing on screen: the user may have opened another one since sharing.
+      hearingId && state.current?.hearing?.id === hearingId
+        ? { ...state, current: { ...state.current, hearingDayCustodialEstablishments } }
+        : state
   )
 );
 

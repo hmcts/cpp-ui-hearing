@@ -20,6 +20,7 @@ import {
   reducers,
   RequestOptions,
   setHearingState,
+  updateHearingDayCustodialEstablishments,
   WelshDefendantTranslate
 } from '../../../../core';
 import {
@@ -478,6 +479,70 @@ describe('ShareResultEffects', () => {
       );
     });
 
+    const withHearingDays = (...sittingDays: string[]) => {
+      const daysHearing = {
+        ...hearing,
+        hearingDays: sittingDays.map(sittingDay => ({ sittingDay }))
+      } as HearingDetail;
+      store.dispatch(
+        new LoadHearingDetailSuccessAction({ hearing: daysHearing, hearingState: null })
+      );
+      return daysHearing;
+    };
+
+    it.each([
+      { title: 'not wait for them on a single-day hearing', days: ['2026-12-16'], awaits: false },
+      {
+        title: 'also wait for them on a multi-day hearing',
+        days: ['2026-12-16', '2026-12-17'],
+        awaits: true
+      }
+    ])('should $title', ({ days, awaits }) => {
+      const daysHearing = withHearingDays(...days);
+
+      actions$ = hot('            -a------', { a: requestAction });
+      const response$ = cold('     -(r|)  ', { r: draftResult });
+      const reusableInfo$ = cold(' ---(r|)');
+      const expected$ = cold(awaits ? '-b--(cdef)' : '-b--(cdf)', {
+        b: startFakeApiRequest,
+        c: DraftResultActions.setDraftResult({ draftResult }),
+        d: new LoadHearingDetailSuccessAction({
+          hearing: daysHearing,
+          hearingState: HearingLockState.SHARED,
+          amendedByUserId: null
+        }),
+        e: ShareResultsActions.awaitHearingDayCustodialEstablishments({
+          hearingId: 'hearingId'
+        }),
+        f: endFakeApiRequest
+      });
+
+      resultsService.shareDraftResult = jest.fn(() => response$);
+      reusableInfoService.cacheValuesFromSharedResult = jest.fn(() => reusableInfo$);
+
+      expect(effects.shareEvents$).toBeObservable(expected$);
+    });
+
+    it('should not wait for the custodial establishments per day when a multi-day share fails', () => {
+      withHearingDays('2026-12-16', '2026-12-17');
+
+      actions$ = hot('            -a----', { a: requestAction });
+      const response$ = cold('     -#   ', undefined, manageHearingErrorNotification);
+      const reusableInfo$ = cold(' -----');
+      const expected$ = cold('    -b(cd)', {
+        b: startFakeApiRequest,
+        c: ShareResultsActions.setShareDraftResultError({
+          action: requestAction,
+          error: manageHearingErrorNotification
+        }),
+        d: endFakeApiRequest
+      });
+      resultsService.shareDraftResult = jest.fn(() => response$);
+      reusableInfoService.cacheValuesFromSharedResult = jest.fn(() => reusableInfo$);
+
+      expect(effects.shareEvents$).toBeObservable(expected$);
+    });
+
     it('should delay sharing the results while the draft result is saving', () => {
       const actions = {
         a: saveDraftResult,
@@ -559,6 +624,108 @@ describe('ShareResultEffects', () => {
       reusableInfoService.cacheValuesFromSharedResult = jest.fn(() => reusableInfo$);
 
       expect(effects.shareEvents$).toBeObservable(expected$);
+    });
+  });
+
+  describe('ShareResultsActions.awaitHearingDayCustodialEstablishments', () => {
+    const requestAction = ShareResultsActions.awaitHearingDayCustodialEstablishments({
+      hearingId: 'hearingId'
+    });
+    const hearingDayCustodialEstablishments = [
+      { personId: 'defendantId', hearingDate: '2026-12-17', establishment: 'HMP Brixton' }
+    ];
+
+    it('should update the hearing with the recorded establishments', () => {
+      actions$ = hot('       -a--', { a: requestAction });
+      const recorded$ = cold('-(r|)', {
+        r: { hearingId: 'hearingId', hearingDayCustodialEstablishments }
+      });
+      const expected$ = cold('--b-', {
+        b: updateHearingDayCustodialEstablishments({
+          hearingId: 'hearingId',
+          hearingDayCustodialEstablishments
+        })
+      });
+      resultsService.hearingDayCustodialEstablishmentsRecorded = jest.fn(() => recorded$);
+
+      expect(effects.awaitHearingDayCustodialEstablishments$).toBeObservable(expected$);
+      expect(resultsService.hearingDayCustodialEstablishmentsRecorded).toHaveBeenCalledWith(
+        'hearingId'
+      );
+    });
+
+    it('should leave the hearing as it is when the event has no establishments', () => {
+      actions$ = hot('       -a--', { a: requestAction });
+      const recorded$ = cold('-(r|)', { r: { hearingId: 'hearingId' } });
+      resultsService.hearingDayCustodialEstablishmentsRecorded = jest.fn(() => recorded$);
+
+      expect(effects.awaitHearingDayCustodialEstablishments$).toBeObservable(cold('----'));
+      expect(resultsService.hearingDayCustodialEstablishmentsRecorded).toHaveBeenCalledWith(
+        'hearingId'
+      );
+    });
+
+    it('should leave the hearing as it is when the event has a malformed list', () => {
+      actions$ = hot('       -a--', { a: requestAction });
+      const recorded$ = cold('-(r|)', {
+        r: { hearingId: 'hearingId', hearingDayCustodialEstablishments: {} }
+      });
+      resultsService.hearingDayCustodialEstablishmentsRecorded = jest.fn(() => recorded$);
+
+      expect(effects.awaitHearingDayCustodialEstablishments$).toBeObservable(cold('----'));
+    });
+
+    it('should only apply the latest share when another one starts while waiting', () => {
+      const later = [{ ...hearingDayCustodialEstablishments[0], establishment: 'HMP Durham' }];
+      actions$ = hot('-a-a----', { a: requestAction });
+      resultsService.hearingDayCustodialEstablishmentsRecorded = jest
+        .fn()
+        .mockReturnValueOnce(
+          cold('---(r|)', { r: { hearingId: 'hearingId', hearingDayCustodialEstablishments } })
+        )
+        .mockReturnValueOnce(
+          cold('-(r|)', { r: { hearingId: 'hearingId', hearingDayCustodialEstablishments: later } })
+        );
+
+      expect(effects.awaitHearingDayCustodialEstablishments$).toBeObservable(
+        cold('----b---', {
+          b: updateHearingDayCustodialEstablishments({
+            hearingId: 'hearingId',
+            hearingDayCustodialEstablishments: later
+          })
+        })
+      );
+    });
+
+    it('should leave the hearing as it is, without an error, when the event does not arrive', () => {
+      actions$ = hot('       -a--', { a: requestAction });
+      const recorded$ = cold('-#', undefined, new Error('Timeout has occurred'));
+      resultsService.hearingDayCustodialEstablishmentsRecorded = jest.fn(() => recorded$);
+
+      expect(effects.awaitHearingDayCustodialEstablishments$).toBeObservable(cold('----'));
+      expect(resultsService.hearingDayCustodialEstablishmentsRecorded).toHaveBeenCalledWith(
+        'hearingId'
+      );
+    });
+
+    it('should still apply a later share after one whose event did not arrive', () => {
+      actions$ = hot('-a---a---', { a: requestAction });
+      resultsService.hearingDayCustodialEstablishmentsRecorded = jest
+        .fn()
+        .mockReturnValueOnce(cold('-#', undefined, new Error('Timeout has occurred')))
+        .mockReturnValueOnce(
+          cold('-(r|)', { r: { hearingId: 'hearingId', hearingDayCustodialEstablishments } })
+        );
+
+      expect(effects.awaitHearingDayCustodialEstablishments$).toBeObservable(
+        cold('------b--', {
+          b: updateHearingDayCustodialEstablishments({
+            hearingId: 'hearingId',
+            hearingDayCustodialEstablishments
+          })
+        })
+      );
+      expect(resultsService.hearingDayCustodialEstablishmentsRecorded).toHaveBeenCalledTimes(2);
     });
   });
 
