@@ -73,6 +73,9 @@ export class ResultInformationComponent {
   private readonly promptsForms = viewChildren(ResultPromptsFormComponent);
   private readonly capturedResultPrompts = new Map<string, DraftResultPrompt[]>();
   private readonly formErrorsByKey = new Map<string, ValidationError[] | null>();
+  // Reserved formErrorsByKey entry for the "Select a next hearing" errors,
+  // which apply across all results/children rather than to one result's own
+  // prompts form, so they can't use a capturedResultPromptsKey(id, path) key.
   private readonly missingHearingErrorsKey = '__missing_hearing_errors__';
   // Mandatory children only become relevant once the parent's own required
   // prompt choices (e.g. a ONEOF radio selection) have been answered, so their
@@ -198,6 +201,9 @@ export class ResultInformationComponent {
     return `${id}|${path.join('>')}`;
   }
 
+  // Clears errors for this result and all of its children in one go: every
+  // child's key is prefixed with its parent's capturedResultPromptsKey(id, []),
+  // so matching on that prefix catches the whole subtree.
   private clearFormErrorsFor(id: string): void {
     const prefix = this.capturedResultPromptsKey(id, []);
     Array.from(this.formErrorsByKey.keys())
