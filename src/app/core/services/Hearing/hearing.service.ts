@@ -96,8 +96,12 @@ export class HearingService {
       })
       .pipe(
         map(hearingDetails => {
-          const { courtApplicationAdditionalFields, hearing, ...hearingDetailResponse } =
-            hearingDetails;
+          const { courtApplicationAdditionalFields, hearing, ...rest } = hearingDetails;
+          const hearingDetailResponse = {
+            ...rest,
+            // Set even when absent, so it replaces the previous hearing's in the store.
+            hearingDayCustodialEstablishments: rest.hearingDayCustodialEstablishments
+          };
           if (courtApplicationAdditionalFields && hearing) {
             const courtApplications: CourtApplication[] = (hearing.courtApplications || []).map(
               application => {

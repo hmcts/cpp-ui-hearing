@@ -36,4 +36,33 @@ describe('DefendantLevelDetailComponent', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+
+  describe('#custodialEstablishment', () => {
+    const withEstablishment = (name?: string) => ({
+      ...extractApplicantRespondentOrAppellantFromCourtApplication[0],
+      personDefendant: {
+        ...extractApplicantRespondentOrAppellantFromCourtApplication[0].personDefendant,
+        custodialEstablishment: name ? { id: 'ce-1', name, custody: 'Prison' } : undefined
+      }
+    });
+
+    it("should return the defendant's custodial establishment when none is recorded for the day", () => {
+      component.defendant = withEstablishment('HMP Brixton');
+
+      expect(component.custodialEstablishment).toBe('HMP Brixton');
+    });
+
+    it('should return the custodial establishment recorded for the selected day', () => {
+      component.defendant = withEstablishment('HMP Brixton');
+      fixture.componentRef.setInput('hearingDayCustodialEstablishment', 'HMP Pentonville');
+
+      expect(component.custodialEstablishment).toBe('HMP Pentonville');
+    });
+
+    it('should return nothing when there is no custodial establishment', () => {
+      component.defendant = withEstablishment();
+
+      expect(component.custodialEstablishment).toBeUndefined();
+    });
+  });
 });

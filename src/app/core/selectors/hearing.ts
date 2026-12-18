@@ -759,6 +759,11 @@ export const getCurrentHearingDays = (state: AppState) => {
   return state.hearings.current.hearing.hearingDays;
 };
 
+export const isMultiDayHearing = createSelector(
+  getCurrentHearingDays,
+  hearingDays => hearingDays?.length > 1
+);
+
 export const getHearingPleasFromCurrentHearing = createSelector(
   getCurrentHearing,
   canAmendApplication,

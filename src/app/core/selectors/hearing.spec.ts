@@ -174,6 +174,22 @@ const mockAvailableHearings = [
 ] as AvailableHearing[];
 
 describe('Hearing selectors', () => {
+  describe('isMultiDayHearing', () => {
+    it.each([
+      { days: null, expected: false },
+      { days: undefined, expected: false },
+      { days: [], expected: false },
+      { days: ['2026-12-16'], expected: false },
+      { days: ['2026-12-16', '2026-12-17'], expected: true }
+    ])('should be $expected for the hearing days $days', ({ days, expected }) => {
+      const hearingDays = days?.map(sittingDay => ({ sittingDay })) as ReturnType<
+        typeof fromSelectors.getCurrentHearingDays
+      >;
+
+      expect(fromSelectors.isMultiDayHearing.projector(hearingDays)).toBe(expected);
+    });
+  });
+
   let cppDateUtil: CPPDate;
 
   beforeEach(() => {

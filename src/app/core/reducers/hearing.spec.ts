@@ -73,6 +73,49 @@ describe('HearingReducer', () => {
     );
     expect(actual.current.hearing.crackedIneffectiveTrial.trialType).toBe('mock type');
   });
+  describe('hearing day custodial establishments', () => {
+    const rows = [
+      { personId: 'defendant-1', hearingDate: '2026-12-09', establishment: 'HMP Brixton' }
+    ];
+    const loadedWithRows = () =>
+      hearingLegacyReducer(
+        mockHearingState,
+        new HearingActions.LoadHearingDetailSuccessAction({
+          ...(mockHearingState.current as HearingDetailResponse),
+          hearingDayCustodialEstablishments: rows
+        })
+      );
+
+    it('should store them from the hearing response', () => {
+      expect(loadedWithRows().current.hearingDayCustodialEstablishments).toEqual(rows);
+    });
+
+    it('should clear them when a hearing loads without any', () => {
+      const actual = hearingLegacyReducer(
+        loadedWithRows(),
+        new HearingActions.LoadHearingDetailSuccessAction({
+          ...(mockHearingState.current as HearingDetailResponse),
+          hearingDayCustodialEstablishments: undefined
+        })
+      );
+
+      expect(actual.current.hearingDayCustodialEstablishments).toBeUndefined();
+    });
+
+    it('should keep them when only the hearing state is updated after sharing', () => {
+      const actual = hearingLegacyReducer(
+        loadedWithRows(),
+        new HearingActions.LoadHearingDetailSuccessAction({
+          hearing: mockHearingState.current.hearing,
+          hearingState: mockHearingState.current.hearingState,
+          amendedByUserId: null
+        })
+      );
+
+      expect(actual.current.hearingDayCustodialEstablishments).toEqual(rows);
+    });
+  });
+
   it('should add the date to the selected Hearing date', () => {
     state = mockHearingState;
     const actual = hearingLegacyReducer(

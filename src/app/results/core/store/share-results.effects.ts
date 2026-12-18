@@ -24,6 +24,7 @@ import {
   getHearingStateDetails,
   HearingLockState,
   HearingService,
+  isMultiDayHearing,
   LoadHearingDetailAction,
   LoadHearingDetailSuccessAction,
   MANAGE_RESULTS_FAILED_PUBLIC_EVENT,
@@ -215,27 +216,30 @@ export class ShareResultsEffects {
             this.draftResult$,
             this.store.pipe(select(getUserDetails)),
             this.store.pipe(select(currentHearingIsBoxHearing)),
-            this.store.pipe(select(getFirstSharedDate))
+            this.store.pipe(select(getFirstSharedDate)),
+            this.store.pipe(select(isMultiDayHearing))
           ),
-          switchMap(([_, draftResult, userDetails, isBoxWork, firstSharedDate]) =>
+          switchMap(([_, draftResult, userDetails, isBoxWork, firstSharedDate, isMultiDay]) =>
             forkJoin([
               this.resultService.shareDraftResult(
                 draftResult,
                 userDetails,
                 isBoxWork,
-                firstSharedDate
+                firstSharedDate,
+                isMultiDay
               ),
               this.reusableInfoService
                 .cacheValuesFromSharedResult(draftResult)
                 .pipe(catchError(() => of(null)))
             ]).pipe(
               withLatestFrom(this.store),
-              switchMap(([[sharedDraftResult], state]) => [
+              switchMap(([[{ draftResult: sharedDraftResult, ...shared }], state]) => [
                 DraftResultActions.setDraftResult({ draftResult: sharedDraftResult }),
                 new LoadHearingDetailSuccessAction({
                   hearing: getCurrentHearing(state),
                   hearingState: HearingLockState.SHARED,
-                  amendedByUserId: null
+                  amendedByUserId: null,
+                  ...shared
                 })
               ])
             )

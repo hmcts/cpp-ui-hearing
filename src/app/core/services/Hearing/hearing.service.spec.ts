@@ -1,6 +1,7 @@
 import { HttpParams } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { cold } from 'jasmine-marbles';
+import { map } from 'rxjs/operators';
 import * as mockData from './mocks.json';
 import {
   PleaUpdate,
@@ -396,6 +397,33 @@ describe('HearingService', () => {
         url: '/hearing-query-api/query/api/rest/hearing/hearings/123',
         requestType: 'application/vnd.hearing.get.hearing+json'
       });
+    });
+
+    it('should return the per-day custodial establishments of the hearing', () => {
+      const hearingDayCustodialEstablishments = [
+        { personId: 'defendant-1', hearingDate: '2026-12-09', establishment: 'HMP Brixton' }
+      ];
+      const response = { hearing: { id: '123' }, hearingDayCustodialEstablishments };
+
+      http.query = jest.fn().mockReturnValue(cold('-a|', { a: response }));
+
+      expect(service.getHearing('123')).toBeObservable(cold('-b|', { b: response }));
+    });
+
+    it('should always set the per-day custodial establishments, so a hearing without any replaces the previous one', () => {
+      http.query = jest.fn().mockReturnValue(cold('-a|', { a: { hearing: { id: '123' } } }));
+
+      const keySet$ = service
+        .getHearing('123')
+        .pipe(
+          map(
+            response =>
+              'hearingDayCustodialEstablishments' in response &&
+              response.hearingDayCustodialEstablishments === undefined
+          )
+        );
+
+      expect(keySet$).toBeObservable(cold('-b|', { b: true }));
     });
 
     it('should handle missing courtApplications property', () => {

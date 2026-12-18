@@ -23,6 +23,7 @@ import {
 import { ProsecutionCaseDetails } from '../../core/model/shared/prosecution-case-details';
 import * as mockData from '../../core/selectors/mock/hearing.json';
 import { mockCourtOrderOne, mockCourtOrders } from '../../mock-data/test-mock-data';
+import { DefendantLevelDetailComponent } from '../defendant-level-detail/defendant-level-detail.component';
 import { HearingResultsListComponent } from './hearing-results-list.component';
 import { groupedCasesMock } from './mock/grouped-cases-mock';
 import { casesAndApplicationsGroupedByDefendant } from './mock/hearing';
@@ -676,6 +677,69 @@ describe('HearingResultsListComponent', () => {
       component.onYouthBoxSelected(defendantCases);
 
       expect(onYouthCourtToggleSpy).not.toBeCalled();
+    });
+  });
+
+  describe('#getCustodialEstablishment', () => {
+    let listFixture: ComponentFixture<HearingResultsListComponent>;
+    let list: HearingResultsListComponent;
+    const prosecutionCase = { id: 'case-1' } as Omit<ProsecutionCaseDetails, 'defendants'>;
+    const defendant = (name?: string): DefendantCasesApplications =>
+      ({
+        id: 'defendant-1',
+        masterDefendantId: 'master-1',
+        personDefendant: { custodialEstablishment: name ? { name } : undefined }
+      } as unknown as DefendantCasesApplications);
+
+    beforeEach(() => {
+      listFixture = TestBed.createComponent(HearingResultsListComponent);
+      list = listFixture.componentInstance;
+    });
+
+    it('should return the establishment recorded for the defendant on the selected day', () => {
+      listFixture.componentRef.setInput('custodialEstablishmentsForDay', {
+        'defendant-1': 'HMP Pentonville'
+      });
+
+      expect(list.getHearingDayCustodialEstablishment(defendant('HMP Brixton'))).toBe(
+        'HMP Pentonville'
+      );
+      expect(list.getCustodialEstablishment(defendant('HMP Brixton'), prosecutionCase)).toBe(
+        'HMP Pentonville'
+      );
+    });
+
+    it('should pass the establishment recorded for the day to the defendant details', () => {
+      const [groupedDefendant] = groupedCasesMock;
+      listFixture.componentRef.setInput('custodialEstablishmentsForDay', {
+        [groupedDefendant.id]: 'HMP Pentonville'
+      });
+      list.hearing = mockHearing;
+      list.hearingId = hearingId;
+      list.casesAndApplicationsGroupedByDefendant = [
+        groupedDefendant
+      ] as DefendantCasesApplications[];
+      listFixture.detectChanges();
+
+      const defendantDetails: DefendantLevelDetailComponent = listFixture.debugElement.query(
+        By.directive(DefendantLevelDetailComponent)
+      ).componentInstance;
+      expect(defendantDetails.hearingDayCustodialEstablishment()).toBe('HMP Pentonville');
+    });
+
+    it("should keep the defendant's establishment when none is recorded for them on the day", () => {
+      listFixture.componentRef.setInput('custodialEstablishmentsForDay', {
+        'defendant-2': 'HMP Wandsworth'
+      });
+
+      expect(list.getHearingDayCustodialEstablishment(defendant('HMP Brixton'))).toBeUndefined();
+      expect(list.getCustodialEstablishment(defendant('HMP Brixton'), prosecutionCase)).toBe(
+        'HMP Brixton'
+      );
+    });
+
+    it('should return "None selected" without any establishment', () => {
+      expect(list.getCustodialEstablishment(defendant(), prosecutionCase)).toBe('None selected');
     });
   });
 
