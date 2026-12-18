@@ -88,7 +88,9 @@ export class ReusableInfoRemoteCacheService {
                     effectiveResultPrompt.promptRef === promptRef &&
                     effectiveResultPrompt.type === type
                 );
-                if (writablePromptDefinition) {
+                // HACK: force the custodial establishment (prison) prompt to be cached
+                // remotely regardless of the reusable-info definitions
+                if (writablePromptDefinition || effectiveResultPrompt.promptRef === 'prison') {
                   const { promptRef, type, value } = effectiveResultPrompt;
 
                   promptEntries.push({ masterDefendantId, offenceId, promptRef, type, value });

@@ -1,3 +1,4 @@
+import { fromPairs } from 'lodash-es';
 import { omitUndefined } from '../../../core';
 import {
   DraftResultPrompt,
@@ -171,6 +172,15 @@ export const serializeDraftResultPromptValue = (
 
     case 'YESBOX':
       return serializeYesboxValue(value as boolean);
+
+    // HACK: serialize name/address parts as a map keyed by child promptRef,
+    // e.g. { prisonOrganisationName: 'HMP Leeds', prisonEmailAddress1: '...' }
+    case 'NAMEADDRESS':
+      return JSON.stringify(
+        fromPairs(
+          (value as DraftResultPrompt<string>[]).map(({ promptRef, value }) => [promptRef, value])
+        )
+      );
 
     default:
       return String(value);
