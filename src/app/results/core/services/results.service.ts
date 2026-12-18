@@ -1,6 +1,6 @@
 import { formatDate } from '@angular/common';
 import { Inject, Injectable } from '@angular/core';
-import { CppHttp } from '@cpp/core';
+import { CppHttp, NotificationDispatcher } from '@cpp/core';
 import { UserDetails, getUserDetails } from '@cpp/users-groups';
 import { select, Store } from '@ngrx/store';
 import produce from 'immer';
@@ -15,13 +15,16 @@ import {
   map,
   mapTo,
   switchMap,
+  take,
   tap,
+  timeout,
   withLatestFrom
 } from 'rxjs/operators';
 import { AppConfigService } from '../../../config';
 import {
   CPPMonitorHttp,
   getCurrentHearing,
+  HearingDayCustodialEstablishment,
   HearingLockState,
   MANAGE_RESULTS_FAILED_PUBLIC_EVENT,
   omitUndefined,
@@ -62,6 +65,16 @@ import { ResultsState } from '../store';
 import { DraftResultBuilderService } from './draft-result-builder.service';
 import { NotepadParserService } from './notepad-parser.service';
 
+export const HEARING_DAY_CUSTODIAL_ESTABLISHMENT_RECORDED_PUBLIC_EVENT =
+  'public.hearing.hearing-day-custodial-establishment-recorded';
+const HEARING_DAY_CUSTODIAL_ESTABLISHMENT_RECORDED_TIMEOUT = 60000;
+
+/** The hearing's custodial establishments per person per day; no list when the hearing has none. */
+export interface HearingDayCustodialEstablishmentsRecorded {
+  hearingId: string;
+  hearingDayCustodialEstablishments?: HearingDayCustodialEstablishment[];
+}
+
 @Injectable({ providedIn: 'root' })
 export class ResultsService {
   // The version dictates the schema of the draft result – any increase to the
@@ -73,8 +86,12 @@ export class ResultsService {
     private configService: AppConfigService,
     private draftResultBuilderService: DraftResultBuilderService,
     private notepadParserService: NotepadParserService,
-    private store: Store<ResultsState>
+    private store: Store<ResultsState>,
+    private notificationDispatcher: NotificationDispatcher
   ) {}
+
+  // The notifications query returns the user's recent events again, so an applied one must be skipped.
+  private readonly recordedEventIds = new Set<string>();
 
   /**
    * @param hearingId the id of the hearing whose defendants being selected
@@ -492,6 +509,31 @@ export class ResultsService {
           this.mapSharedResultToDraftResult(hearingId, hearingDay, shareableDraftResult)
         )
       );
+  }
+
+  /**
+   * Waits for the custodial establishments per day that a share on a multi-day hearing records
+   * after its success event.
+   *
+   * @param hearingId the hearing the results were shared for
+   * @returns an observable that emits the event's payload once, or errors after the timeout
+   */
+  hearingDayCustodialEstablishmentsRecorded(
+    hearingId: string
+  ): Observable<HearingDayCustodialEstablishmentsRecorded> {
+    // No client correlation id: commandSync keeps the share's to itself, so match by event name and hearing.
+    return this.notificationDispatcher.getEvents<HearingDayCustodialEstablishmentsRecorded>().pipe(
+      filter(
+        event =>
+          event._metadata.name === HEARING_DAY_CUSTODIAL_ESTABLISHMENT_RECORDED_PUBLIC_EVENT &&
+          event.hearingId === hearingId &&
+          !this.recordedEventIds.has(event._metadata.id)
+      ),
+      take(1),
+      tap(event => this.recordedEventIds.add(event._metadata.id)),
+      map(({ _metadata, ...recorded }) => recorded),
+      timeout(HEARING_DAY_CUSTODIAL_ESTABLISHMENT_RECORDED_TIMEOUT)
+    );
   }
 
   private mapDraftResultToShareableResult({

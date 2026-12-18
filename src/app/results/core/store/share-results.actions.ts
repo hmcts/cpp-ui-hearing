@@ -41,10 +41,16 @@ const shareDraftResultWithWelshTranslate = createAction(
 );
 
 const unlockHearing = createAction('UNLOCK_HEARING');
+// Shared on a multi-day hearing: wait for the custodial establishments per day the share records.
+const awaitHearingDayCustodialEstablishments = createAction(
+  'AWAIT_HEARING_DAY_CUSTODIAL_ESTABLISHMENTS',
+  props<{ hearingId: string }>()
+);
 
 export const ShareResultsActions = {
   approveAmendments,
   approveAmendmentsSuccess,
+  awaitHearingDayCustodialEstablishments,
   cancelAmendments,
   cancelAmendmentsSuccess,
   lockHearingForAmendments,

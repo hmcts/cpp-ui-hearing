@@ -679,6 +679,59 @@ describe('HearingResultsListComponent', () => {
     });
   });
 
+  describe('#getCustodialEstablishment', () => {
+    let listFixture: ComponentFixture<HearingResultsListComponent>;
+    let list: HearingResultsListComponent;
+    const prosecutionCase = { id: 'case-1' } as Omit<ProsecutionCaseDetails, 'defendants'>;
+    const defendant = (name?: string): DefendantCasesApplications =>
+      ({
+        id: 'defendant-1',
+        masterDefendantId: 'master-1',
+        personDefendant: { custodialEstablishment: name ? { name } : undefined }
+      } as unknown as DefendantCasesApplications);
+
+    beforeEach(() => {
+      listFixture = TestBed.createComponent(HearingResultsListComponent);
+      list = listFixture.componentInstance;
+    });
+
+    it('should return the establishment recorded for the selected day', () => {
+      listFixture.componentRef.setInput('custodialEstablishmentsForDay', {
+        'master-1': 'HMP Pentonville'
+      });
+
+      expect(list.getHearingDayCustodialEstablishment(defendant('HMP Brixton'))).toBe(
+        'HMP Pentonville'
+      );
+      expect(list.getCustodialEstablishment(defendant('HMP Brixton'), prosecutionCase)).toBe(
+        'HMP Pentonville'
+      );
+    });
+
+    it('should find the establishment by defendant id when there is none for the master defendant', () => {
+      listFixture.componentRef.setInput('custodialEstablishmentsForDay', {
+        'defendant-1': 'HMP Belmarsh'
+      });
+
+      expect(list.getCustodialEstablishment(defendant(), prosecutionCase)).toBe('HMP Belmarsh');
+    });
+
+    it("should keep the defendant's establishment when none is recorded for the day", () => {
+      listFixture.componentRef.setInput('custodialEstablishmentsForDay', {
+        'master-2': 'HMP Wandsworth'
+      });
+
+      expect(list.getHearingDayCustodialEstablishment(defendant('HMP Brixton'))).toBeUndefined();
+      expect(list.getCustodialEstablishment(defendant('HMP Brixton'), prosecutionCase)).toBe(
+        'HMP Brixton'
+      );
+    });
+
+    it('should return "None selected" without any establishment', () => {
+      expect(list.getCustodialEstablishment(defendant(), prosecutionCase)).toBe('None selected');
+    });
+  });
+
   describe('#getRemandStatus', () => {
     const conditionalBail: BailStatus = {
       code: 'B',

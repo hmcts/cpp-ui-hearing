@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  EventEmitter,
+  Input,
+  input,
+  Output
+} from '@angular/core';
 import { CourtApplicationType } from '@cpp/reference-data';
 import { isEmpty } from 'lodash-es';
 import { AppConfigService } from '../../config/config.service';
@@ -20,6 +27,10 @@ import {
 } from '../../core/model/defendants-attendance';
 import { ActiveCourtOrderByDefendantId } from '../../core/model/court-orders';
 import { ProsecutionCaseDetails } from '../../core/model/shared/prosecution-case-details';
+import {
+  CustodialEstablishmentsForDay,
+  findCustodialEstablishmentForDay
+} from '../../core/selectors/hearing-day-custodial-establishment';
 import {
   ValidationError,
   PdkMarginDirective,
@@ -106,6 +117,8 @@ export class HearingResultsListComponent {
   @Input() defendantLevelWarningMessages: Map<string, ValidationMessage[]> = new Map();
   @Input() isPleaApplicableFlag: boolean;
   @Input() isVerdictsPageAvailable: boolean;
+  /** Custodial establishments recorded for the selected hearing day (multi-day hearings only). */
+  readonly custodialEstablishmentsForDay = input<CustodialEstablishmentsForDay>({});
   @Output() onSelectedParticipant: EventEmitter<string> = new EventEmitter();
 
   @Output() onPresenceCancel: EventEmitter<void> = new EventEmitter();
@@ -383,10 +396,20 @@ export class HearingResultsListComponent {
     return result;
   };
 
+  getHearingDayCustodialEstablishment = (
+    defendant: DefendantCasesApplications
+  ): string | undefined =>
+    findCustodialEstablishmentForDay(
+      this.custodialEstablishmentsForDay(),
+      defendant?.masterDefendantId,
+      defendant?.id
+    );
+
   getCustodialEstablishment = (
     defendant: DefendantCasesApplications,
     prosecutionCase: Omit<ProsecutionCaseDetails, 'defendants'>
   ): string =>
+    this.getHearingDayCustodialEstablishment(defendant) ??
     defendant?.personDefendant?.custodialEstablishment?.name ??
     CUSTODIAL_ESTABLISHMENT_NOT_SELECTED;
 

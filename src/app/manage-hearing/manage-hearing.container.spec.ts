@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, signal } from '@angular/core';
 import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { applicationTypeMockOne } from '@cpp/reference-data';
@@ -141,7 +141,14 @@ describe('ManageHearingContainer', () => {
             params: of({ hearingId: 'bed2d8e5-9fe2-4003-a40b-cee8d1f235d8' })
           }
         },
-        { provide: Store, useValue: { pipe: pipeableSelectSpy, dispatch: dispatchSpy } },
+        {
+          provide: Store,
+          useValue: {
+            pipe: pipeableSelectSpy,
+            dispatch: dispatchSpy,
+            selectSignal: () => signal({})
+          }
+        },
         { provide: Router, useValue: { navigate: navigateSpy } },
         { provide: 'Window', useValue: { scroll: scrollSpy } },
         { provide: AppConfigService, useValue: { getBaseUrl: appConfigServiceSpy } },
@@ -680,6 +687,7 @@ class MockHearingResultsListComponent {
   @Input() isPleaApplicableFlag: boolean;
   @Input() isVerdictsPageAvailable: boolean;
   @Input() attendanceErrors: any;
+  @Input() custodialEstablishmentsForDay: any;
   @Output() onPresenceChanged = new EventEmitter();
   @Output() onGoToEnterResult = new EventEmitter();
   @Output() onGoToEnterPlea = new EventEmitter();
