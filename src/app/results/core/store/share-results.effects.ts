@@ -3,7 +3,7 @@ import { Router } from '@angular/router';
 import { getUserDetails } from '@cpp/users-groups';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
 import { select, Store } from '@ngrx/store';
-import { concat, forkJoin, from, merge, of, throwError } from 'rxjs';
+import { concat, EMPTY, forkJoin, from, merge, of, throwError } from 'rxjs';
 import {
   catchError,
   filter,
@@ -20,6 +20,7 @@ import {
   CompletedApiRequest,
   currentHearingIsBoxHearing,
   getCurrentHearing,
+  getCurrentHearingDays,
   getFirstSharedDate,
   getHearingStateDetails,
   HearingLockState,
@@ -30,7 +31,8 @@ import {
   PendingApiRequest,
   RESULTS_VALIDATION_FAILED_PUBLIC_EVENT,
   RequestOptions,
-  setHearingState
+  setHearingState,
+  updateHearingDayCustodialEstablishments
 } from '../../../core';
 import { ResultsValidationFailedEvent } from '../../results-validation.interfaces';
 import { ResultsService } from '../services/results.service';
@@ -236,7 +238,15 @@ export class ShareResultsEffects {
                   hearing: getCurrentHearing(state),
                   hearingState: HearingLockState.SHARED,
                   amendedByUserId: null
-                })
+                }),
+                // The BE records them only for a hearing of more than one day, after the success event.
+                ...(getCurrentHearingDays(state)?.length > 1
+                  ? [
+                      ShareResultsActions.awaitHearingDayCustodialEstablishments({
+                        hearingId: draftResult.hearingId
+                      })
+                    ]
+                  : [])
               ])
             )
           )
@@ -266,6 +276,28 @@ export class ShareResultsEffects {
           of(new CompletedApiRequest(fakeRequestOptions))
         );
       })
+    )
+  );
+
+  awaitHearingDayCustodialEstablishments$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(ShareResultsActions.awaitHearingDayCustodialEstablishments),
+      switchMap(({ hearingId }) =>
+        this.resultService.hearingDayCustodialEstablishmentsRecorded(hearingId).pipe(
+          // No list: the hearing has none, so the screen keeps the hearing query's values.
+          filter(({ hearingDayCustodialEstablishments }) =>
+            Array.isArray(hearingDayCustodialEstablishments)
+          ),
+          map(({ hearingDayCustodialEstablishments }) =>
+            updateHearingDayCustodialEstablishments({
+              hearingId,
+              hearingDayCustodialEstablishments
+            })
+          ),
+          // Not recorded in time: the share succeeded, so keep the screen's values and show no error.
+          catchError(() => EMPTY)
+        )
+      )
     )
   );
 

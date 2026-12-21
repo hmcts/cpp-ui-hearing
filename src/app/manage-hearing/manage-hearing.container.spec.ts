@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, signal } from '@angular/core';
 import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { applicationTypeMockOne } from '@cpp/reference-data';
@@ -18,6 +18,7 @@ import { REDIRECT_TOKEN } from '../../bootstrap-app.config';
 import { TranslateMockPipe } from '../shared/pipes/mock-pipes/translate-mock.pipe';
 import { ExtendMagistratesAccessComponent } from './extend-magistrates-access/extend-magistrates-access.component';
 import { CaseAccessAlertComponent } from '../case-access-alert/case-access-alert.component';
+import { getCustodialEstablishmentsForSelectedDay } from '../core/selectors/hearing-day-custodial-establishment';
 import { HearingResultsListComponent } from './hearing-results-list/hearing-results-list.component';
 import { ApplicationResultDetailsContainer } from './application-results-details/application-result-details.container';
 import { ShareResultContainerComponent } from '../results/share-results/share-result.container';
@@ -30,6 +31,7 @@ describe('ManageHearingContainer', () => {
   appConfigServiceSpy = jest.fn().mockReturnValue('http://test');
 
   let pipeableSelectSpy: any;
+  let selectSignalSpy: jest.Mock;
   let dispatchSpy: any;
   let navigateSpy: any;
   let scrollSpy: any;
@@ -110,6 +112,8 @@ describe('ManageHearingContainer', () => {
 
     dispatchSpy = jest.fn();
 
+    selectSignalSpy = jest.fn(() => signal({ 'defendant-1': 'HMP Brixton' }));
+
     pipeableSelectSpy = jest.fn().mockImplementation(selector => {
       if (selector.name === 'selectCurrentHearing' || selector.name === 'getCurrentHearing') {
         return of(state.hearings.current.hearing);
@@ -141,7 +145,14 @@ describe('ManageHearingContainer', () => {
             params: of({ hearingId: 'bed2d8e5-9fe2-4003-a40b-cee8d1f235d8' })
           }
         },
-        { provide: Store, useValue: { pipe: pipeableSelectSpy, dispatch: dispatchSpy } },
+        {
+          provide: Store,
+          useValue: {
+            pipe: pipeableSelectSpy,
+            dispatch: dispatchSpy,
+            selectSignal: selectSignalSpy
+          }
+        },
         { provide: Router, useValue: { navigate: navigateSpy } },
         { provide: 'Window', useValue: { scroll: scrollSpy } },
         { provide: AppConfigService, useValue: { getBaseUrl: appConfigServiceSpy } },
@@ -202,6 +213,11 @@ describe('ManageHearingContainer', () => {
 
       it('should render the template with the values expected', () => {
         expect(fixture).toMatchSnapshot();
+      });
+
+      it('should read the custodial establishments for the selected hearing day', () => {
+        expect(selectSignalSpy).toHaveBeenCalledWith(getCustodialEstablishmentsForSelectedDay);
+        expect(component.custodialEstablishmentsForDay()).toEqual({ 'defendant-1': 'HMP Brixton' });
       });
 
       it('should select all required data from Store upon initialization', () => {
@@ -680,6 +696,7 @@ class MockHearingResultsListComponent {
   @Input() isPleaApplicableFlag: boolean;
   @Input() isVerdictsPageAvailable: boolean;
   @Input() attendanceErrors: any;
+  @Input() custodialEstablishmentsForDay: Record<string, string>;
   @Output() onPresenceChanged = new EventEmitter();
   @Output() onGoToEnterResult = new EventEmitter();
   @Output() onGoToEnterPlea = new EventEmitter();

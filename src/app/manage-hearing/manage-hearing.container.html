@@ -78,6 +78,7 @@
         [attendanceErrors]="attendanceErrors"
         [offenceLevelWarningMessages]="offenceLevelWarningMessages$ | async"
         [defendantLevelWarningMessages]="defendantLevelWarningMessages$ | async"
+        [custodialEstablishmentsForDay]="custodialEstablishmentsForDay()"
         (onPresenceChanged)="onPresenceChanged($event)"
         (onGoToEnterResult)="navigateToAction('enter-results')"
         (onGoToEnterPlea)="navigateToAction('enter-pleas')"

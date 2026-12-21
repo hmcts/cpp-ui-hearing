@@ -13,6 +13,7 @@ import { ValidationError } from '@cpp/pdk';
 import { ApplicationResultDetailsContainer } from './application-result-details.container';
 import { ApplicationResultDetailsComponent } from './application-result-details.component';
 import { JsonPipe } from '@angular/common';
+import { getCustodialEstablishmentsForSelectedDay } from '../../core/selectors/hearing-day-custodial-establishment';
 
 const fakeCourtApplications = [
   {
@@ -35,7 +36,13 @@ describe('Applications result details container', () => {
         provideRouter([]),
         MockStore,
         provideMockStore({
-          initialState: {}
+          initialState: {},
+          selectors: [
+            {
+              selector: getCustodialEstablishmentsForSelectedDay,
+              value: { 'master-a': 'HMP Brixton' }
+            }
+          ]
         })
       ],
       teardown: { destroyAfterEach: false }
@@ -81,6 +88,7 @@ describe('Applications result details container', () => {
       <div>selectedHearingDate: {{ selectedHearingDate }}</div>
       <div>amendApplicationPermission: {{ amendApplicationPermission }}</div>
       <div>applicationCaseStatus: {{ applicationCaseStatus }}</div>
+      <div>custodialEstablishmentsForDay: {{ custodialEstablishmentsForDay | json }}</div>
     `,
     imports: [JsonPipe]
   })
@@ -102,6 +110,7 @@ describe('Applications result details container', () => {
     @Input() selectedHearingDate: string;
     @Input() amendApplicationPermission: boolean;
     @Input() applicationCaseStatus: string;
+    @Input() custodialEstablishmentsForDay: Record<string, string>;
     @Output() onGoToEnterResult = new EventEmitter<void>();
     @Output() onOutstandingFine = new EventEmitter<any>();
     @Output() onYouthCourtToggle = new EventEmitter<string>();

@@ -1,12 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 import { provideStore } from '@ngrx/store';
 import { provideRouter } from '@angular/router';
-import { CppHttp, provideCppCoreHttpServices } from '@cpp/core';
+import { CppHttp, NotificationDispatcher, provideCppCoreHttpServices } from '@cpp/core';
 import { UserDetails } from '@cpp/users-groups';
 import { cold, getTestScheduler } from 'jasmine-marbles';
 import { flatten, omit } from 'lodash-es';
 import LZString from 'lz-string';
-import { of } from 'rxjs';
+import { defer, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import { AppConfigService } from '../../../../config';
 import { AppState, reducers, WelshDefendantTranslate } from '../../../../core';
 import {
@@ -25,7 +26,10 @@ import {
 } from '../../testing';
 import { DraftResultBuilderService } from '../draft-result-builder.service';
 import { NotepadParserService } from '../notepad-parser.service';
-import { ResultsService } from '../results.service';
+import {
+  HEARING_DAY_CUSTODIAL_ESTABLISHMENT_RECORDED_PUBLIC_EVENT,
+  ResultsService
+} from '../results.service';
 import { FullNamePipe } from '../../../../shared';
 
 jest.mock('../../migrations', () => {
@@ -2117,6 +2121,153 @@ describe('ResultsService', () => {
         errorEvent: 'public.hearing.manage-results-failed',
         background: true,
         body: compressedDraftResult
+      });
+    });
+  });
+  describe('hearingDayCustodialEstablishmentsRecorded', () => {
+    const recorded = {
+      hearingId: 'hearingId',
+      hearingDayCustodialEstablishments: [
+        { personId: 'defendantId', hearingDate: '2026-12-17', establishment: 'HMP Brixton' }
+      ]
+    };
+    const event = (name: string, data: object = {}, id = `${name}-id`) => ({
+      _metadata: { id, name },
+      ...data
+    });
+    const recordedEvent = (data: object, id?: string) =>
+      event(HEARING_DAY_CUSTODIAL_ESTABLISHMENT_RECORDED_PUBLIC_EVENT, data, id);
+    let notifications: NotificationDispatcher;
+
+    beforeEach(() => {
+      notifications = TestBed.inject(NotificationDispatcher);
+    });
+
+    it('should emit the recorded establishments of the hearing once', () => {
+      notifications.getEvents = jest.fn(() =>
+        cold('-a-b-c-d', {
+          a: event('public.events.hearing.hearing-resulted-success'),
+          b: recordedEvent({
+            ...recorded,
+            hearingId: 'anotherHearingId'
+          }),
+          c: recordedEvent(recorded),
+          d: recordedEvent(recorded)
+        })
+      );
+
+      expect(resultsService.hearingDayCustodialEstablishmentsRecorded('hearingId')).toBeObservable(
+        cold('-----(r|)', { r: recorded })
+      );
+      expect(notifications.getEvents).toHaveBeenCalledWith();
+    });
+
+    it('should emit the event without a list when the hearing has none', () => {
+      notifications.getEvents = jest.fn(() =>
+        cold('-a', {
+          a: recordedEvent({
+            hearingId: 'hearingId'
+          })
+        })
+      );
+
+      expect(resultsService.hearingDayCustodialEstablishmentsRecorded('hearingId')).toBeObservable(
+        cold('-(r|)', { r: { hearingId: 'hearingId' } })
+      );
+    });
+
+    it('should skip an event it has already applied, e.g. from an earlier share', () => {
+      const later = {
+        ...recorded,
+        hearingDayCustodialEstablishments: [
+          { ...recorded.hearingDayCustodialEstablishments[0], establishment: 'HMP Durham' }
+        ]
+      };
+      getTestScheduler().run(({ cold: runCold, expectObservable }) => {
+        notifications.getEvents = jest
+          .fn()
+          .mockReturnValueOnce(runCold('-a', { a: recordedEvent(recorded, 'share-1') }))
+          .mockReturnValueOnce(
+            runCold('-a-b', {
+              a: recordedEvent(recorded, 'share-1'),
+              b: recordedEvent(later, 'share-2')
+            })
+          );
+
+        expectObservable(
+          resultsService.hearingDayCustodialEstablishmentsRecorded('hearingId')
+        ).toBe('-(r|)', { r: recorded });
+        // The next share starts listening once the first one has applied its event.
+        expectObservable(
+          resultsService.hearingDayCustodialEstablishmentsRecorded('hearingId'),
+          '--^'
+        ).toBe('-----(r|)', { r: later });
+      });
+    });
+
+    it('should keep listening after a failed poll of the notifications', () => {
+      getTestScheduler().run(({ cold: runCold, expectObservable }) => {
+        let polls = 0;
+        notifications.getEvents = jest
+          .fn()
+          .mockReturnValue(
+            defer(() =>
+              polls++
+                ? runCold('-a', { a: recordedEvent(recorded) })
+                : runCold('-#', undefined, { status: 502 })
+            )
+          );
+
+        expectObservable(
+          resultsService.hearingDayCustodialEstablishmentsRecorded('hearingId')
+        ).toBe('1502ms (r|)', { r: recorded });
+      });
+    });
+
+    it('should give up after the notifications fail three more times', () => {
+      let polls = 0;
+      getTestScheduler().run(({ cold: runCold, expectObservable }) => {
+        notifications.getEvents = jest.fn().mockReturnValue(
+          defer(() => {
+            polls++;
+            return runCold('-#', undefined, { status: 502 });
+          })
+        );
+
+        const result$ = resultsService
+          .hearingDayCustodialEstablishmentsRecorded('hearingId')
+          .pipe(catchError(error => of(error.status)));
+
+        expectObservable(result$).toBe('4504ms (e|)', { e: 502 });
+      });
+      expect(polls).toBe(4);
+    });
+
+    it('should time out a minute after it starts, whatever other events arrive', () => {
+      getTestScheduler().run(({ cold: runCold, expectObservable }) => {
+        notifications.getEvents = jest.fn().mockReturnValue(
+          runCold('1s a 1s a 1s a 70s a', {
+            a: recordedEvent({ ...recorded, hearingId: 'anotherHearingId' })
+          })
+        );
+
+        const result$ = resultsService
+          .hearingDayCustodialEstablishmentsRecorded('hearingId')
+          .pipe(catchError(error => of(error.name)));
+
+        expectObservable(result$).toBe('60000ms (e|)', { e: 'TimeoutError' });
+      });
+    });
+
+    it('should time out after a minute without the event', () => {
+      getTestScheduler().run(({ cold: runCold, expectObservable }) => {
+        notifications.getEvents = jest.fn(() => runCold('-'));
+
+        const result$ = resultsService
+          .hearingDayCustodialEstablishmentsRecorded('hearingId')
+          .pipe(catchError(error => of(error.name)));
+
+        expectObservable(result$).toBe('60000ms (e|)', { e: 'TimeoutError' });
       });
     });
   });

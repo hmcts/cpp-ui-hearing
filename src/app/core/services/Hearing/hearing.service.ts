@@ -96,8 +96,12 @@ export class HearingService {
       })
       .pipe(
         map(hearingDetails => {
-          const { courtApplicationAdditionalFields, hearing, ...hearingDetailResponse } =
-            hearingDetails;
+          const { courtApplicationAdditionalFields, hearing, ...rest } = hearingDetails;
+          // Always set, so loading a hearing replaces the previous hearing's per-day establishments.
+          const hearingDetailResponse: Omit<HearingDetailResponse, 'hearing'> = {
+            hearingDayCustodialEstablishments: undefined,
+            ...rest
+          };
           if (courtApplicationAdditionalFields && hearing) {
             const courtApplications: CourtApplication[] = (hearing.courtApplications || []).map(
               application => {
