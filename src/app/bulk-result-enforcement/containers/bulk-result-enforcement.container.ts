@@ -1,7 +1,13 @@
 import { Component, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
-import { PdkButton, PdkCore, PdkGrid, PdkTagComponent } from '@cpp/pdk';
+import {
+  PdkButton,
+  PdkCore,
+  PdkGrid,
+  PdkNotificationBannerComponent,
+  PdkTagComponent
+} from '@cpp/pdk';
 import { AppConfigService } from '../../config';
 import {
   BulkResultEnforcementFiltersComponent,
@@ -23,6 +29,7 @@ import { BulkResultEnforcementStore } from '../state';
     PdkCore,
     PdkButton,
     PdkTagComponent,
+    PdkNotificationBannerComponent,
     BulkResultEnforcementFiltersComponent,
     BulkResultEnforcementTableComponent
   ]
