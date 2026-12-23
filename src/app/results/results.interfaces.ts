@@ -204,6 +204,8 @@ export interface RemoteResolvedParsedResult {
   resultLevel: ResultDefinitionLevel;
   bailStatusCode?: BailStatusCode;
   category?: 'A' | 'I' | 'F';
+  nonStandaloneAncillaryResult?: boolean;
+  autoPopulateBooleanResult?: string;
   childResultDefinitions?: ChildResultDefinition[];
   excludedFromResults: boolean;
   promptChoices: PromptChoice[];

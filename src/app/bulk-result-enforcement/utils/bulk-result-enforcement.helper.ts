@@ -303,8 +303,139 @@ export interface BuildBatchSubmissionParams {
   attendanceType: AttendanceTypeEnum;
 }
 
-function categoryOf({ category }: ResolvedParsedResult): Pick<TemplateResultLine, 'category'> {
-  return category ? { category } : {};
+type DefinitionFields = Pick<
+  TemplateResultLine,
+  'category' | 'nonStandaloneAncillaryResult' | 'autoPopulateBooleanResult'
+>;
+
+const TEMPLATE_CATEGORIES: ReadonlyArray<TemplateResultLine['category']> = ['A', 'I', 'F'];
+
+// Raised when a result to be sent has no usable category (A, I or F) in its
+// parsed definition. The bulk API requires one on every line, so the batch
+// isn't sent.
+export class MissingResultCategoryError extends Error {
+  constructor(public readonly shortCodes: string[]) {
+    super(`No result category for ${shortCodes.join(', ')}`);
+    this.name = 'MissingResultCategoryError';
+  }
+}
+
+interface LineToSend {
+  shortCode: string;
+  resultLabel: string;
+  parsed: ResolvedParsedResult;
+  enteredResultPrompts: DraftResultPrompt[];
+}
+
+interface ParentLineToSend extends LineToSend {
+  children: LineToSend[];
+}
+
+interface CategorisedLine extends LineToSend {
+  parsed: ResolvedParsedResult & { category: TemplateResultLine['category'] };
+}
+
+interface CategorisedParentLine extends CategorisedLine {
+  children: CategorisedLine[];
+}
+
+function isCategorised(line: LineToSend): line is CategorisedLine {
+  return TEMPLATE_CATEGORIES.includes(line.parsed.category);
+}
+
+function isCategorisedParent(line: ParentLineToSend): line is CategorisedParentLine {
+  return isCategorised(line) && line.children.every(isCategorised);
+}
+
+// The definition fields the bulk resulting service compares with reference
+// data, taken from the parsed result as Manage Hearing does when sharing.
+// false is kept; undefined, null and blank values are left out.
+function definitionFieldsOf({ parsed }: CategorisedLine): DefinitionFields {
+  const autoPopulateBooleanResult =
+    typeof parsed.autoPopulateBooleanResult === 'string'
+      ? parsed.autoPopulateBooleanResult.trim() || undefined
+      : undefined;
+
+  return {
+    category: parsed.category,
+    ...omitUndefined({
+      nonStandaloneAncillaryResult: parsed.nonStandaloneAncillaryResult ?? undefined,
+      autoPopulateBooleanResult
+    })
+  };
+}
+
+function collectLinesToSend(
+  resolvedResultEntries: BulkResultEnforcementResolvedResult[]
+): ParentLineToSend[] {
+  return resolvedResultEntries.reduce<ParentLineToSend[]>((lines, result) => {
+    if (!result.resolvedResultLabel || !isResolvedParsedResult(result.resolvedResult)) {
+      return lines;
+    }
+    const children = result.children
+      .filter(
+        (
+          child
+        ): child is BulkResultEnforcementChildResultPrompts & {
+          resolvedResult: ResolvedParsedResult;
+        } => !!child.resolvedResultLabel && isResolvedParsedResult(child.resolvedResult)
+      )
+      .map(child => ({
+        shortCode: child.shortCode,
+        resultLabel: child.resolvedResultLabel as string,
+        parsed: child.resolvedResult,
+        enteredResultPrompts: child.enteredResultPrompts
+      }));
+
+    return [
+      ...lines,
+      {
+        // shortCode is only ever null before a result is chosen, at which point
+        // resolvedResultLabel (checked above) can't be set either. It is the
+        // selected code, not the parsed one, which reference data returns in
+        // lower case.
+        shortCode: result.shortCode as string,
+        resultLabel: result.resolvedResultLabel,
+        parsed: result.resolvedResult,
+        enteredResultPrompts: result.enteredResultPrompts,
+        children
+      }
+    ];
+  }, []);
+}
+
+// Every line, parent and child, must have a category; otherwise the short
+// codes without one (upper case, once each, in order) are thrown.
+function requireCategories(lines: ParentLineToSend[]): CategorisedParentLine[] {
+  const shortCodesWithoutCategory = Array.from(
+    new Set(
+      flatten(lines.map((line): LineToSend[] => [line, ...line.children]))
+        .filter(line => !isCategorised(line))
+        .map(line => line.shortCode.toUpperCase())
+    )
+  );
+  if (shortCodesWithoutCategory.length > 0) {
+    throw new MissingResultCategoryError(shortCodesWithoutCategory);
+  }
+
+  return lines.filter(isCategorisedParent);
+}
+
+function toTemplateResultLine(
+  line: CategorisedLine,
+  lineId: string,
+  childLineIds: string[] = []
+): TemplateResultLine {
+  return {
+    lineId,
+    ...(childLineIds.length > 0 ? { childLineIds } : {}),
+    resultDefinitionId: line.parsed.resultDefinitionId,
+    shortCode: line.shortCode,
+    resultLabel: line.resultLabel,
+    level: mapResultLevel(line.parsed.resultLevel),
+    ...definitionFieldsOf(line),
+    prompts: buildTemplatePrompts(line.enteredResultPrompts)
+  };
 }
 
 // Builds the POST /batches payload from the current selection.
@@ -315,51 +446,18 @@ export function buildBatchSubmission({
   resolvedResultEntries,
   attendanceType
 }: BuildBatchSubmissionParams): BatchSubmission {
-  const template: TemplateResultLine[] = [];
+  const lines = requireCategories(collectLinesToSend(resolvedResultEntries));
 
-  resolvedResultEntries.forEach(result => {
-    if (!result.resolvedResultLabel || !isResolvedParsedResult(result.resolvedResult)) {
-      return;
-    }
-    const resolvedResult = result.resolvedResult;
-    // shortCode is only ever null before a result is chosen, at which point
-    // resolvedResultLabel (checked above) can't be set either.
-    const shortCode = result.shortCode as string;
+  const template = flatten(
+    lines.map((line): TemplateResultLine[] => {
+      const childLineIds = line.children.map(() => uuid());
 
-    const resolvedChildren = result.children.filter(
-      (
-        child
-      ): child is BulkResultEnforcementChildResultPrompts & {
-        resolvedResult: ResolvedParsedResult;
-      } => !!child.resolvedResultLabel && isResolvedParsedResult(child.resolvedResult)
-    );
-    const childLineIds = resolvedChildren.map(() => uuid());
-
-    // Category comes from the parsed result definition, as it does when
-    // sharing from Manage Hearing.
-    template.push({
-      lineId: uuid(),
-      ...(childLineIds.length > 0 ? { childLineIds } : {}),
-      resultDefinitionId: resolvedResult.resultDefinitionId,
-      shortCode,
-      resultLabel: result.resolvedResultLabel,
-      level: mapResultLevel(resolvedResult.resultLevel),
-      ...categoryOf(resolvedResult),
-      prompts: buildTemplatePrompts(result.enteredResultPrompts)
-    });
-
-    resolvedChildren.forEach((child, index) => {
-      template.push({
-        lineId: childLineIds[index],
-        resultDefinitionId: child.resolvedResult.resultDefinitionId,
-        shortCode: child.shortCode,
-        resultLabel: child.resolvedResultLabel as string,
-        level: mapResultLevel(child.resolvedResult.resultLevel),
-        ...categoryOf(child.resolvedResult),
-        prompts: buildTemplatePrompts(child.enteredResultPrompts)
-      });
-    });
-  });
+      return [
+        toTemplateResultLine(line, uuid(), childLineIds),
+        ...line.children.map((child, index) => toTemplateResultLine(child, childLineIds[index]))
+      ];
+    })
+  );
 
   return {
     bulkId: uuid(),
@@ -393,6 +491,14 @@ const DEFAULT_BATCH_SUBMISSION_ERROR_MESSAGE =
   'Something went wrong submitting your results. Please try again.';
 
 export function mapBatchSubmissionErrorToMessage(error: unknown): string {
+  if (error instanceof MissingResultCategoryError) {
+    const shortCodes = error.shortCodes.join(', ');
+
+    return error.shortCodes.length === 1
+      ? `${shortCodes} cannot be shared in bulk because its result category is missing from reference data. Remove the result or contact support.`
+      : `${shortCodes} cannot be shared in bulk because their result categories are missing from reference data. Remove these results or contact support.`;
+  }
+
   const code = (error as { error?: BatchSubmissionProblem } | null)?.error?.code;
 
   return (code && BATCH_SUBMISSION_ERROR_MESSAGES[code]) ?? DEFAULT_BATCH_SUBMISSION_ERROR_MESSAGE;

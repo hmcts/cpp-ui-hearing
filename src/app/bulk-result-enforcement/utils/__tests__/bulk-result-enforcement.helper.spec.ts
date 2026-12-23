@@ -12,6 +12,7 @@ import {
   groupHearingsIntoSections,
   isResultReadyToContinue,
   mapBatchSubmissionErrorToMessage,
+  MissingResultCategoryError,
   toHearings
 } from '../bulk-result-enforcement.helper';
 
@@ -555,36 +556,51 @@ describe('buildCheckResultInformationGroups', () => {
 });
 
 describe('buildBatchSubmission', () => {
+  // Definition values as the bulk resulting service's parity fixtures
+  // (src/test/resources/parity/*.json) capture them from reference data.
+  const TEXT_ID = '98138ec8-5dd3-11e8-9c2d-fa7ae01bbebc';
+  const BWTU_ID = 'c39dc548-69ef-453b-9770-22959cdc27b1';
+  const BWTD_ID = '6069e7b4-4fb1-4109-ad82-fc62bcd7d329';
+
   function buildResolvedResult(
-    shortCode: string,
-    label: string,
-    resultLevel: ResolvedParsedResult['resultLevel'] = 'C',
-    category: ResolvedParsedResult['category'] | null = 'A'
+    overrides: Partial<ResolvedParsedResult> & Record<string, unknown> = {}
   ): ResolvedParsedResult {
     return {
       orderedDate: '2026-12-14',
-      originalText: shortCode,
-      resultDefinitionId: `id-${shortCode}`,
-      label,
-      shortCode,
-      resultLevel,
-      ...(category ? { category } : {}),
+      originalText: 'text',
+      resultDefinitionId: TEXT_ID,
+      label: 'Text',
+      shortCode: 'text',
+      resultLevel: 'O',
+      category: 'A',
+      nonStandaloneAncillaryResult: true,
       excludedFromResults: false,
       promptChoices: [],
       conditionalMandatory: false,
       unresolvedParts: [],
-      resolvedResultPrompts: []
-    };
+      resolvedResultPrompts: [],
+      ...overrides
+    } as ResolvedParsedResult;
   }
 
-  function buildDraftResultPrompt(promptRef: string, label: string): DraftResultPrompt {
-    return {
-      type: 'BOOLEAN',
-      promptId: `id-${promptRef}`,
-      promptRef,
-      label,
-      value: true
-    };
+  const bwtuResult = (): ResolvedParsedResult =>
+    buildResolvedResult({
+      originalText: 'bwtu',
+      resultDefinitionId: BWTU_ID,
+      label: 'Enforcement warrant with bail (undated)',
+      shortCode: 'bwtu',
+      category: 'F',
+      nonStandaloneAncillaryResult: false
+    });
+
+  function buildPrompt(
+    promptId: string,
+    promptRef: string,
+    label: string,
+    value: unknown,
+    type: DraftResultPrompt['type'] = 'TXT'
+  ): DraftResultPrompt {
+    return { type, promptId, promptRef, label, value } as DraftResultPrompt;
   }
 
   function buildResultEntry(
@@ -593,7 +609,7 @@ describe('buildBatchSubmission', () => {
     return {
       id: 'entry-1',
       shortCode: 'TEXT',
-      resolvedResult: buildResolvedResult('TEXT', 'Text'),
+      resolvedResult: buildResolvedResult(),
       resolvedResultLabel: 'Text',
       promptChoices: [],
       resultPrompts: [],
@@ -608,12 +624,24 @@ describe('buildBatchSubmission', () => {
   function buildChildEntry(
     overrides: Partial<BulkResultEnforcementChildResultPrompts> = {}
   ): BulkResultEnforcementChildResultPrompts {
+    // A child's short code comes from its parent's parsed childResultDefinitions,
+    // which reference data returns in lower case. LineFieldCheck compares it
+    // exactly, so a real child line would be refused today: a known limitation
+    // while AECB, the only bulk result with a mandatory child, is refused as
+    // AECB_NOT_SUPPORTED.
     return {
-      shortCode: 'nhmc',
-      label: "Next hearing in magistrates' court",
-      path: ['nhmc'],
-      resolvedResult: buildResolvedResult('nhmc', "Next hearing in magistrates' court", 'O'),
-      resolvedResultLabel: "Next hearing in magistrates' court",
+      shortCode: 'bwtd',
+      label: 'Enforcement warrant with bail (dated)',
+      path: ['bwtd'],
+      resolvedResult: buildResolvedResult({
+        originalText: 'bwtd',
+        resultDefinitionId: BWTD_ID,
+        label: 'Enforcement warrant with bail (dated)',
+        shortCode: 'bwtd',
+        category: 'I',
+        nonStandaloneAncillaryResult: false
+      }),
+      resolvedResultLabel: 'Enforcement warrant with bail (dated)',
       promptChoices: [],
       resultPrompts: [],
       enteredResultPrompts: [],
@@ -629,8 +657,11 @@ describe('buildBatchSubmission', () => {
     attendanceType: AttendanceTypeEnum.NOT_PRESENT
   };
 
+  const build = (...resolvedResultEntries: BulkResultEnforcementResolvedResult[]) =>
+    buildBatchSubmission({ ...baseParams, resolvedResultEntries });
+
   it('carries the hearings, court centre, hearing date and attendance type straight through', () => {
-    const submission = buildBatchSubmission({ ...baseParams, resolvedResultEntries: [] });
+    const submission = build();
 
     expect(submission.courtCentreId).toBe('court-centre-1');
     expect(submission.hearingDate).toBe('2026-12-14');
@@ -640,144 +671,397 @@ describe('buildBatchSubmission', () => {
     expect(submission.bulkId.length).toBeGreaterThan(0);
   });
 
-  it('builds one TemplateResultLine per resolved result, taking category from the parsed result', () => {
-    const submission = buildBatchSubmission({
-      ...baseParams,
-      resolvedResultEntries: [
-        buildResultEntry({
-          resolvedResult: buildResolvedResult('TEXT', 'Text', 'D', 'I'),
-          enteredResultPrompts: [buildDraftResultPrompt('ref-1', 'Has previous convictions')]
-        })
-      ]
-    });
+  it('builds the TEXT line the service expects, with nonStandaloneAncillaryResult true from the parse', () => {
+    const submission = build(
+      buildResultEntry({
+        enteredResultPrompts: [
+          buildPrompt(
+            'b4ac2e46-5dd3-11e8-9c2d-fa7ae01bbebc',
+            'text',
+            'Text',
+            'Defendant agreed payment plan'
+          )
+        ]
+      })
+    );
 
     expect(submission.template).toEqual([
       {
         lineId: expect.any(String),
-        resultDefinitionId: 'id-TEXT',
+        resultDefinitionId: TEXT_ID,
         shortCode: 'TEXT',
         resultLabel: 'Text',
-        level: 'DEFENDANT',
-        category: 'I',
+        level: 'OFFENCE',
+        category: 'A',
+        nonStandaloneAncillaryResult: true,
         prompts: [
           {
-            id: 'id-ref-1',
-            promptRef: 'ref-1',
-            label: 'Has previous convictions',
-            value: 'true'
+            id: 'b4ac2e46-5dd3-11e8-9c2d-fa7ae01bbebc',
+            promptRef: 'text',
+            label: 'Text',
+            value: 'Defendant agreed payment plan'
           }
         ]
       }
     ]);
   });
 
+  it('builds the BWTU line the service expects: category F, flattened courthouse address, fixed list value', () => {
+    const courthouseId = '66868c04-72c4-46d9-a4fc-860a82107475';
+    const submission = build(
+      buildResultEntry({
+        shortCode: 'BWTU',
+        resolvedResult: bwtuResult(),
+        resolvedResultLabel: 'Enforcement warrant with bail (undated)',
+        enteredResultPrompts: [
+          buildPrompt(
+            '1cb45bf1-1560-4f7c-92b3-8463badea6b3',
+            'bailDirectionWhenTheDefendantShallBeBailedToAppearAtCourt',
+            'Bail direction - when the defendant shall be bailed to appear at court',
+            'Next available enforcement court at Synthetic Town'
+          ),
+          buildPrompt(
+            courthouseId,
+            'hCHOUSE',
+            'Courthouse',
+            [
+              buildPrompt(
+                courthouseId,
+                'hCHOUSEOrganisationName',
+                'Courthouse organisation name',
+                "Synthetic Magistrates' Court"
+              ),
+              buildPrompt(
+                courthouseId,
+                'hCHOUSEAddress1',
+                'Courthouse address line 1',
+                '1 Synthetic Street'
+              ),
+              buildPrompt(courthouseId, 'hCHOUSEAddress2', 'Courthouse address line 2', 'London'),
+              buildPrompt(courthouseId, 'hCHOUSEPostCode', 'Courthouse post code', 'ZZ99 9ZZ'),
+              buildPrompt(
+                courthouseId,
+                'hCHOUSEEmailAddress1',
+                'Courthouse email address 1',
+                'court@example.invalid'
+              ),
+              buildPrompt(
+                courthouseId,
+                'hCHOUSEEmailAddress2',
+                'Courthouse email address 2',
+                'enforcer@example.invalid'
+              )
+            ],
+            'NAMEADDRESS'
+          ),
+          buildPrompt(
+            '08943860-6bc3-4a15-8774-21a76d58fc97',
+            'enforcerCode',
+            'Enforcer code',
+            'Bail Warrant – Undated',
+            'FIXL'
+          )
+        ]
+      })
+    );
+
+    expect(submission.template).toEqual([
+      {
+        lineId: expect.any(String),
+        resultDefinitionId: BWTU_ID,
+        shortCode: 'BWTU',
+        resultLabel: 'Enforcement warrant with bail (undated)',
+        level: 'OFFENCE',
+        category: 'F',
+        nonStandaloneAncillaryResult: false,
+        prompts: [
+          {
+            id: '1cb45bf1-1560-4f7c-92b3-8463badea6b3',
+            promptRef: 'bailDirectionWhenTheDefendantShallBeBailedToAppearAtCourt',
+            label: 'Bail direction - when the defendant shall be bailed to appear at court',
+            value: 'Next available enforcement court at Synthetic Town'
+          },
+          {
+            id: courthouseId,
+            promptRef: 'hCHOUSEOrganisationName',
+            label: 'Courthouse organisation name',
+            value: "Synthetic Magistrates' Court"
+          },
+          {
+            id: courthouseId,
+            promptRef: 'hCHOUSEAddress1',
+            label: 'Courthouse address line 1',
+            value: '1 Synthetic Street'
+          },
+          {
+            id: courthouseId,
+            promptRef: 'hCHOUSEAddress2',
+            label: 'Courthouse address line 2',
+            value: 'London'
+          },
+          {
+            id: courthouseId,
+            promptRef: 'hCHOUSEPostCode',
+            label: 'Courthouse post code',
+            value: 'ZZ99 9ZZ'
+          },
+          {
+            id: courthouseId,
+            promptRef: 'hCHOUSEEmailAddress1',
+            label: 'Courthouse email address 1',
+            value: 'court@example.invalid'
+          },
+          {
+            id: courthouseId,
+            promptRef: 'hCHOUSEEmailAddress2',
+            label: 'Courthouse email address 2',
+            value: 'enforcer@example.invalid'
+          },
+          {
+            id: '08943860-6bc3-4a15-8774-21a76d58fc97',
+            promptRef: 'enforcerCode',
+            label: 'Enforcer code',
+            value: 'Bail Warrant – Undated'
+          }
+        ]
+      }
+    ]);
+  });
+
+  it('sends the selected short code, not the lower-case one the parse returns', () => {
+    expect(build(buildResultEntry()).template[0].shortCode).toBe('TEXT');
+  });
+
   it('maps resultLevel C/D/O to CASE/DEFENDANT/OFFENCE', () => {
     const levels = (['C', 'D', 'O'] as const).map(
       resultLevel =>
-        buildBatchSubmission({
-          ...baseParams,
-          resolvedResultEntries: [
-            buildResultEntry({ resolvedResult: buildResolvedResult('TEXT', 'Text', resultLevel) })
-          ]
-        }).template[0].level
+        build(buildResultEntry({ resolvedResult: buildResolvedResult({ resultLevel }) }))
+          .template[0].level
     );
 
     expect(levels).toEqual(['CASE', 'DEFENDANT', 'OFFENCE']);
   });
 
-  it('sends a final result (e.g. BWTU) with category F rather than defaulting it', () => {
-    const submission = buildBatchSubmission({
-      ...baseParams,
-      resolvedResultEntries: [
-        buildResultEntry({
-          shortCode: 'BWTU',
-          resolvedResult: buildResolvedResult(
-            'BWTU',
-            'Enforcement warrant with bail (undated)',
-            'D',
-            'F'
-          ),
-          resolvedResultLabel: 'Enforcement warrant with bail (undated)'
-        })
-      ]
-    });
+  it('keeps nonStandaloneAncillaryResult when the parse says false', () => {
+    const [line] = build(
+      buildResultEntry({ shortCode: 'BWTU', resolvedResult: bwtuResult() })
+    ).template;
 
-    expect(submission.template[0].category).toBe('F');
+    expect(line).toHaveProperty('nonStandaloneAncillaryResult', false);
   });
 
-  it('leaves category off the line when the parsed result has none, rather than guessing one', () => {
-    const submission = buildBatchSubmission({
-      ...baseParams,
-      resolvedResultEntries: [
-        buildResultEntry({ resolvedResult: buildResolvedResult('TEXT', 'Text', 'C', null) })
-      ]
-    });
+  it('leaves nonStandaloneAncillaryResult out when the parse has none or null', () => {
+    [undefined, null].forEach(nonStandaloneAncillaryResult => {
+      const [line] = build(
+        buildResultEntry({ resolvedResult: buildResolvedResult({ nonStandaloneAncillaryResult }) })
+      ).template;
 
-    expect(submission.template[0]).not.toHaveProperty('category');
+      expect(line).not.toHaveProperty('nonStandaloneAncillaryResult');
+    });
   });
 
-  it("builds a sibling TemplateResultLine for a resolved child, referenced via the parent's childLineIds", () => {
-    const submission = buildBatchSubmission({
-      ...baseParams,
-      resolvedResultEntries: [
+  it('copies autoPopulateBooleanResult when the parse has one, and leaves it out when absent, null or blank', () => {
+    const autoPopulateId = 'a1b2c3d4-0000-4000-8000-000000000001';
+    const [withValue] = build(
+      buildResultEntry({
+        resolvedResult: buildResolvedResult({ autoPopulateBooleanResult: autoPopulateId })
+      })
+    ).template;
+    expect(withValue.autoPopulateBooleanResult).toBe(autoPopulateId);
+
+    [undefined, null, '', '   '].forEach(autoPopulateBooleanResult => {
+      const [line] = build(
         buildResultEntry({
-          shortCode: 'AECB',
-          resolvedResult: buildResolvedResult(
-            'AECB',
-            'Adjournment (bulk enforcement case)',
-            'C',
-            'I'
-          ),
-          resolvedResultLabel: 'Adjournment (bulk enforcement case)',
-          children: [
-            buildChildEntry({
-              resolvedResult: buildResolvedResult(
-                'nhmc',
-                "Next hearing in magistrates' court",
-                'O',
-                'A'
-              )
-            })
-          ]
+          resolvedResult: buildResolvedResult({
+            autoPopulateBooleanResult: autoPopulateBooleanResult as string
+          })
         })
-      ]
+      ).template;
+
+      expect(line).not.toHaveProperty('autoPopulateBooleanResult');
+    });
+  });
+
+  it("builds a child line from the child's own parse, referenced via the parent's childLineIds", () => {
+    const autoPopulateId = 'a1b2c3d4-0000-4000-8000-000000000002';
+    const child = buildChildEntry({
+      resolvedResult: buildResolvedResult({
+        originalText: 'bwtd',
+        resultDefinitionId: BWTD_ID,
+        label: 'Enforcement warrant with bail (dated)',
+        shortCode: 'bwtd',
+        category: 'I',
+        nonStandaloneAncillaryResult: false,
+        autoPopulateBooleanResult: autoPopulateId
+      })
     });
 
-    expect(submission.template).toHaveLength(2);
-    const [parentLine, childLine] = submission.template;
+    const submission = build(buildResultEntry({ children: [child] }));
 
-    expect(parentLine.childLineIds).toEqual([childLine.lineId]);
-    expect(childLine.resultDefinitionId).toBe('id-nhmc');
-    expect(childLine.shortCode).toBe('nhmc');
-    expect(childLine.level).toBe('OFFENCE');
-    // Each line takes the category of its own parsed result.
-    expect(parentLine.category).toBe('I');
-    expect(childLine.category).toBe('A');
+    // Parent (TEXT: A, true) and child (BWTD: I, false, autoPopulate) differ in
+    // every definition field, so neither can be copied from the other.
+    expect(submission.template).toEqual([
+      {
+        lineId: expect.any(String),
+        childLineIds: [submission.template[1].lineId],
+        resultDefinitionId: TEXT_ID,
+        shortCode: 'TEXT',
+        resultLabel: 'Text',
+        level: 'OFFENCE',
+        category: 'A',
+        nonStandaloneAncillaryResult: true,
+        prompts: []
+      },
+      {
+        lineId: expect.any(String),
+        resultDefinitionId: BWTD_ID,
+        shortCode: 'bwtd',
+        resultLabel: 'Enforcement warrant with bail (dated)',
+        level: 'OFFENCE',
+        category: 'I',
+        nonStandaloneAncillaryResult: false,
+        autoPopulateBooleanResult: autoPopulateId,
+        prompts: []
+      }
+    ]);
+  });
+
+  it('keeps each parent followed by its own resolved children, skipping unresolved ones', () => {
+    const childNamed = (shortCode: string) =>
+      buildChildEntry({
+        shortCode,
+        resolvedResult: buildResolvedResult({ resultDefinitionId: `id-${shortCode}`, shortCode })
+      });
+
+    const submission = build(
+      buildResultEntry({
+        id: 'entry-1',
+        shortCode: 'TEXT',
+        children: [
+          childNamed('c1'),
+          buildChildEntry({ resolvedResult: null, resolvedResultLabel: null }),
+          childNamed('c2')
+        ]
+      }),
+      buildResultEntry({
+        id: 'entry-2',
+        shortCode: 'BWTU',
+        resolvedResult: bwtuResult(),
+        resolvedResultLabel: 'Enforcement warrant with bail (undated)',
+        children: [childNamed('c3')]
+      })
+    );
+
+    const [text, c1, c2, bwtu, c3] = submission.template;
+    expect(submission.template.map(line => line.shortCode)).toEqual([
+      'TEXT',
+      'c1',
+      'c2',
+      'BWTU',
+      'c3'
+    ]);
+    expect(text.childLineIds).toEqual([c1.lineId, c2.lineId]);
+    expect(bwtu.childLineIds).toEqual([c3.lineId]);
+    expect(c1.childLineIds).toBeUndefined();
   });
 
   it('excludes unresolved children from the template and from childLineIds', () => {
-    const submission = buildBatchSubmission({
-      ...baseParams,
-      resolvedResultEntries: [
-        buildResultEntry({
-          children: [buildChildEntry({ resolvedResult: null, resolvedResultLabel: null })]
-        })
-      ]
-    });
+    const submission = build(
+      buildResultEntry({
+        children: [buildChildEntry({ resolvedResult: null, resolvedResultLabel: null })]
+      })
+    );
 
     expect(submission.template).toHaveLength(1);
     expect(submission.template[0].childLineIds).toBeUndefined();
   });
 
   it('excludes entries that have not resolved to a result', () => {
-    const submission = buildBatchSubmission({
-      ...baseParams,
-      resolvedResultEntries: [
-        buildResultEntry({ resolvedResult: null, resolvedResultLabel: null, shortCode: null })
-      ]
-    });
+    const submission = build(
+      buildResultEntry({ resolvedResult: null, resolvedResultLabel: null, shortCode: null })
+    );
 
     expect(submission.template).toEqual([]);
+  });
+
+  describe('when a result has no category', () => {
+    const buildExpectingError = (
+      ...entries: BulkResultEnforcementResolvedResult[]
+    ): MissingResultCategoryError => {
+      try {
+        build(...entries);
+      } catch (error) {
+        return error as MissingResultCategoryError;
+      }
+      throw new Error('expected buildBatchSubmission to throw');
+    };
+
+    it('throws MissingResultCategoryError naming the result instead of sending it', () => {
+      const error = buildExpectingError(
+        buildResultEntry({ resolvedResult: buildResolvedResult({ category: undefined }) })
+      );
+
+      expect(error).toBeInstanceOf(MissingResultCategoryError);
+      expect(error.shortCodes).toEqual(['TEXT']);
+    });
+
+    it('treats an empty, null, padded or unknown category as missing', () => {
+      ['', '  ', null, ' A', 'X'].forEach(category => {
+        const error = buildExpectingError(
+          buildResultEntry({
+            resolvedResult: buildResolvedResult({
+              category: category as ResolvedParsedResult['category']
+            })
+          })
+        );
+
+        expect(error.shortCodes).toEqual(['TEXT']);
+      });
+    });
+
+    it('names a child that has no category, even when its parent has one', () => {
+      const error = buildExpectingError(
+        buildResultEntry({
+          shortCode: 'BWTU',
+          resolvedResult: bwtuResult(),
+          children: [
+            buildChildEntry({
+              resolvedResult: buildResolvedResult({ shortCode: 'bwtd', category: undefined })
+            })
+          ]
+        })
+      );
+
+      expect(error.shortCodes).toEqual(['BWTD']);
+    });
+
+    it('names every result without one, once each, in order', () => {
+      const noCategory = buildResolvedResult({ category: undefined });
+      const error = buildExpectingError(
+        buildResultEntry({ id: 'entry-1', shortCode: 'TEXT', resolvedResult: noCategory }),
+        buildResultEntry({ id: 'entry-2', shortCode: 'BWTU', resolvedResult: bwtuResult() }),
+        buildResultEntry({ id: 'entry-3', shortCode: 'WDN', resolvedResult: noCategory }),
+        buildResultEntry({ id: 'entry-4', shortCode: 'TEXT', resolvedResult: noCategory })
+      );
+
+      expect(error.shortCodes).toEqual(['TEXT', 'WDN']);
+    });
+
+    it('ignores an empty result row and an unresolved child', () => {
+      expect(() =>
+        build(
+          buildResultEntry({
+            children: [buildChildEntry({ resolvedResult: null, resolvedResultLabel: null })]
+          }),
+          buildResultEntry({
+            id: 'entry-2',
+            shortCode: null,
+            resolvedResult: null,
+            resolvedResultLabel: null
+          })
+        )
+      ).not.toThrow();
+    });
   });
 });
 
@@ -791,6 +1075,18 @@ describe('mapBatchSubmissionErrorToMessage', () => {
     );
     expect(mapBatchSubmissionErrorToMessage({ error: { code: 'NO_HEARINGS_TAKEN' } })).toBe(
       'All selected cases are already being processed in another batch.'
+    );
+  });
+
+  it('names a result whose category is missing', () => {
+    expect(mapBatchSubmissionErrorToMessage(new MissingResultCategoryError(['TEXT']))).toBe(
+      'TEXT cannot be shared in bulk because its result category is missing from reference data. Remove the result or contact support.'
+    );
+  });
+
+  it('names several results whose categories are missing', () => {
+    expect(mapBatchSubmissionErrorToMessage(new MissingResultCategoryError(['TEXT', 'WDN']))).toBe(
+      'TEXT, WDN cannot be shared in bulk because their result categories are missing from reference data. Remove these results or contact support.'
     );
   });
 
