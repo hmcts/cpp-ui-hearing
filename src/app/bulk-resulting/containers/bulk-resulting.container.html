@@ -4,15 +4,20 @@
     @if (validationErrors.length) {
     <pdk-error-summary data-test-id="validationErrorSummary" [errors]="validationErrors">
     </pdk-error-summary>
-    }
-
-    <h1 pdk-typography="heading-large">Result multiple cases</h1>
-
-    @if (bulkResultingVM$ | async; as vm) { @if (vm.inFlightCount > 0) {
+    } @if (bulkResultingVM$ | async; as vm) { @if (vm.inFlightCount > 0) {
     <pdk-notification-banner title="Important" data-test-id="inFlightBanner">
-      Results for {{ vm.inFlightCount }} case(s) are being shared
+      <p pdk-typography="heading-small">
+        Results for {{ vm.inFlightCount }} {{ vm.inFlightCount === 1 ? 'case' : 'cases' }} are being
+        shared
+      </p>
+      <p pdk-typography="body">
+        These cases are hidden from this list. Any case that fails to share will be shown here again
+        with a 'Failed to share' label.
+      </p>
     </pdk-notification-banner>
     } }
+
+    <h1 pdk-typography="heading-large">Result multiple cases</h1>
 
     <bulk-resulting-filters
       [initialValues]="filterOptions$ | async"

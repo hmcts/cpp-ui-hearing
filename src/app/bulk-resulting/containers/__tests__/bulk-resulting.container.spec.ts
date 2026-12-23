@@ -296,11 +296,25 @@ describe('BulkResultingContainer', () => {
     expect(filters.componentInstance.initialValues).toEqual(filterOptions);
   }));
 
-  it('should show the in-flight banner when the user has cases being shared', waitForAsync(() => {
-    setup(buildState({ inFlightCount: 3 }));
+  it('should explain sharing above the page heading even with no matching hearings', waitForAsync(() => {
+    setup(buildState({ hasSearched: true, hearings: [], inFlightCount: 3 }));
+
+    const banner = query('inFlightBanner').nativeElement;
+    const heading = fixture.nativeElement.querySelector('h1');
+    expect(banner.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const message = banner.textContent.replace(/\s+/g, ' ');
+    expect(message).toContain('Results for 3 cases are being shared');
+    expect(message).toContain(
+      'These cases are hidden from this list. Any case that fails to share will be shown here ' +
+        "again with a 'Failed to share' label."
+    );
+  }));
+
+  it('should use the singular for one case being shared', waitForAsync(() => {
+    setup(buildState({ inFlightCount: 1 }));
 
     expect(query('inFlightBanner').nativeElement.textContent).toContain(
-      'Results for 3 case(s) are being shared'
+      'Results for 1 case are being shared'
     );
   }));
 
