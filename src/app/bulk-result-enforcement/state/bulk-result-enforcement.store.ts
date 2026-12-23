@@ -90,8 +90,7 @@ export const BulkResultEnforcementStore = signalStore(
                 courtCentreId: store.filterOptions().courtCentre?.id ?? '',
                 hearingDate: store.filterOptions().hearingDate ?? '',
                 resolvedResultEntries: store.resolvedResultEntries(),
-                attendanceType: store.attendanceType(),
-                resultDefinitionCategoriesByShortCode: store.resultDefinitionCategoriesByShortCode()
+                attendanceType: store.attendanceType()
               })
             )
             .pipe(

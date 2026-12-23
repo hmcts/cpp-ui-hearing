@@ -558,7 +558,8 @@ describe('buildBatchSubmission', () => {
   function buildResolvedResult(
     shortCode: string,
     label: string,
-    resultLevel: ResolvedParsedResult['resultLevel'] = 'C'
+    resultLevel: ResolvedParsedResult['resultLevel'] = 'C',
+    category: ResolvedParsedResult['category'] | null = 'A'
   ): ResolvedParsedResult {
     return {
       orderedDate: '2026-12-14',
@@ -567,6 +568,7 @@ describe('buildBatchSubmission', () => {
       label,
       shortCode,
       resultLevel,
+      ...(category ? { category } : {}),
       excludedFromResults: false,
       promptChoices: [],
       conditionalMandatory: false,
@@ -624,8 +626,7 @@ describe('buildBatchSubmission', () => {
     selectedHearingIds: ['hearing-1', 'hearing-2'],
     courtCentreId: 'court-centre-1',
     hearingDate: '2026-12-14',
-    attendanceType: AttendanceTypeEnum.NOT_PRESENT,
-    resultDefinitionCategoriesByShortCode: {}
+    attendanceType: AttendanceTypeEnum.NOT_PRESENT
   };
 
   it('carries the hearings, court centre, hearing date and attendance type straight through', () => {
@@ -639,12 +640,12 @@ describe('buildBatchSubmission', () => {
     expect(submission.bulkId.length).toBeGreaterThan(0);
   });
 
-  it('builds one TemplateResultLine per resolved result, falling back to category A when the shortCode has no reference-data entry', () => {
+  it('builds one TemplateResultLine per resolved result, taking category from the parsed result', () => {
     const submission = buildBatchSubmission({
       ...baseParams,
       resolvedResultEntries: [
         buildResultEntry({
-          resolvedResult: buildResolvedResult('TEXT', 'Text', 'D'),
+          resolvedResult: buildResolvedResult('TEXT', 'Text', 'D', 'I'),
           enteredResultPrompts: [buildDraftResultPrompt('ref-1', 'Has previous convictions')]
         })
       ]
@@ -657,7 +658,7 @@ describe('buildBatchSubmission', () => {
         shortCode: 'TEXT',
         resultLabel: 'Text',
         level: 'DEFENDANT',
-        category: 'A',
+        category: 'I',
         prompts: [
           {
             id: 'id-ref-1',
@@ -684,28 +685,60 @@ describe('buildBatchSubmission', () => {
     expect(levels).toEqual(['CASE', 'DEFENDANT', 'OFFENCE']);
   });
 
-  it('takes category from the reference-data result-definitions lookup when the shortCode is found there', () => {
+  it('sends a final result (e.g. BWTU) with category F rather than defaulting it', () => {
     const submission = buildBatchSubmission({
       ...baseParams,
-      resultDefinitionCategoriesByShortCode: { TEXT: 'I' },
       resolvedResultEntries: [
-        buildResultEntry({ resolvedResult: buildResolvedResult('TEXT', 'Text') })
+        buildResultEntry({
+          shortCode: 'BWTU',
+          resolvedResult: buildResolvedResult(
+            'BWTU',
+            'Enforcement warrant with bail (undated)',
+            'D',
+            'F'
+          ),
+          resolvedResultLabel: 'Enforcement warrant with bail (undated)'
+        })
       ]
     });
 
-    expect(submission.template[0].category).toBe('I');
+    expect(submission.template[0].category).toBe('F');
+  });
+
+  it('leaves category off the line when the parsed result has none, rather than guessing one', () => {
+    const submission = buildBatchSubmission({
+      ...baseParams,
+      resolvedResultEntries: [
+        buildResultEntry({ resolvedResult: buildResolvedResult('TEXT', 'Text', 'C', null) })
+      ]
+    });
+
+    expect(submission.template[0]).not.toHaveProperty('category');
   });
 
   it("builds a sibling TemplateResultLine for a resolved child, referenced via the parent's childLineIds", () => {
     const submission = buildBatchSubmission({
       ...baseParams,
-      resultDefinitionCategoriesByShortCode: { AECB: 'A' },
       resolvedResultEntries: [
         buildResultEntry({
           shortCode: 'AECB',
-          resolvedResult: buildResolvedResult('AECB', 'Adjournment (bulk enforcement case)'),
+          resolvedResult: buildResolvedResult(
+            'AECB',
+            'Adjournment (bulk enforcement case)',
+            'C',
+            'I'
+          ),
           resolvedResultLabel: 'Adjournment (bulk enforcement case)',
-          children: [buildChildEntry()]
+          children: [
+            buildChildEntry({
+              resolvedResult: buildResolvedResult(
+                'nhmc',
+                "Next hearing in magistrates' court",
+                'O',
+                'A'
+              )
+            })
+          ]
         })
       ]
     });
@@ -717,9 +750,8 @@ describe('buildBatchSubmission', () => {
     expect(childLine.resultDefinitionId).toBe('id-nhmc');
     expect(childLine.shortCode).toBe('nhmc');
     expect(childLine.level).toBe('OFFENCE');
-    // The mandatory child isn't part of the bulk result-definitions list, so
-    // it isn't in the lookup and falls back to 'A' - only the parent's
-    // shortCode ('AECB') is present here.
+    // Each line takes the category of its own parsed result.
+    expect(parentLine.category).toBe('I');
     expect(childLine.category).toBe('A');
   });
 

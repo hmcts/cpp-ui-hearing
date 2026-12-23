@@ -117,7 +117,6 @@ export interface BulkResultEnforcementResultDefinition {
   id: string;
   label: string;
   shortCode: string;
-  category: 'A' | 'I' | 'F';
 }
 
 export interface BulkResultEnforcementResultDefinitionsResponse {
@@ -164,7 +163,7 @@ export interface TemplateResultLine {
   shortCode: string;
   resultLabel: string;
   level: 'CASE' | 'DEFENDANT' | 'OFFENCE';
-  category: 'A' | 'I' | 'F';
+  category?: 'A' | 'I' | 'F';
   nonStandaloneAncillaryResult?: boolean;
   autoPopulateBooleanResult?: string;
   prompts: TemplatePrompt[];

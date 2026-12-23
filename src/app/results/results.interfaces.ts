@@ -203,6 +203,7 @@ export interface RemoteResolvedParsedResult {
   shortCode: string;
   resultLevel: ResultDefinitionLevel;
   bailStatusCode?: BailStatusCode;
+  category?: 'A' | 'I' | 'F';
   childResultDefinitions?: ChildResultDefinition[];
   excludedFromResults: boolean;
   promptChoices: PromptChoice[];

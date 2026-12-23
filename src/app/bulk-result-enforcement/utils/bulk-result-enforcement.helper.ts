@@ -20,7 +20,6 @@ import {
   BulkResultEnforcementHearing,
   BulkResultEnforcementHearingGroup,
   BulkResultEnforcementResolvedResult,
-  BulkResultEnforcementResultDefinition,
   TemplatePrompt,
   TemplateResultLine
 } from '../model';
@@ -302,24 +301,10 @@ export interface BuildBatchSubmissionParams {
   hearingDate: string;
   resolvedResultEntries: BulkResultEnforcementResolvedResult[];
   attendanceType: AttendanceTypeEnum;
-  resultDefinitionCategoriesByShortCode: Record<
-    string,
-    BulkResultEnforcementResultDefinition['category']
-  >;
 }
 
-// A result/child not in that lookup (e.g. a mandatory child result, which
-// isn't part of the bulk-resulting result-definitions list used to populate
-// the dropdown) falls back to 'A' (Ancillary) rather than leaving category
-// unset, since the backend requires it on every TemplateResultLine.
-function resolveCategory(
-  shortCode: string,
-  resultDefinitionCategoriesByShortCode: Record<
-    string,
-    BulkResultEnforcementResultDefinition['category']
-  >
-): BulkResultEnforcementResultDefinition['category'] {
-  return resultDefinitionCategoriesByShortCode[shortCode] ?? 'A';
+function categoryOf({ category }: ResolvedParsedResult): Pick<TemplateResultLine, 'category'> {
+  return category ? { category } : {};
 }
 
 // Builds the POST /batches payload from the current selection.
@@ -328,8 +313,7 @@ export function buildBatchSubmission({
   courtCentreId,
   hearingDate,
   resolvedResultEntries,
-  attendanceType,
-  resultDefinitionCategoriesByShortCode
+  attendanceType
 }: BuildBatchSubmissionParams): BatchSubmission {
   const template: TemplateResultLine[] = [];
 
@@ -351,6 +335,8 @@ export function buildBatchSubmission({
     );
     const childLineIds = resolvedChildren.map(() => uuid());
 
+    // Category comes from the parsed result definition, as it does when
+    // sharing from Manage Hearing.
     template.push({
       lineId: uuid(),
       ...(childLineIds.length > 0 ? { childLineIds } : {}),
@@ -358,7 +344,7 @@ export function buildBatchSubmission({
       shortCode,
       resultLabel: result.resolvedResultLabel,
       level: mapResultLevel(resolvedResult.resultLevel),
-      category: resolveCategory(shortCode, resultDefinitionCategoriesByShortCode),
+      ...categoryOf(resolvedResult),
       prompts: buildTemplatePrompts(result.enteredResultPrompts)
     });
 
@@ -369,7 +355,7 @@ export function buildBatchSubmission({
         shortCode: child.shortCode,
         resultLabel: child.resolvedResultLabel as string,
         level: mapResultLevel(child.resolvedResult.resultLevel),
-        category: resolveCategory(child.shortCode, resultDefinitionCategoriesByShortCode),
+        ...categoryOf(child.resolvedResult),
         prompts: buildTemplatePrompts(child.enteredResultPrompts)
       });
     });
