@@ -3,8 +3,8 @@ import { ControlContainer, NgForm, NgModel, FormsModule } from '@angular/forms';
 import { SelectOption, PdkFormFieldComponent, PdkSelectComponent } from '@cpp/pdk';
 import { getOrganisationUnits } from '@cpp/reference-data';
 import { select, Store } from '@ngrx/store';
-import { Observable, of } from 'rxjs';
-import { catchError, map, withLatestFrom } from 'rxjs/operators';
+import { combineLatest, Observable } from 'rxjs';
+import { map, pairwise, startWith } from 'rxjs/operators';
 import { ResultsState } from '../../../core/store';
 import { PromptChoice } from '../../../results.interfaces';
 import { AsyncPipe } from '@angular/common';
@@ -52,23 +52,27 @@ export class CourtroomPromptChoiceComponent {
   options$: Observable<SelectOption<string>[]>;
 
   constructor(controlContainer: ControlContainer, store: Store<ResultsState>) {
-    this.options$ = controlContainer.valueChanges.pipe(
+    const courthouse$ = controlContainer.valueChanges.pipe(
       select(values => values[hCHOUSEOrganisationName] as string | null),
-      withLatestFrom(store.pipe(select(getOrganisationUnits))),
-      map(([courtCentreName, organisationUnits]) => {
-        if (courtCentreName) {
-          const { courtrooms = [] } = organisationUnits.find(
-            organisationUnit => organisationUnit.oucodeL3Name === courtCentreName
-          );
-
-          return courtrooms.map(courtroom => ({
-            label: courtroom.courtroomName,
-            value: courtroom.courtroomName
-          }));
+      startWith(null),
+      pairwise(),
+      map(([previous, current]) => {
+        // Preserve the saved courtroom while the form is being populated.
+        if (previous && previous !== current) {
+          this.ngModel.control.reset();
         }
-        return [];
-      }),
-      catchError(() => of([]))
+        return current;
+      })
+    );
+
+    this.options$ = combineLatest([courthouse$, store.select(getOrganisationUnits)]).pipe(
+      map(([courtCentreName, organisationUnits]) => {
+        const court = organisationUnits?.find(unit => unit.oucodeL3Name === courtCentreName);
+        return (court?.courtrooms ?? []).map(courtroom => ({
+          label: courtroom.courtroomName,
+          value: courtroom.courtroomName
+        }));
+      })
     );
   }
 }

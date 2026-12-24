@@ -60,7 +60,17 @@ describe('ResultPromptsForm', () => {
             getValueForPromptChoice: jest.fn(() => of(undefined))
           }
         },
-        provideMockStore({ initialState: { results: {} } }),
+        provideMockStore({
+          initialState: {
+            results: {},
+            referenceData: {
+              organisationUnits: [
+                { oucodeL3Name: 'North', courtrooms: [{ courtroomName: '1' }] },
+                { oucodeL3Name: 'South', courtrooms: [{ courtroomName: '2' }] }
+              ]
+            }
+          }
+        }),
         {
           provide: CppHttp,
           useValue: { query: jest.fn(() => of({ results: [] })) }
@@ -1199,6 +1209,25 @@ describe('ResultPromptsForm', () => {
       fixture.detectChanges();
       tick();
       expect(Object.keys(getFormValues())).toContain('HCROOM');
+    }));
+
+    it('recovers from an unmatched courthouse and clears the previous courtroom on change', fakeAsync(() => {
+      const courthouse = { ...getPromptChoiceForType('TXT'), promptRef: 'hCHOUSEOrganisationName' };
+      fixture.componentInstance.promptChoices = [courthouse, { ...HCROOM, type: 'HCROOM' }];
+      fixture.detectChanges();
+      tick();
+      const form = fixture.debugElement.query(By.directive(NgForm)).injector.get(NgForm);
+      const selectCourt = (name: string) => {
+        form.controls[courthouse.promptRef].setValue(name);
+        fixture.detectChanges();
+        tick();
+        return fixture.nativeElement.querySelector('select').textContent;
+      };
+      expect(selectCourt('Unknown')).not.toContain('1');
+      expect(selectCourt('North')).toContain('1');
+      form.controls.HCROOM.setValue('1');
+      expect(selectCourt('South')).toContain('2');
+      expect(form.controls.HCROOM.value).toBeNull();
     }));
   });
 
@@ -2463,7 +2492,7 @@ describe('ResultPromptsForm', () => {
         fixture.componentInstance.shortCode = 'ACNOTE';
         fixture.componentInstance.promptChoices = Array.from({ length: 6 }, (_, index) => ({
           ...OPTIONAL_TXT,
-          promptId: `line-${index + 1}`,
+          code: `line-${index + 1}`,
           promptRef: `line${index + 1}`,
           label: `Account note line ${index + 1}`,
           required: index === 0,
@@ -2511,12 +2540,17 @@ describe('ResultPromptsForm', () => {
         setFormValue('line1', 'First line');
         setFormValue('line6', 'x'.repeat(29));
         expect(form.isValid()).toBe(false);
+        const details = fixture.nativeElement.querySelector('details');
+        details.open = false;
+        form.submit();
+        expect(fixture.componentInstance.handleFormSubmit).not.toHaveBeenCalled();
+        expect(details.open).toBe(true);
         setFormValue('line6', 'x'.repeat(28));
         expect(form.isValid()).toBe(true);
         form.submit();
         expect(getSubmittedResultPrompts()).toEqual([
-          expect.objectContaining({ promptRef: 'line1', value: 'First line' }),
-          expect.objectContaining({ promptRef: 'line6', value: 'x'.repeat(28) })
+          expect.objectContaining({ promptId: 'line-1', promptRef: 'line1', value: 'First line' }),
+          expect.objectContaining({ promptId: 'line-6', promptRef: 'line6', value: 'x'.repeat(28) })
         ]);
       }));
     });

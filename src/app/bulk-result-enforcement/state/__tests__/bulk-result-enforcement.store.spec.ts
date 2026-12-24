@@ -271,6 +271,22 @@ describe('BulkResultEnforcementStore', () => {
       expect(store.lastSubmission()).toBeNull();
     });
 
+    it('identifies a rejected prompt by its submitted label without showing its value', () => {
+      store.setResultPrompts(store.selectedResults()[0].id, [
+        { type: 'TXT', promptId: '1', promptRef: 'text', label: 'Text', value: 'Private note' }
+      ]);
+      const error = {
+        code: 'TEMPLATE_INVALID',
+        templateProblems: [
+          { check: 'PROMPT_VALUE', lineIndex: 0, field: 'prompts[0].value', sent: 'Private note' }
+        ]
+      };
+      bulkResultEnforcementService.submitBatch.mockReturnValue(throwError(() => ({ error })));
+      store.submitBatch();
+      expect(store.submitError()).toBe('Check the value entered for Text (TEXT) and try again.');
+      expect(store.submitting()).toBe(false);
+    });
+
     it('should not submit, and should say why, when a result has no category', () => {
       fetchParsedResultDefinition.mockReturnValue(of(buildTextResult(null)));
       store.selectResult(store.selectedResults()[0].id, 'TEXT', '2024-08-13');
