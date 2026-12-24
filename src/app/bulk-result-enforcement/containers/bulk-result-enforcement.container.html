@@ -1,5 +1,18 @@
 <pdk-grid container pdk-padding-top="6">
   <pdk-grid full>
+    @if (store.hasSearched() && store.vm().inFlightCount > 0) {
+    <pdk-notification-banner title="Important" data-test-id="inFlightSharingMessage">
+      <p pdk-typography="heading-small">
+        Results for {{ store.vm().inFlightCount }} {{ store.vm().inFlightCount === 1 ? 'case' :
+        'cases' }} are being shared
+      </p>
+      <p pdk-typography="body">
+        These cases are hidden from this list. Any case that fails to share will be shown here again
+        with a 'Failed to share' label.
+      </p>
+    </pdk-notification-banner>
+    }
+
     <h1 pdk-typography="heading-xlarge">Result multiple cases</h1>
 
     <bulk-result-enforcement-filters
@@ -10,12 +23,7 @@
     >
     </bulk-result-enforcement-filters>
 
-    @if (store.hasSearched()) { @if (store.vm().inFlightCount > 0) {
-    <p pdk-margin-top="4" data-test-id="inFlightSharingMessage">
-      Results for {{ store.vm().inFlightCount }} case{{ store.vm().inFlightCount === 1 ? '' : 's' }}
-      are being shared
-    </p>
-    } @if (store.vm().totalNumber === 0) {
+    @if (store.hasSearched()) { @if (store.vm().totalNumber === 0) {
     <p pdk-margin-top="4" pdk-margin-bottom="4" data-test-id="noHearingsFoundMessage">
       No hearings found for selected filters
     </p>

@@ -181,32 +181,60 @@ describe('BulkResultEnforcementContainer', () => {
     expect(component.store.vm().totalMatched).toBe(237);
   }));
 
-  it('should show a pluralised sharing-status message when cases are being shared', waitForAsync(() => {
-    setup();
-    getHearings.mockReturnValue(
-      of({ groups: [], totalPages: 0, totalMatched: 0, inFlightCount: 1 })
-    );
-    component.onSubmitFormFilters({ courtSession: 'ANY' });
+  describe('sharing banner', () => {
+    const searchWithInFlightCount = (inFlightCount: number) => {
+      setup();
+      getHearings.mockReturnValue(
+        of({ groups: [], totalPages: 0, totalMatched: 0, inFlightCount })
+      );
+      component.onSubmitFormFilters({ courtSession: 'ANY' });
+      fixture.detectChanges();
+    };
 
-    expect(component.store.vm().inFlightCount).toBe(1);
-  }));
+    const banner = (): HTMLElement | null =>
+      fixture.nativeElement.querySelector(
+        'pdk-notification-banner[data-test-id="inFlightSharingMessage"]'
+      );
 
-  it('should pluralise the sharing-status message for more than one case', waitForAsync(() => {
-    setup();
-    getHearings.mockReturnValue(
-      of({ groups: [], totalPages: 0, totalMatched: 0, inFlightCount: 3 })
-    );
-    component.onSubmitFormFilters({ courtSession: 'ANY' });
+    const bannerText = (): string => (banner()?.textContent ?? '').replace(/\s+/g, ' ');
 
-    expect(component.store.vm().inFlightCount).toBe(3);
-  }));
+    it('should be shown above the page heading, even when no hearings match', waitForAsync(() => {
+      searchWithInFlightCount(3);
 
-  it('should not show the sharing-status message when no cases are being shared', waitForAsync(() => {
-    setup();
-    component.onSubmitFormFilters({ courtSession: 'ANY' });
+      const heading: HTMLElement = fixture.nativeElement.querySelector('h1');
+      expect(banner()).not.toBeNull();
+      expect(
+        banner()!.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+    }));
 
-    expect(component.store.vm().inFlightCount).toBe(0);
-  }));
+    it('should say the cases are hidden and how a failed case returns', waitForAsync(() => {
+      searchWithInFlightCount(3);
+
+      expect(bannerText()).toContain(
+        'Results for 3 cases are being shared These cases are hidden from this list. ' +
+          "Any case that fails to share will be shown here again with a 'Failed to share' label."
+      );
+    }));
+
+    it('should use the singular for one case', waitForAsync(() => {
+      searchWithInFlightCount(1);
+
+      expect(bannerText()).toContain('Results for 1 case are being shared');
+    }));
+
+    it('should not be shown when no cases are being shared', waitForAsync(() => {
+      searchWithInFlightCount(0);
+
+      expect(banner()).toBeNull();
+    }));
+
+    it('should not be shown before a search is performed', waitForAsync(() => {
+      setup();
+
+      expect(banner()).toBeNull();
+    }));
+  });
 
   it('should reset the selection when new filters are submitted', waitForAsync(() => {
     setup();
