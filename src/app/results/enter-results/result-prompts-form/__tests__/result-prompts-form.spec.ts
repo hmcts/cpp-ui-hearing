@@ -2450,18 +2450,78 @@ describe('ResultPromptsForm', () => {
       expect(fixture.debugElement.query(By.css('button[type=submit]'))).not.toBeNull();
     }));
 
-    it('should hide the optional result details section and the save button when includeSaveDraftResult is false', fakeAsync(() => {
+    it('should keep optional details available when the save button is hidden', fakeAsync(() => {
       fixture.componentInstance.includeSaveDraftResult = false;
       fixture.detectChanges();
       tick();
-      expect(fixture.debugElement.query(By.css('details'))).toBeNull();
+      expect(fixture.debugElement.query(By.css('details'))).not.toBeNull();
       expect(fixture.debugElement.query(By.css('button[type=submit]'))).toBeNull();
     }));
 
+    describe('ACNOTE with Optional result details open', () => {
+      beforeEach(() => {
+        fixture.componentInstance.shortCode = 'ACNOTE';
+        fixture.componentInstance.promptChoices = Array.from({ length: 6 }, (_, index) => ({
+          ...OPTIONAL_TXT,
+          promptId: `line-${index + 1}`,
+          promptRef: `line${index + 1}`,
+          label: `Account note line ${index + 1}`,
+          required: index === 0,
+          minLength: '1',
+          maxLength: '28'
+        }));
+      });
+
+      const openOptionalDetails = () => {
+        fixture.detectChanges();
+        tick();
+        const details = fixture.debugElement.query(By.css('details')).nativeElement;
+        details.querySelector('summary').click();
+        expect(details.open).toBe(true);
+        expect(details.querySelectorAll('input')).toHaveLength(5);
+      };
+
+      it('allows Save result details with only line 1 filled in', fakeAsync(() => {
+        openOptionalDetails();
+        setFormValue('line1', 'First line');
+        expect(fixture.nativeElement.querySelector('button[type=submit]').disabled).toBe(false);
+        submitForm();
+        expect(getSubmittedResultPrompts()).toEqual([
+          expect.objectContaining({ promptRef: 'line1', value: 'First line' })
+        ]);
+      }));
+
+      it('allows bulk submission with only line 1 filled in', fakeAsync(() => {
+        fixture.componentInstance.includeSaveDraftResult = false;
+        openOptionalDetails();
+        const form = getPromptsForm();
+        expect(form.isValid()).toBe(false);
+        setFormValue('line1', 'First line');
+        expect(form.isValid()).toBe(true);
+        form.submit();
+        expect(getSubmittedResultPrompts()).toEqual([
+          expect.objectContaining({ promptRef: 'line1', value: 'First line' })
+        ]);
+      }));
+
+      it('validates and submits populated optional lines in bulk', fakeAsync(() => {
+        fixture.componentInstance.includeSaveDraftResult = false;
+        openOptionalDetails();
+        const form = getPromptsForm();
+        setFormValue('line1', 'First line');
+        setFormValue('line6', 'x'.repeat(29));
+        expect(form.isValid()).toBe(false);
+        setFormValue('line6', 'x'.repeat(28));
+        expect(form.isValid()).toBe(true);
+        form.submit();
+        expect(getSubmittedResultPrompts()).toEqual([
+          expect.objectContaining({ promptRef: 'line1', value: 'First line' }),
+          expect.objectContaining({ promptRef: 'line6', value: 'x'.repeat(28) })
+        ]);
+      }));
+    });
+
     it('should submit the current form value when submit() is called programmatically', fakeAsync(() => {
-      // Required fields still render when includeSaveDraftResult is false (only
-      // the optional details/save button are hidden), so use one here to have
-      // something to submit.
       const REQUIRED_TXT = { ...getPromptChoiceForType('TXT'), required: true };
       fixture.componentInstance.promptChoices = [REQUIRED_TXT];
       fixture.componentInstance.includeSaveDraftResult = false;

@@ -57,7 +57,7 @@ import { ResultPromptsFormControlComponent } from './result-prompts-form-control
       }
       <!-- Optional prompt choices -->
 
-      @if (optionalPromptChoices.length > 0 && includeSaveDraftResult) {
+      @if (optionalPromptChoices.length > 0) {
       <details pdk-details [open]="openOptionalResultPrompts">
         <summary>Optional result details</summary>
         <pdk-details-text pdk-padding-bottom="0">
@@ -131,10 +131,7 @@ export class ResultPromptsFormComponent implements OnInit, AfterViewInit {
   @Input() hasHmctsOrganisation?: boolean;
   @Input() prosecutorToBeNotified?: PromptEntry[];
   @Input() isExParteCase?: boolean;
-  // When false, hides the "Optional result details" disclosure (optional prompt
-  // fields are not rendered at all) and the "Save result details" button, for
-  // consumers that collect values for several of these forms under their own
-  // single overall submit action instead.
+  // Bulk entry submits all forms via Continue, so it only hides the per-form Save button.
   @Input() includeSaveDraftResult = true;
 
   @Output() formSubmit = new EventEmitter<DraftResultPrompt[]>();
