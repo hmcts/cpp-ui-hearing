@@ -1,5 +1,11 @@
 import { AttendanceTypeEnum } from '../../../core';
-import { DraftResultPrompt, ResolvedParsedResult } from '../../../results/results.interfaces';
+import { createDraftResultPromptsFromValueMap } from '../../../results/core/helpers';
+import { getParsedResultDefinitionByShortCode } from '../../../results/core/testing/resources/parsed-result-definitions';
+import {
+  DraftResultPrompt,
+  PromptChoice,
+  ResolvedParsedResult
+} from '../../../results/results.interfaces';
 import {
   BulkResultEnforcementChildResultPrompts,
   BulkResultEnforcementHearingGroup,
@@ -301,23 +307,59 @@ describe('buildCheckResultInformationRows', () => {
     expect(rows).toContainEqual({ label: 'Custody establishment', value: 'HMP Example' });
   });
 
-  it("omits optional prompt choices from the result's own required-field rows", () => {
+  it('shows the allocated courtroom on a top-level NHMC but excludes populated hidden prompts', () => {
+    const nhmc = getParsedResultDefinitionByShortCode('NHMC');
+    const promptChoices: PromptChoice[] = [
+      ...nhmc.promptChoices,
+      {
+        type: 'HIDDEN',
+        code: 'internal',
+        promptRef: 'internal',
+        label: 'Internal field',
+        promptOrder: 1000,
+        required: false
+      }
+    ];
+    const enteredResultPrompts = createDraftResultPromptsFromValueMap(promptChoices, {
+      HCROOM: 'Courtroom 02',
+      internal: 'Internal value'
+    });
+
     const rows = buildCheckResultInformationRows(
       buildResult({
-        promptChoices: [
-          {
-            type: 'TXT',
-            code: 'optionalNote',
-            promptRef: 'optionalNote',
-            label: 'Optional note',
-            promptOrder: 100,
-            required: false
-          }
-        ]
+        shortCode: nhmc.shortCode,
+        resolvedResultLabel: nhmc.label,
+        promptChoices,
+        enteredResultPrompts
       })
     );
 
-    expect(rows.find(row => row.label === 'Optional note')).toBeUndefined();
+    expect(rows).toContainEqual({ label: 'Courtroom', value: 'Courtroom 02' });
+    expect(rows.some(row => row.label === 'Internal field')).toBe(false);
+    expect(rows.some(row => row.label === 'Booking reference')).toBe(false);
+  });
+
+  it('omits whitespace-only strings and empty arrays from optional hearing rows', () => {
+    const nhmc = getParsedResultDefinitionByShortCode('NHMC');
+    const promptChoices = nhmc.promptChoices
+      .filter(choice => choice.type === 'HCROOM' || choice.type === 'NAMEADDRESS')
+      .map(choice => ({ ...choice, required: false }));
+    const child = buildChild({
+      promptChoices,
+      enteredResultPrompts: promptChoices.map(
+        ({ type, code, promptRef, label }): DraftResultPrompt => ({
+          type,
+          promptId: code,
+          promptRef,
+          label,
+          value: type === 'HCROOM' ? '   ' : []
+        })
+      )
+    });
+
+    const rows = buildCheckResultInformationRows(buildResult({ children: [child] }));
+
+    expect(rows.map(row => row.label)).toEqual(['Result', 'Next hearing']);
   });
 
   it('renders a blank value, rather than throwing, when an entered value has an unexpected shape for its type', () => {
@@ -389,7 +431,19 @@ describe('buildCheckResultInformationRows', () => {
     expect(rows).toContainEqual({ label: 'Date of hearing', value: '25 Nov 2026' });
   });
 
-  it('renders a blank value for a child prompt choice that has not been entered', () => {
+  it('shows the optional courtroom allocated to the AECB next hearing', () => {
+    const courtroom = { type: 'HCROOM', promptRef: 'HCROOM', label: 'Courtroom' } as const;
+    const child = buildChild({
+      promptChoices: [{ ...courtroom, code: 'room', promptOrder: 400, required: false }],
+      enteredResultPrompts: [{ ...courtroom, promptId: 'room', value: 'Courtroom 01' }]
+    });
+
+    const rows = buildCheckResultInformationRows(buildResult({ children: [child] }));
+
+    expect(rows).toContainEqual({ label: 'Courtroom', value: 'Courtroom 01' });
+  });
+
+  it('keeps a blank required child row but omits an unallocated optional courtroom', () => {
     const rows = buildCheckResultInformationRows(
       buildResult({
         children: [
@@ -402,6 +456,14 @@ describe('buildCheckResultInformationRows', () => {
                 label: 'Time of hearing',
                 promptOrder: 200,
                 required: true
+              },
+              {
+                type: 'HCROOM',
+                code: 'room',
+                promptRef: 'HCROOM',
+                label: 'Courtroom',
+                promptOrder: 400,
+                required: false
               }
             ]
           })
@@ -410,6 +472,7 @@ describe('buildCheckResultInformationRows', () => {
     );
 
     expect(rows).toContainEqual({ label: 'Time of hearing', value: '' });
+    expect(rows.some(row => row.label === 'Courtroom')).toBe(false);
   });
 
   it('omits Next hearing and child rows when no child has resolved', () => {

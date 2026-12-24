@@ -21,6 +21,11 @@ import {
   PromptChoice,
   ResolvedParsedResult
 } from '../../../results/results.interfaces';
+import { AttendanceTypeEnum } from '../../../core';
+import {
+  buildBatchSubmission,
+  buildCheckResultInformationRows
+} from '../../utils/bulk-result-enforcement.helper';
 import { NotepadParserService } from '../../../results/core/services/notepad-parser.service';
 import { AllocateHearingContainer } from '../allocate-hearing.container';
 import { BulkResultEnforcementStore } from '../../state';
@@ -67,7 +72,7 @@ const nhmcPromptChoices: PromptChoice[] = [
     promptRef: 'HCROOM',
     label: 'Courtroom',
     promptOrder: 3,
-    required: true,
+    required: false,
     type: 'HCROOM'
   },
   {
@@ -132,6 +137,7 @@ function buildResolvedResult(
     label,
     shortCode,
     resultLevel: 'C',
+    category: 'I',
     excludedFromResults: false,
     promptChoices,
     conditionalMandatory: false,
@@ -468,7 +474,7 @@ describe('AllocateHearingContainer', () => {
     ]);
   }));
 
-  it('should build and store the hearing result prompts for a targeted child result', waitForAsync(() => {
+  it('should show the allocated AECB courtroom and submit it on the NHMC child line', waitForAsync(() => {
     setup();
     fixture.detectChanges();
     const id = component.store.selectedResults()[0].id;
@@ -497,6 +503,25 @@ describe('AllocateHearingContainer', () => {
     expect(child?.enteredResultPrompts.find(p => p.promptRef === 'HDATE')?.value).toBe(
       '2026-12-24'
     );
+    expect(buildCheckResultInformationRows(entry)).toContainEqual({
+      label: 'Courtroom',
+      value: 'Courtroom 02'
+    });
+
+    const { template } = buildBatchSubmission({
+      selectedHearingIds: ['hearing-1'],
+      courtCentreId: nhmcCourtCentre.id,
+      hearingDate: '2026-12-16',
+      resolvedResultEntries: component.store.resolvedResultEntries(),
+      attendanceType: AttendanceTypeEnum.NOT_PRESENT
+    });
+    const nextHearing = template.find(line => line.shortCode === 'nhmc');
+    expect(nextHearing?.prompts).toContainEqual({
+      id: 'c-hcroom',
+      promptRef: 'HCROOM',
+      label: 'Courtroom',
+      value: 'Courtroom 02'
+    });
     expect(component.store.pendingTarget()).toBeNull();
   }));
 
