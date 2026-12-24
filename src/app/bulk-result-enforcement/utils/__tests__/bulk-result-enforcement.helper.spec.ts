@@ -1,5 +1,11 @@
 import { AttendanceTypeEnum } from '../../../core';
-import { DraftResultPrompt, ResolvedParsedResult } from '../../../results/results.interfaces';
+import { createDraftResultPromptsFromValueMap } from '../../../results/core/helpers';
+import { getParsedResultDefinitionByShortCode } from '../../../results/core/testing/resources/parsed-result-definitions';
+import {
+  DraftResultPrompt,
+  PromptChoice,
+  ResolvedParsedResult
+} from '../../../results/results.interfaces';
 import {
   BulkResultEnforcementChildResultPrompts,
   BulkResultEnforcementHearingGroup,
@@ -301,45 +307,59 @@ describe('buildCheckResultInformationRows', () => {
     expect(rows).toContainEqual({ label: 'Custody establishment', value: 'HMP Example' });
   });
 
-  it('shows only populated optional prompts on the result itself', () => {
+  it('shows the allocated courtroom on a top-level NHMC but excludes populated hidden prompts', () => {
+    const nhmc = getParsedResultDefinitionByShortCode('NHMC');
+    const promptChoices: PromptChoice[] = [
+      ...nhmc.promptChoices,
+      {
+        type: 'HIDDEN',
+        code: 'internal',
+        promptRef: 'internal',
+        label: 'Internal field',
+        promptOrder: 1000,
+        required: false
+      }
+    ];
+    const enteredResultPrompts = createDraftResultPromptsFromValueMap(promptChoices, {
+      HCROOM: 'Courtroom 02',
+      internal: 'Internal value'
+    });
+
     const rows = buildCheckResultInformationRows(
       buildResult({
-        shortCode: 'ACNOTE',
-        resolvedResultLabel: 'Account note',
-        promptChoices: [
-          {
-            type: 'TXT',
-            code: 'line2',
-            promptRef: 'line2',
-            label: 'Account note line 2',
-            promptOrder: 200,
-            required: false
-          },
-          {
-            type: 'TXT',
-            code: 'line3',
-            promptRef: 'line3',
-            label: 'Account note line 3',
-            promptOrder: 300,
-            required: false
-          }
-        ],
-        enteredResultPrompts: [
-          {
-            type: 'TXT',
-            promptId: 'line2',
-            promptRef: 'line2',
-            label: 'Account note line 2',
-            value: 'Additional details'
-          }
-        ]
+        shortCode: nhmc.shortCode,
+        resolvedResultLabel: nhmc.label,
+        promptChoices,
+        enteredResultPrompts
       })
     );
 
-    expect(rows).toEqual([
-      { label: 'Result', value: 'Account note' },
-      { label: 'Account note line 2', value: 'Additional details' }
-    ]);
+    expect(rows).toContainEqual({ label: 'Courtroom', value: 'Courtroom 02' });
+    expect(rows.some(row => row.label === 'Internal field')).toBe(false);
+    expect(rows.some(row => row.label === 'Booking reference')).toBe(false);
+  });
+
+  it('omits whitespace-only strings and empty arrays from optional hearing rows', () => {
+    const nhmc = getParsedResultDefinitionByShortCode('NHMC');
+    const promptChoices = nhmc.promptChoices
+      .filter(choice => choice.type === 'HCROOM' || choice.type === 'NAMEADDRESS')
+      .map(choice => ({ ...choice, required: false }));
+    const child = buildChild({
+      promptChoices,
+      enteredResultPrompts: promptChoices.map(
+        ({ type, code, promptRef, label }): DraftResultPrompt => ({
+          type,
+          promptId: code,
+          promptRef,
+          label,
+          value: type === 'HCROOM' ? '   ' : []
+        })
+      )
+    });
+
+    const rows = buildCheckResultInformationRows(buildResult({ children: [child] }));
+
+    expect(rows.map(row => row.label)).toEqual(['Result', 'Next hearing']);
   });
 
   it('renders a blank value, rather than throwing, when an entered value has an unexpected shape for its type', () => {

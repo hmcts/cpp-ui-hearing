@@ -151,6 +151,16 @@ function formatEnteredPromptValue(enteredPrompt: DraftResultPrompt): string {
   }
 }
 
+function hasSummaryValue(value: unknown): boolean {
+  if (typeof value === 'string') {
+    return value.trim().length > 0;
+  }
+  if (Array.isArray(value)) {
+    return value.length > 0;
+  }
+  return !isEmptyValue(value);
+}
+
 function buildPromptChoiceRows(
   promptChoices: PromptChoice[],
   enteredPrompts: DraftResultPrompt[]
@@ -175,7 +185,7 @@ function buildPromptChoiceRows(
       return (
         isRequiredPromptChoice(choice) ||
         (isOptionalPromptChoice(choice) &&
-          !isEmptyValue(enteredPromptsByRef[choice.promptRef]?.value))
+          hasSummaryValue(enteredPromptsByRef[choice.promptRef]?.value))
       );
     })
     .map(choice => {
