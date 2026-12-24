@@ -67,7 +67,7 @@ const nhmcPromptChoices: PromptChoice[] = [
     promptRef: 'HCROOM',
     label: 'Courtroom',
     promptOrder: 3,
-    required: true,
+    required: false,
     type: 'HCROOM'
   },
   {

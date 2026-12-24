@@ -301,23 +301,45 @@ describe('buildCheckResultInformationRows', () => {
     expect(rows).toContainEqual({ label: 'Custody establishment', value: 'HMP Example' });
   });
 
-  it("omits optional prompt choices from the result's own required-field rows", () => {
+  it('shows only populated optional prompts on the result itself', () => {
     const rows = buildCheckResultInformationRows(
       buildResult({
+        shortCode: 'ACNOTE',
+        resolvedResultLabel: 'Account note',
         promptChoices: [
           {
             type: 'TXT',
-            code: 'optionalNote',
-            promptRef: 'optionalNote',
-            label: 'Optional note',
-            promptOrder: 100,
+            code: 'line2',
+            promptRef: 'line2',
+            label: 'Account note line 2',
+            promptOrder: 200,
             required: false
+          },
+          {
+            type: 'TXT',
+            code: 'line3',
+            promptRef: 'line3',
+            label: 'Account note line 3',
+            promptOrder: 300,
+            required: false
+          }
+        ],
+        enteredResultPrompts: [
+          {
+            type: 'TXT',
+            promptId: 'line2',
+            promptRef: 'line2',
+            label: 'Account note line 2',
+            value: 'Additional details'
           }
         ]
       })
     );
 
-    expect(rows.find(row => row.label === 'Optional note')).toBeUndefined();
+    expect(rows).toEqual([
+      { label: 'Result', value: 'Account note' },
+      { label: 'Account note line 2', value: 'Additional details' }
+    ]);
   });
 
   it('renders a blank value, rather than throwing, when an entered value has an unexpected shape for its type', () => {
@@ -389,7 +411,19 @@ describe('buildCheckResultInformationRows', () => {
     expect(rows).toContainEqual({ label: 'Date of hearing', value: '25 Nov 2026' });
   });
 
-  it('renders a blank value for a child prompt choice that has not been entered', () => {
+  it('shows the optional courtroom allocated to the AECB next hearing', () => {
+    const courtroom = { type: 'HCROOM', promptRef: 'HCROOM', label: 'Courtroom' } as const;
+    const child = buildChild({
+      promptChoices: [{ ...courtroom, code: 'room', promptOrder: 400, required: false }],
+      enteredResultPrompts: [{ ...courtroom, promptId: 'room', value: 'Courtroom 01' }]
+    });
+
+    const rows = buildCheckResultInformationRows(buildResult({ children: [child] }));
+
+    expect(rows).toContainEqual({ label: 'Courtroom', value: 'Courtroom 01' });
+  });
+
+  it('keeps a blank required child row but omits an unallocated optional courtroom', () => {
     const rows = buildCheckResultInformationRows(
       buildResult({
         children: [
@@ -402,6 +436,14 @@ describe('buildCheckResultInformationRows', () => {
                 label: 'Time of hearing',
                 promptOrder: 200,
                 required: true
+              },
+              {
+                type: 'HCROOM',
+                code: 'room',
+                promptRef: 'HCROOM',
+                label: 'Courtroom',
+                promptOrder: 400,
+                required: false
               }
             ]
           })
@@ -410,6 +452,7 @@ describe('buildCheckResultInformationRows', () => {
     );
 
     expect(rows).toContainEqual({ label: 'Time of hearing', value: '' });
+    expect(rows.some(row => row.label === 'Courtroom')).toBe(false);
   });
 
   it('omits Next hearing and child rows when no child has resolved', () => {

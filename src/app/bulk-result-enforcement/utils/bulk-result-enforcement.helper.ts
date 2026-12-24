@@ -3,6 +3,8 @@ import { v4 as uuid } from 'uuid';
 import { AttendanceTypeEnum, omitUndefined } from '../../core';
 import {
   formatDraftResultPromptValue,
+  isEmptyValue,
+  isOptionalPromptChoice,
   isRequiredPromptChoice,
   serializeDraftResultPromptValue
 } from '../../results/core/helpers';
@@ -138,23 +140,6 @@ function getOneOfSelectionLabel(resultPrompts: DraftResultPrompt[]): string | nu
   return selection?.label ?? null;
 }
 
-// Mirrors the filtering cpp-result-prompts-form applies when
-// includeSaveDraftResult is false: only required prompt choices are ever
-// rendered/filled in, and an INTM choice
-// sharing a promptRef with a DURATION is just that DURATION's sub-component
-// rather than a field of its own.
-function selectDisplayablePromptChoices(promptChoices: PromptChoice[]): PromptChoice[] {
-  const durationRefs = new Set(
-    promptChoices.filter(promptChoice => promptChoice.type === 'DURATION').map(pc => pc.promptRef)
-  );
-
-  return promptChoices.filter(
-    promptChoice =>
-      isRequiredPromptChoice(promptChoice) &&
-      !(promptChoice.type === 'INTM' && durationRefs.has(promptChoice.promptRef))
-  );
-}
-
 // A formatter for one prompt type misbehaving on an unexpected value shape
 // shouldn't take down the whole "Check your selection" page — fall back to a
 // blank value for that one row instead of letting the error propagate.
@@ -172,13 +157,34 @@ function buildPromptChoiceRows(
 ): CheckResultInformationRow[] {
   const enteredPromptsByRef = keyBy(enteredPrompts, 'promptRef');
 
-  return promptChoices.map(promptChoice => {
-    const enteredPrompt = enteredPromptsByRef[promptChoice.promptRef];
-    return {
-      label: promptChoice.label,
-      value: enteredPrompt ? formatEnteredPromptValue(enteredPrompt) : ''
-    };
-  });
+  const durationRefs = new Set(
+    promptChoices.filter(choice => choice.type === 'DURATION').map(choice => choice.promptRef)
+  );
+
+  return promptChoices
+    .filter(choice => {
+      // ONEOF is shown as Result details. INTM may be part of a duration.
+      if (
+        choice.type === 'ONEOF' ||
+        (choice.type === 'INTM' && durationRefs.has(choice.promptRef))
+      ) {
+        return false;
+      }
+
+      // Allocation can populate optional prompts such as the next hearing's courtroom.
+      return (
+        isRequiredPromptChoice(choice) ||
+        (isOptionalPromptChoice(choice) &&
+          !isEmptyValue(enteredPromptsByRef[choice.promptRef]?.value))
+      );
+    })
+    .map(choice => {
+      const enteredPrompt = enteredPromptsByRef[choice.promptRef];
+      return {
+        label: choice.label,
+        value: enteredPrompt ? formatEnteredPromptValue(enteredPrompt) : ''
+      };
+    });
 }
 
 export function buildCheckResultInformationRows(
@@ -197,26 +203,12 @@ export function buildCheckResultInformationRows(
     rows.push({ label: 'Result details', value: resultDetails });
   }
 
-  // The ONEOF choice itself (if any) is already covered by the "Result
-  // details" row above — every other required field on the result gets its
-  // own row here, which is what was missing for result types with no ONEOF
-  // and no mandatory child (e.g. "Enforcement warrant with bail (dated)").
-  const otherPromptChoices = selectDisplayablePromptChoices(result.promptChoices).filter(
-    promptChoice => promptChoice.type !== 'ONEOF'
-  );
-  rows.push(...buildPromptChoiceRows(otherPromptChoices, result.enteredResultPrompts));
+  rows.push(...buildPromptChoiceRows(result.promptChoices, result.enteredResultPrompts));
 
   const child = result.children.find(child => child.resolvedResult && child.resolvedResultLabel);
   if (child) {
     rows.push({ label: 'Next hearing', value: child.label });
-    rows.push(
-      ...buildPromptChoiceRows(
-        selectDisplayablePromptChoices(child.promptChoices).filter(
-          promptChoice => promptChoice.type !== 'ONEOF'
-        ),
-        child.enteredResultPrompts
-      )
-    );
+    rows.push(...buildPromptChoiceRows(child.promptChoices, child.enteredResultPrompts));
   }
 
   return rows;
