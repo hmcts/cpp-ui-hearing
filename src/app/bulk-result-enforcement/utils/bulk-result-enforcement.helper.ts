@@ -280,14 +280,16 @@ function mapDraftResultPromptToTemplatePrompt({
       return mapDraftResultPromptToTemplatePrompt(value as DraftResultPrompt);
 
     default: {
+      // The form checks trimmed TXT lengths. The batch service checks the exact text sent.
       const serializedValue = serializeDraftResultPromptValue(type, value);
+      const welshText = welshValue ? String(welshValue) : undefined;
 
       return omitUndefined({
         id,
         promptRef,
         label,
-        value: serializedValue,
-        welshValue: welshValue ? String(welshValue) : undefined
+        value: type === 'TXT' ? serializedValue.trim() : serializedValue,
+        welshValue: (type === 'TXT' ? welshText?.trim() : welshText) || undefined
       });
     }
   }
@@ -492,7 +494,10 @@ const BATCH_SUBMISSION_ERROR_MESSAGES: Record<string, string> = {
 const DEFAULT_BATCH_SUBMISSION_ERROR_MESSAGE =
   'Something went wrong submitting your results. Please try again.';
 
-export function mapBatchSubmissionErrorToMessage(error: unknown): string {
+export function mapBatchSubmissionErrorToMessage(
+  error: unknown,
+  template: TemplateResultLine[] = []
+): string {
   if (error instanceof MissingResultCategoryError) {
     const shortCodes = error.shortCodes.join(', ');
 
@@ -501,7 +506,22 @@ export function mapBatchSubmissionErrorToMessage(error: unknown): string {
       : `${shortCodes} cannot be shared in bulk because their result categories are missing from reference data. Remove these results or contact support.`;
   }
 
-  const code = (error as { error?: BatchSubmissionProblem } | null)?.error?.code;
+  const { code, templateProblems } =
+    (error as { error?: BatchSubmissionProblem } | null)?.error ?? {};
+
+  if (code === 'TEMPLATE_INVALID' && Array.isArray(templateProblems)) {
+    for (const problem of templateProblems) {
+      if (problem?.check !== 'PROMPT_VALUE') {
+        continue;
+      }
+      const line = template[problem.lineIndex];
+      const match = /^prompts\[(\d+)\]\.(?:value|welshValue)$/.exec(problem.field);
+      const prompt = match && line?.prompts[Number(match[1])];
+      if (prompt?.label) {
+        return `Check the value entered for ${prompt.label} (${line.shortCode}) and try again.`;
+      }
+    }
+  }
 
   return (code && BATCH_SUBMISSION_ERROR_MESSAGES[code]) ?? DEFAULT_BATCH_SUBMISSION_ERROR_MESSAGE;
 }

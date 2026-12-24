@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   EventEmitter,
   inject,
   Input,
@@ -39,7 +40,7 @@ import { ResultPromptsFormControlComponent } from './result-prompts-form-control
       pdk-form
       errorFormat="extended"
       novalidate
-      (errors)="errors.emit($event)"
+      (errors)="handleErrors($event)"
       (validSubmit)="handleValidSubmit(form.value)"
     >
       <!-- Required prompt choices -->
@@ -57,8 +58,8 @@ import { ResultPromptsFormControlComponent } from './result-prompts-form-control
       }
       <!-- Optional prompt choices -->
 
-      @if (optionalPromptChoices.length > 0 && includeSaveDraftResult) {
-      <details pdk-details [open]="openOptionalResultPrompts">
+      @if (optionalPromptChoices.length > 0) {
+      <details #optionalDetails pdk-details [open]="openOptionalResultPrompts">
         <summary>Optional result details</summary>
         <pdk-details-text pdk-padding-bottom="0">
           @for (promptChoice of optionalPromptChoices; track promptChoice.promptRef) {
@@ -131,21 +132,17 @@ export class ResultPromptsFormComponent implements OnInit, AfterViewInit {
   @Input() hasHmctsOrganisation?: boolean;
   @Input() prosecutorToBeNotified?: PromptEntry[];
   @Input() isExParteCase?: boolean;
-  // When false, hides the "Optional result details" disclosure (optional prompt
-  // fields are not rendered at all) and the "Save result details" button, for
-  // consumers that collect values for several of these forms under their own
-  // single overall submit action instead.
+  // Bulk entry submits all forms via Continue, so it only hides the per-form Save button.
   @Input() includeSaveDraftResult = true;
 
   @Output() formSubmit = new EventEmitter<DraftResultPrompt[]>();
   @Output() errors = new EventEmitter<ValidationError[] | null>();
-  // Emits live (on every field change, independent of submission) whether all
-  // required prompt choices currently hold a valid value. Lets a consumer
-  // react as soon as the user answers a required field, without waiting for
-  // an explicit submit.
+  // Includes required prompts and any optional values entered, even when collapsed.
   @Output() formValidityChange = new EventEmitter<boolean>();
 
   @ViewChild(NgForm) private form!: NgForm;
+  @ViewChild('optionalDetails', { read: ElementRef })
+  private optionalDetails?: ElementRef<HTMLDetailsElement>;
 
   private readonly destroyRef = inject(DestroyRef);
 
@@ -173,6 +170,14 @@ export class ResultPromptsFormComponent implements OnInit, AfterViewInit {
       .subscribe(() => this.formValidityChange.emit(this.form.valid));
   }
 
+  handleErrors(errors: ValidationError[] | null): void {
+    const details = this.optionalDetails?.nativeElement;
+    if (details && errors?.some(error => details.contains(error.controlRef?.nativeElement))) {
+      details.open = true;
+    }
+    this.errors.emit(errors);
+  }
+
   handleValidSubmit(values: Record<string, unknown>) {
     this.formSubmit.emit(createDraftResultPromptsFromValueMap(this.allPromptChoices, values));
   }
@@ -185,9 +190,7 @@ export class ResultPromptsFormComponent implements OnInit, AfterViewInit {
     this.form.ngSubmit.emit(this.form.value);
   }
 
-  // Lets a parent check whether this form's required fields currently hold
-  // valid values, e.g. to decide whether it's safe to proceed past a
-  // combined "Continue" action covering several of these forms.
+  // Bulk Continue checks every form, including populated optional prompts.
   isValid(): boolean {
     return this.form.valid;
   }

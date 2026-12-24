@@ -1,4 +1,7 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testing';
+import { NgForm } from '@angular/forms';
+import { By } from '@angular/platform-browser';
+import { provideMockStore } from '@ngrx/store/testing';
 import { SelectOption, ValidationError } from '@cpp/pdk';
 import { ResultPromptsFormComponent } from '../../../../results/enter-results/result-prompts-form/result-prompts-form.component';
 import {
@@ -190,6 +193,101 @@ function buildChildResultPrompts(
     resolveResultError: null
   };
 }
+
+describe('ResultInformationComponent with the real prompts form', () => {
+  it('captures optional BWTD fields on Continue and reopens them on return', fakeAsync(() => {
+    TestBed.configureTestingModule({
+      imports: [ResultInformationComponent],
+      providers: [
+        provideMockStore({
+          initialState: {
+            referenceData: {
+              organisationUnits: [{ oucodeL3Name: 'North', courtrooms: [{ courtroomName: '1' }] }]
+            }
+          }
+        })
+      ]
+    });
+    const choices: PromptChoice[] = [
+      {
+        type: 'TXT',
+        code: 'court',
+        promptRef: 'hCHOUSEOrganisationName',
+        label: 'Courthouse',
+        promptOrder: 1,
+        required: true
+      },
+      {
+        type: 'TIME',
+        code: 'time',
+        promptRef: 'timeOfHearing',
+        label: 'Time of hearing',
+        promptOrder: 2,
+        required: false
+      },
+      {
+        type: 'HCROOM',
+        code: 'room',
+        promptRef: 'HCROOM',
+        label: 'Courtroom',
+        promptOrder: 3,
+        required: false
+      },
+      {
+        type: 'TXT',
+        code: 'reasons',
+        promptRef: 'reasons',
+        label: 'Reasons',
+        promptOrder: 4,
+        required: false,
+        maxLength: '4000'
+      }
+    ];
+    const render = (prompts: DraftResultPrompt[] = []) => {
+      const fixture = TestBed.createComponent(ResultInformationComponent);
+      fixture.componentRef.setInput('canContinue', true);
+      fixture.componentRef.setInput('results', [
+        buildResolvedResultEntry('entry-1', 'BWTD', 'Warrant', choices, prompts, [], prompts)
+      ]);
+      fixture.detectChanges();
+      tick();
+      fixture.detectChanges();
+      return fixture;
+    };
+    const fixture = render();
+    const submitted = jest.fn();
+    fixture.componentInstance.continueClicked.subscribe(submitted);
+    fixture.nativeElement.querySelector('summary').click();
+    const form = fixture.debugElement.query(By.directive(NgForm)).injector.get(NgForm);
+    const values = {
+      hCHOUSEOrganisationName: 'North',
+      timeOfHearing: '09:30',
+      HCROOM: '1',
+      reasons: 'Warrant reasons'
+    };
+    form.setValue(values);
+    fixture.detectChanges();
+    tick();
+    fixture.nativeElement.querySelector('[data-test-id="continue"]').click();
+    expect(submitted).toHaveBeenCalledTimes(1);
+    const saved = submitted.mock.calls[0][0][0].resultPrompts;
+    expect(saved).toEqual(
+      choices.map(choice =>
+        expect.objectContaining({
+          promptId: choice.code,
+          value: values[choice.promptRef as keyof typeof values]
+        })
+      )
+    );
+    fixture.destroy();
+
+    const returned = render(saved);
+    expect(returned.nativeElement.querySelector('details').open).toBe(true);
+    expect(returned.debugElement.query(By.directive(NgForm)).injector.get(NgForm).value).toEqual(
+      values
+    );
+  }));
+});
 
 describe('ResultInformationComponent', () => {
   let fixture: ComponentFixture<ResultInformationComponent>;
