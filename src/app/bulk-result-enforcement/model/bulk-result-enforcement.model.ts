@@ -117,7 +117,6 @@ export interface BulkResultEnforcementResultDefinition {
   id: string;
   label: string;
   shortCode: string;
-  category: 'A' | 'I' | 'F';
 }
 
 export interface BulkResultEnforcementResultDefinitionsResponse {

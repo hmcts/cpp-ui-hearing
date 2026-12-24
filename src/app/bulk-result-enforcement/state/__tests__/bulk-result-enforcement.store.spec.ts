@@ -183,14 +183,20 @@ describe('BulkResultEnforcementStore', () => {
   });
 
   describe('submitBatch', () => {
-    function buildResolvedResult(shortCode: string, label: string): ResolvedParsedResult {
+    // TEXT as reference data's notepad parse returns it (parity/TEXT.json in
+    // the bulk resulting service).
+    function buildTextResult(
+      category: ResolvedParsedResult['category'] | null = 'A'
+    ): ResolvedParsedResult {
       return {
         orderedDate: '2026-12-14',
-        originalText: shortCode,
-        resultDefinitionId: `id-${shortCode}`,
-        label,
-        shortCode,
-        resultLevel: 'C',
+        originalText: 'text',
+        resultDefinitionId: '98138ec8-5dd3-11e8-9c2d-fa7ae01bbebc',
+        label: 'Text',
+        shortCode: 'text',
+        resultLevel: 'O',
+        ...(category ? { category } : {}),
+        nonStandaloneAncillaryResult: true,
         excludedFromResults: false,
         promptChoices: [],
         conditionalMandatory: false,
@@ -211,7 +217,7 @@ describe('BulkResultEnforcementStore', () => {
       });
       store.setHearingsSelection(['1'], true, 100);
 
-      fetchParsedResultDefinition.mockReturnValue(of(buildResolvedResult('TEXT', 'Text')));
+      fetchParsedResultDefinition.mockReturnValue(of(buildTextResult()));
       const id = store.selectedResults()[0].id;
       store.selectResult(id, 'TEXT', '2024-08-13');
       store.setAttendanceType(AttendanceTypeEnum.IN_PERSON);
@@ -230,7 +236,13 @@ describe('BulkResultEnforcementStore', () => {
       expect(submittedBody.hearingIds).toEqual(['1']);
       expect(submittedBody.attendanceType).toBe(AttendanceTypeEnum.IN_PERSON);
       expect(submittedBody.template).toEqual([
-        expect.objectContaining({ shortCode: 'TEXT', resultLabel: 'Text' })
+        expect.objectContaining({
+          shortCode: 'TEXT',
+          resultLabel: 'Text',
+          level: 'OFFENCE',
+          category: 'A',
+          nonStandaloneAncillaryResult: true
+        })
       ]);
     });
 
@@ -257,6 +269,38 @@ describe('BulkResultEnforcementStore', () => {
       );
       expect(store.submitting()).toBe(false);
       expect(store.lastSubmission()).toBeNull();
+    });
+
+    it('should not submit, and should say why, when a result has no category', () => {
+      fetchParsedResultDefinition.mockReturnValue(of(buildTextResult(null)));
+      store.selectResult(store.selectedResults()[0].id, 'TEXT', '2024-08-13');
+
+      store.submitBatch();
+
+      expect(bulkResultEnforcementService.submitBatch).not.toHaveBeenCalled();
+      expect(store.submitError()).toBe(
+        'TEXT cannot be shared in bulk because its result category is missing from reference data. Remove the result or contact support.'
+      );
+      expect(store.submitting()).toBe(false);
+      expect(store.lastSubmission()).toBeNull();
+    });
+
+    it('should still submit once the result is selected again with a category', () => {
+      const id = store.selectedResults()[0].id;
+      fetchParsedResultDefinition.mockReturnValue(of(buildTextResult(null)));
+      store.selectResult(id, 'TEXT', '2024-08-13');
+      store.submitBatch();
+      expect(store.submitError()).not.toBeNull();
+
+      const response: BatchSubmitted = { bulkId: 'bulk-1', takenCount: 1, notTakenHearingIds: [] };
+      bulkResultEnforcementService.submitBatch.mockReturnValue(of(response));
+      fetchParsedResultDefinition.mockReturnValue(of(buildTextResult()));
+      store.selectResult(id, 'TEXT', '2024-08-13');
+      store.submitBatch();
+
+      expect(bulkResultEnforcementService.submitBatch).toHaveBeenCalledTimes(1);
+      expect(store.submitError()).toBeNull();
+      expect(store.lastSubmission()).toEqual(response);
     });
   });
 });

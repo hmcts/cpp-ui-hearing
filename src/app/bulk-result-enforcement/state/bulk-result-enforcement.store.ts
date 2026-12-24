@@ -2,7 +2,7 @@ import { computed, inject } from '@angular/core';
 import { patchState, signalStore, withComputed, withMethods } from '@ngrx/signals';
 import { rxMethod } from '@ngrx/signals/rxjs-interop';
 import { tapResponse } from '@ngrx/operators';
-import { pipe, switchMap, tap } from 'rxjs';
+import { defer, pipe, switchMap, tap } from 'rxjs';
 import { BulkResultEnforcementHearing, BulkResultEnforcementVM } from '../model';
 import { BulkResultEnforcementSubmissionState } from './bulk-result-enforcement-submission.store';
 import { BulkResultEnforcementService } from '../services/bulk-result-enforcement.service';
@@ -83,28 +83,29 @@ export const BulkResultEnforcementStore = signalStore(
           )
         ),
         switchMap(() =>
-          bulkResultEnforcementService
-            .submitBatch(
+          // defer, so a template that can't be built (MissingResultCategoryError)
+          // reaches the error handler below rather than ending the rxMethod.
+          defer(() =>
+            bulkResultEnforcementService.submitBatch(
               buildBatchSubmission({
                 selectedHearingIds: store.selectedHearingIds(),
                 courtCentreId: store.filterOptions().courtCentre?.id ?? '',
                 hearingDate: store.filterOptions().hearingDate ?? '',
                 resolvedResultEntries: store.resolvedResultEntries(),
-                attendanceType: store.attendanceType(),
-                resultDefinitionCategoriesByShortCode: store.resultDefinitionCategoriesByShortCode()
+                attendanceType: store.attendanceType()
               })
             )
-            .pipe(
-              tapResponse({
-                next: lastSubmission =>
-                  patchState(store, () => ({ submitting: false, lastSubmission })),
-                error: (error: unknown) =>
-                  patchState(store, () => ({
-                    submitting: false,
-                    submitError: mapBatchSubmissionErrorToMessage(error)
-                  }))
-              })
-            )
+          ).pipe(
+            tapResponse({
+              next: lastSubmission =>
+                patchState(store, () => ({ submitting: false, lastSubmission })),
+              error: (error: unknown) =>
+                patchState(store, () => ({
+                  submitting: false,
+                  submitError: mapBatchSubmissionErrorToMessage(error)
+                }))
+            })
+          )
         )
       )
     )
