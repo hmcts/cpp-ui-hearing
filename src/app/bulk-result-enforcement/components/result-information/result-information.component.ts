@@ -28,11 +28,14 @@ export interface SelectResultEvent {
 export interface CapturedChildResultPrompts {
   path: string[];
   resultPrompts: DraftResultPrompt[];
+  // Set only when the form was left invalid: what it held, to repopulate it on return.
+  unfinishedResultPrompts?: DraftResultPrompt[];
 }
 
 export interface CapturedResultPrompts {
   id: string;
   resultPrompts: DraftResultPrompt[];
+  unfinishedResultPrompts?: DraftResultPrompt[];
   children: CapturedChildResultPrompts[];
 }
 
@@ -72,6 +75,7 @@ export class ResultInformationComponent {
 
   private readonly promptsForms = viewChildren(ResultPromptsFormComponent);
   private readonly capturedResultPrompts = new Map<string, DraftResultPrompt[]>();
+  private readonly unfinishedResultPrompts = new Map<string, DraftResultPrompt[]>();
   private readonly formErrorsByKey = new Map<string, ValidationError[] | null>();
   // Reserved formErrorsByKey entry for Find Hearing only: the "Select a next hearing" errors
   // built by buildMissingHearingErrors for NHMC results that still need a hearing allocated via
@@ -92,11 +96,13 @@ export class ResultInformationComponent {
 
   onSelectResult(id: string, shortCode: string): void {
     this.parentFormValid.delete(id);
+    this.clearCapturedPromptsFor(id);
     this.clearFormErrorsFor(id);
     this.selectResult.emit({ id, shortCode });
   }
 
   onDeleteResult(id: string): void {
+    this.clearCapturedPromptsFor(id);
     this.clearFormErrorsFor(id);
     this.deleteResult.emit(id);
   }
@@ -109,13 +115,21 @@ export class ResultInformationComponent {
     // Navigating to "Find an available hearing" leaves this page (and this
     // component is destroyed) just like Continue does, so any prompt already
     // answered elsewhere on the page (e.g. a sibling child's radio choice)
-    // needs capturing here too, or it's silently lost on the way back.
+    // needs capturing here too, or it's silently lost on the way back. Unlike
+    // Continue, this doesn't need the forms to be valid: anything unfinished is
+    // captured separately, so it can be corrected on return.
     this.promptsForms().forEach(promptsForm => promptsForm.submit());
     this.findAvailableHearing.emit({ id, path, capturedResults: this.captureResultPrompts() });
   }
 
   onFormSubmit(id: string, path: string[], resultPrompts: DraftResultPrompt[]): void {
-    this.capturedResultPrompts.set(this.capturedResultPromptsKey(id, path), resultPrompts);
+    const key = this.capturedResultPromptsKey(id, path);
+    this.capturedResultPrompts.set(key, resultPrompts);
+    this.unfinishedResultPrompts.delete(key);
+  }
+
+  onInvalidFormSubmit(id: string, path: string[], resultPrompts: DraftResultPrompt[]): void {
+    this.unfinishedResultPrompts.set(this.capturedResultPromptsKey(id, path), resultPrompts);
   }
 
   onFormErrors(id: string, path: string[], errors: ValidationError[] | null): void {
@@ -183,6 +197,7 @@ export class ResultInformationComponent {
       resultPrompts:
         this.capturedResultPrompts.get(this.capturedResultPromptsKey(result.id, [])) ??
         result.enteredResultPrompts,
+      ...this.unfinishedResultPromptsFor(result.id, []),
       children: result.children
         .filter(child => child.resolvedResult && child.resolvedResultLabel)
         .map(child => ({
@@ -194,13 +209,35 @@ export class ResultInformationComponent {
           // hearing), so fall back to what was already entered instead.
           resultPrompts:
             this.capturedResultPrompts.get(this.capturedResultPromptsKey(result.id, child.path)) ??
-            child.enteredResultPrompts
+            child.enteredResultPrompts,
+          ...this.unfinishedResultPromptsFor(result.id, child.path)
         }))
     }));
   }
 
+  private unfinishedResultPromptsFor(
+    id: string,
+    path: string[]
+  ): Pick<CapturedResultPrompts, 'unfinishedResultPrompts'> {
+    const unfinishedResultPrompts = this.unfinishedResultPrompts.get(
+      this.capturedResultPromptsKey(id, path)
+    );
+    return unfinishedResultPrompts ? { unfinishedResultPrompts } : {};
+  }
+
   private capturedResultPromptsKey(id: string, path: string[]): string {
     return `${id}|${path.join('>')}`;
+  }
+
+  // Answers belong to the result they were entered for, so mustn't outlive it on the same row.
+  private clearCapturedPromptsFor(id: string): void {
+    this.deleteKeysFor(id, this.capturedResultPrompts);
+    this.deleteKeysFor(id, this.unfinishedResultPrompts);
+  }
+
+  private clearFormErrorsFor(id: string): void {
+    this.deleteKeysFor(id, this.formErrorsByKey);
+    this.emitAggregatedErrors();
   }
 
   // Prefix match, not an exact delete, because the caller (onSelectResult/onDeleteResult) only
@@ -208,12 +245,11 @@ export class ResultInformationComponent {
   // to name their exact "<id>|<path>" keys. Every child's key still starts with the same "<id>|"
   // prefix, so matching on that finds and clears the result's own entry plus all of its
   // children's, without needing to know those paths up front.
-  private clearFormErrorsFor(id: string): void {
+  private deleteKeysFor(id: string, map: Map<string, unknown>): void {
     const prefix = this.capturedResultPromptsKey(id, []);
-    Array.from(this.formErrorsByKey.keys())
+    Array.from(map.keys())
       .filter(key => key.startsWith(prefix))
-      .forEach(key => this.formErrorsByKey.delete(key));
-    this.emitAggregatedErrors();
+      .forEach(key => map.delete(key));
   }
 
   private emitAggregatedErrors(): void {

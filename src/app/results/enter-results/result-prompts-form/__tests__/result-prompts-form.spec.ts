@@ -309,6 +309,36 @@ describe('ResultPromptsForm', () => {
       `);
     }));
 
+    it('should treat a required organisation name holding only spaces as absent', fakeAsync(() => {
+      const organisationName = {
+        ...ADDRESS.children[0],
+        promptRef: 'organisationName',
+        partName: 'OrganisationName',
+        required: true
+      };
+      fixture.componentInstance.promptChoices = [
+        {
+          ...getPromptChoiceForType('NAMEADDRESS'),
+          required: true,
+          addressType: 'Organisation',
+          nameAddressList: [],
+          children: [organisationName]
+        } as NameAddressPromptChoice
+      ];
+      fixture.detectChanges();
+      tick();
+      fixture.debugElement
+        .query(By.directive(NgForm))
+        .injector.get(NgForm)
+        .controls.organisationName.setValue('   ');
+      submitForm();
+
+      expect(getFormErrors()).toEqual([
+        expect.objectContaining({ message: expect.stringContaining('Enter this information') })
+      ]);
+      expect(fixture.componentInstance.handleFormSubmit).not.toHaveBeenCalled();
+    }));
+
     it('should create a result prompt when valid', fakeAsync(() => {
       fixture.detectChanges();
       tick();
@@ -2552,6 +2582,114 @@ describe('ResultPromptsForm', () => {
           expect.objectContaining({ promptId: 'line-1', promptRef: 'line1', value: 'First line' }),
           expect.objectContaining({ promptId: 'line-6', promptRef: 'line6', value: 'x'.repeat(28) })
         ]);
+      }));
+    });
+
+    describe('errors with optional prompts present', () => {
+      const ONEOF_CHILDREN = [
+        { ...getPromptChoiceForType('BOOLEAN'), promptRef: 'childBoolean' },
+        { ...getPromptChoiceForType('TXT'), promptRef: 'childText', maxLength: '3' }
+      ];
+      const ONEOF = {
+        ...getPromptChoiceForType('ONEOF'),
+        promptRef: 'oneOf',
+        children: ONEOF_CHILDREN
+      } as OneOfPromptChoice;
+
+      const render = (promptChoices: PromptChoice[], includeSaveDraftResult = false) => {
+        fixture.componentInstance.promptChoices = promptChoices;
+        fixture.componentInstance.includeSaveDraftResult = includeSaveDraftResult;
+        fixture.detectChanges();
+        tick();
+        fixture.detectChanges();
+        tick();
+        return fixture.debugElement.query(By.directive(NgForm)).injector.get(NgForm);
+      };
+
+      it.each([
+        ['BOOLEAN', true],
+        ['BOOLEAN', false],
+        ['ONEOF', true],
+        ['ONEOF', false]
+      ])(
+        'reports an unanswered required %s (save button: %p) and leaves the section closed',
+        fakeAsync((type: string, includeSaveDraftResult: boolean) => {
+          const required =
+            type === 'ONEOF' ? ONEOF : { ...getPromptChoiceForType('BOOLEAN'), promptRef: 'yesNo' };
+          render(
+            [{ ...required, required: true } as PromptChoice, OPTIONAL_TXT],
+            includeSaveDraftResult
+          );
+
+          getPromptsForm().submit();
+
+          expect(getFormErrors()).toEqual([
+            expect.objectContaining({ message: expect.stringContaining('Select an option') })
+          ]);
+          expect(fixture.nativeElement.querySelector('details').open).toBe(false);
+        })
+      );
+
+      it.each([
+        ['FIXL', getPromptChoiceForType('FIXL')],
+        ['FIXLM', getPromptChoiceForType('FIXLM')],
+        ['FIXLO', getPromptChoiceForType('FIXLO')],
+        ['DURATION', getPromptChoiceForType('DURATION')]
+      ])(
+        'reopens the section for an invalid %s, whose error has no element',
+        fakeAsync((_: string, promptChoice: PromptChoice) => {
+          const form = render([{ ...promptChoice, promptRef: 'optional', required: false }]);
+          form.controls.optional.setErrors({ invalid: true });
+
+          getPromptsForm().submit();
+
+          expect(fixture.nativeElement.querySelector('details').open).toBe(true);
+        })
+      );
+
+      it('reopens the section for an incomplete optional address', fakeAsync(() => {
+        const address = { ...getPromptChoiceForType('ADDRESS'), required: false };
+        const form = render([address]);
+        form.controls.protectedpersonsaddressAddress2.setValue('Bristol');
+
+        getPromptsForm().submit();
+
+        expect(fixture.nativeElement.querySelector('details').open).toBe(true);
+      }));
+
+      it('reopens the section for an invalid answer within an optional ONEOF', fakeAsync(() => {
+        const form = render([{ ...ONEOF, required: false }]);
+        form.controls.oneOfChildIndex.setValue(1);
+        fixture.detectChanges();
+        tick();
+        form.controls.childText.setValue('too long');
+
+        getPromptsForm().submit();
+
+        expect(fixture.nativeElement.querySelector('details').open).toBe(true);
+      }));
+
+      it('submits without error while an optional address lookup is unopened', fakeAsync(() => {
+        render([
+          { ...getPromptChoiceForType('ADDRESS'), required: false, useAddressLookup: true }
+        ] as PromptChoice[]);
+
+        getPromptsForm().submit();
+        tick();
+
+        expect(getSubmittedResultPrompts()).toEqual([]);
+      }));
+
+      it('keeps formValidityChange true when only an optional prompt is invalid', fakeAsync(() => {
+        const form = render([
+          { ...OPTIONAL_TXT, promptRef: 'required', required: true },
+          { ...OPTIONAL_TXT, promptRef: 'optional', maxLength: '3' }
+        ] as PromptChoice[]);
+        form.controls.required.setValue('answer');
+        form.controls.optional.setValue('too long');
+
+        expect(getPromptsForm().isValid()).toBe(false);
+        expect(last(fixture.componentInstance.handleFormValidityChange.mock.calls)).toEqual([true]);
       }));
     });
 

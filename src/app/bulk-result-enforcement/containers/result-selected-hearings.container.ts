@@ -102,9 +102,16 @@ export class ResultSelectedHearingsContainer {
   }
 
   private persistCapturedResultPrompts(capturedResults: CapturedResultPrompts[]): void {
-    capturedResults.forEach(({ id, resultPrompts, children }) => {
-      this.store.setResultPrompts(id, resultPrompts);
-      children.forEach(child => this.store.setResultPrompts(id, child.resultPrompts, child.path));
+    capturedResults.forEach(({ id, resultPrompts, unfinishedResultPrompts, children }) => {
+      this.store.setResultPrompts(id, resultPrompts, [], unfinishedResultPrompts);
+      children.forEach(child =>
+        this.store.setResultPrompts(
+          id,
+          child.resultPrompts,
+          child.path,
+          child.unfinishedResultPrompts
+        )
+      );
     });
   }
 }

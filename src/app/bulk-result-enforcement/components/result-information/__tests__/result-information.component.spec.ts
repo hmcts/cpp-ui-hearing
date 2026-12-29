@@ -195,6 +195,66 @@ function buildChildResultPrompts(
 }
 
 describe('ResultInformationComponent with the real prompts form', () => {
+  it("keeps a child result's answers while an optional parent prompt is invalid", fakeAsync(() => {
+    TestBed.configureTestingModule({ imports: [ResultInformationComponent] });
+    const text = (promptRef: string, required: boolean): PromptChoice => ({
+      type: 'TXT',
+      code: promptRef,
+      promptRef,
+      label: promptRef,
+      promptOrder: 1,
+      required,
+      maxLength: '28'
+    });
+    const child = {
+      ...buildChildResultPrompts('CHILD', 'Child', ['CHILD']),
+      promptChoices: [text('childText', true)]
+    };
+    const fixture = TestBed.createComponent(ResultInformationComponent);
+    const submitted = jest.fn();
+    fixture.componentInstance.continueClicked.subscribe(submitted);
+    fixture.componentRef.setInput('canContinue', true);
+    fixture.componentRef.setInput('results', [
+      buildResolvedResultEntry(
+        'entry-1',
+        'PARENT',
+        'Parent',
+        [text('required', true), text('optional', false)],
+        [],
+        [child]
+      )
+    ]);
+    const settle = () => {
+      fixture.detectChanges();
+      tick();
+      fixture.detectChanges();
+      tick();
+    };
+    const forms = () =>
+      fixture.debugElement
+        .queryAll(By.directive(NgForm))
+        .map(element => element.injector.get(NgForm));
+    const setValue = (form: NgForm, promptRef: string, value: string) => {
+      form.controls[promptRef].setValue(value);
+      settle();
+    };
+    settle();
+    expect(forms()).toHaveLength(1);
+    setValue(forms()[0], 'required', 'answer');
+    setValue(forms()[1], 'childText', 'child answer');
+
+    setValue(forms()[0], 'optional', 'x'.repeat(29));
+    expect(forms()[1].value).toEqual({ childText: 'child answer' });
+    fixture.componentInstance.onContinue();
+    expect(submitted).not.toHaveBeenCalled();
+
+    setValue(forms()[0], 'optional', 'x'.repeat(28));
+    fixture.componentInstance.onContinue();
+    expect(submitted.mock.calls[0][0][0].children[0].resultPrompts).toEqual([
+      expect.objectContaining({ promptRef: 'childText', value: 'child answer' })
+    ]);
+  }));
+
   it('captures optional BWTD fields on Continue and reopens them on return', fakeAsync(() => {
     TestBed.configureTestingModule({
       imports: [ResultInformationComponent],

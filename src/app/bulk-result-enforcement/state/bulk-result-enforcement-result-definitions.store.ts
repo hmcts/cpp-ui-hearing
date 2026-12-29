@@ -29,6 +29,9 @@ interface ChildResultEntry {
   resolvedResult: ParsedResult | null;
   resolveResultError: string | null;
   enteredResultPrompts: DraftResultPrompt[];
+  // Answers left in an invalid form. Shown again in place of enteredResultPrompts,
+  // but never reviewed or submitted, as they haven't passed validation.
+  unfinishedResultPrompts?: DraftResultPrompt[];
   children: ChildResultEntry[];
 }
 
@@ -39,6 +42,7 @@ interface SelectedResultEntry {
   resolveResultError: string | null;
   requestId: number;
   enteredResultPrompts: DraftResultPrompt[];
+  unfinishedResultPrompts?: DraftResultPrompt[];
   childrenResolved: boolean;
   children: ChildResultEntry[];
 }
@@ -102,15 +106,22 @@ function resolveMandatoryChildren(
   );
 }
 
-// Prefer whatever the user has already entered over the parser's own
+// Prefer answers left unfinished, even if that means nothing at all, then
+// whatever the user has already entered over the parser's own
 // suggested prompt values, so previously-entered values (e.g. after
 // navigating to "Check your selection" and back) are shown again instead of
 // reverting to a blank/default form.
 function resolvePromptsForDisplay(
   parserPrompts: DraftResultPrompt[],
-  enteredPrompts: DraftResultPrompt[]
+  {
+    enteredResultPrompts,
+    unfinishedResultPrompts
+  }: Pick<SelectedResultEntry, 'enteredResultPrompts' | 'unfinishedResultPrompts'>
 ): DraftResultPrompt[] {
-  return enteredPrompts.length > 0 ? enteredPrompts : parserPrompts;
+  return (
+    unfinishedResultPrompts ??
+    (enteredResultPrompts.length > 0 ? enteredResultPrompts : parserPrompts)
+  );
 }
 
 function flattenChildren(
@@ -130,7 +141,7 @@ function flattenChildren(
       resolvedResultLabel: isResolved ? result.label : null,
       promptChoices: isResolved ? result.promptChoices : [],
       resultPrompts: isResolved
-        ? resolvePromptsForDisplay(result.resolvedResultPrompts, child.enteredResultPrompts)
+        ? resolvePromptsForDisplay(result.resolvedResultPrompts, child)
         : [],
       enteredResultPrompts: child.enteredResultPrompts,
       resolveResultError: child.resolveResultError
@@ -143,7 +154,7 @@ function flattenChildren(
 function updateChildTreeAtPath(
   children: ChildResultEntry[],
   path: string[],
-  resultPrompts: DraftResultPrompt[]
+  prompts: Pick<ChildResultEntry, 'enteredResultPrompts' | 'unfinishedResultPrompts'>
 ): ChildResultEntry[] {
   const [shortCode, ...rest] = path;
 
@@ -153,8 +164,8 @@ function updateChildTreeAtPath(
     }
 
     return rest.length > 0
-      ? { ...child, children: updateChildTreeAtPath(child.children, rest, resultPrompts) }
-      : { ...child, enteredResultPrompts: resultPrompts };
+      ? { ...child, children: updateChildTreeAtPath(child.children, rest, prompts) }
+      : { ...child, ...prompts };
   });
 }
 
@@ -216,7 +227,7 @@ export const withBulkResultEnforcementResultDefinitions = () =>
             resolvedResultLabel: isResolved ? result.label : null,
             promptChoices: isResolved ? result.promptChoices : [],
             resultPrompts: isResolved
-              ? resolvePromptsForDisplay(result.resolvedResultPrompts, entry.enteredResultPrompts)
+              ? resolvePromptsForDisplay(result.resolvedResultPrompts, entry)
               : [],
             enteredResultPrompts: entry.enteredResultPrompts,
             resolveResultError: entry.resolveResultError,
@@ -290,6 +301,7 @@ export const withBulkResultEnforcementResultDefinitions = () =>
                       resolveResultError: null,
                       requestId,
                       enteredResultPrompts: [],
+                      unfinishedResultPrompts: undefined,
                       childrenResolved: false,
                       children: []
                     }
@@ -342,8 +354,11 @@ export const withBulkResultEnforcementResultDefinitions = () =>
           setResultPrompts: (
             id: string,
             resultPrompts: DraftResultPrompt[],
-            path: string[] = []
-          ): void =>
+            path: string[] = [],
+            unfinishedResultPrompts?: DraftResultPrompt[]
+          ): void => {
+            const prompts = { enteredResultPrompts: resultPrompts, unfinishedResultPrompts };
+
             patchState(store, state => ({
               selectedResults: state.selectedResults.map(entry => {
                 if (entry.id !== id) {
@@ -353,11 +368,12 @@ export const withBulkResultEnforcementResultDefinitions = () =>
                 return path.length > 0
                   ? {
                       ...entry,
-                      children: updateChildTreeAtPath(entry.children, path, resultPrompts)
+                      children: updateChildTreeAtPath(entry.children, path, prompts)
                     }
-                  : { ...entry, enteredResultPrompts: resultPrompts };
+                  : { ...entry, ...prompts };
               })
-            }))
+            }));
+          }
         };
       }
     )

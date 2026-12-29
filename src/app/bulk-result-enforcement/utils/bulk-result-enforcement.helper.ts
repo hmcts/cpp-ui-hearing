@@ -282,13 +282,20 @@ function mapDraftResultPromptToTemplatePrompt({
     default: {
       // The form checks trimmed TXT lengths. The batch service checks the exact text sent.
       const serializedValue = serializeDraftResultPromptValue(type, value);
+      const submittedValue = type === 'TXT' ? serializedValue.trim() : serializedValue;
       const welshText = welshValue ? String(welshValue) : undefined;
+
+      // The service refuses empty text, so blank text (an address line of spaces,
+      // for example) is left out, as an unanswered prompt is.
+      if (type === 'TXT' && !submittedValue) {
+        return [];
+      }
 
       return omitUndefined({
         id,
         promptRef,
         label,
-        value: type === 'TXT' ? serializedValue.trim() : serializedValue,
+        value: submittedValue,
         welshValue: (type === 'TXT' ? welshText?.trim() : welshText) || undefined
       });
     }
@@ -534,12 +541,14 @@ export function mapBatchSubmissionErrorToMessage(
       const match = /^prompts\[(\d+)\]\.(?:value|welshValue)$/.exec(problem.field);
       const prompt = match && line?.prompts[Number(match[1])];
       if (prompt?.label) {
-        return `Check the value entered for ${prompt.label} (${line.shortCode}) and try again.`;
+        return `Check the value entered for ${
+          prompt.label
+        } (${line.shortCode.toUpperCase()}) and try again.`;
       }
     }
   }
 
-  return (code && BATCH_SUBMISSION_ERROR_MESSAGES[code]) ?? DEFAULT_BATCH_SUBMISSION_ERROR_MESSAGE;
+  return (code && BATCH_SUBMISSION_ERROR_MESSAGES[code]) || DEFAULT_BATCH_SUBMISSION_ERROR_MESSAGE;
 }
 
 export function updateHearingsSelection(
