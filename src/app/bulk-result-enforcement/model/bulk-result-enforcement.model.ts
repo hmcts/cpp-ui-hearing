@@ -186,6 +186,7 @@ export interface BatchSubmitted {
 
 export interface BatchSubmissionProblem {
   code?: string;
+  templateProblems?: { lineIndex: number; check: string; field: string }[];
   title?: string;
   detail?: string;
   status?: number;

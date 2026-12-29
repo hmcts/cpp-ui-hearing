@@ -68,6 +68,7 @@
   [resultPrompts]="result.resultPrompts"
   [includeSaveDraftResult]="false"
   (formSubmit)="onFormSubmit(result.id, [], $event)"
+  (invalidSubmit)="onInvalidFormSubmit(result.id, [], $event)"
   (formValidityChange)="onParentFormValidityChange(result.id, $event)"
   (errors)="onFormErrors(result.id, [], $event)"
 >
@@ -96,6 +97,7 @@
   [resultPrompts]="child.resultPrompts"
   [includeSaveDraftResult]="false"
   (formSubmit)="onFormSubmit(result.id, child.path, $event)"
+  (invalidSubmit)="onInvalidFormSubmit(result.id, child.path, $event)"
   (errors)="onFormErrors(result.id, child.path, $event)"
 >
 </cpp-result-prompts-form>

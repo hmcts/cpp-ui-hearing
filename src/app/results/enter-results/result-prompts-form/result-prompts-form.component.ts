@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   EventEmitter,
   inject,
   Input,
@@ -20,15 +21,40 @@ import {
   PdkPaddingDirective,
   ValidationError
 } from '@cpp/pdk';
-import { keyBy } from 'lodash-es';
+import { flatMap, keyBy } from 'lodash-es';
 import {
   createDraftResultPromptsFromValueMap,
+  isAddressPromptChoice,
+  isNameAddressPromptChoice,
+  isOneOfPromptChoice,
   isOptionalPromptChoice,
   isRequiredPromptChoice
 } from '../../core/helpers';
-import { DraftResultPrompt, PromptChoice, PromptEntry } from '../../results.interfaces';
+import {
+  DraftResultPrompt,
+  PromptChoice,
+  PromptChoiceChild,
+  PromptEntry
+} from '../../results.interfaces';
 import { FormsModule, NgForm } from '@angular/forms';
 import { ResultPromptsFormControlComponent } from './result-prompts-form-control.component';
+
+// The names a prompt choice's inputs are registered under in the form. Most use
+// the promptRef, but address-like and ONEOF prompt choices render several inputs.
+const getControlNames = (promptChoice: PromptChoice | PromptChoiceChild): string[] => {
+  const { promptRef } = promptChoice;
+
+  if (isAddressPromptChoice(promptChoice)) {
+    return promptChoice.children.map(child => child.promptRef);
+  }
+  if (isNameAddressPromptChoice(promptChoice)) {
+    return [`${promptRef}AddressType`, ...promptChoice.children.map(child => child.promptRef)];
+  }
+  if (isOneOfPromptChoice(promptChoice)) {
+    return [`${promptRef}ChildIndex`, ...flatMap(promptChoice.children, getControlNames)];
+  }
+  return [promptRef];
+};
 
 @Component({
   selector: 'cpp-result-prompts-form',
@@ -39,7 +65,7 @@ import { ResultPromptsFormControlComponent } from './result-prompts-form-control
       pdk-form
       errorFormat="extended"
       novalidate
-      (errors)="errors.emit($event)"
+      (errors)="handleErrors($event)"
       (validSubmit)="handleValidSubmit(form.value)"
     >
       <!-- Required prompt choices -->
@@ -57,8 +83,8 @@ import { ResultPromptsFormControlComponent } from './result-prompts-form-control
       }
       <!-- Optional prompt choices -->
 
-      @if (optionalPromptChoices.length > 0 && includeSaveDraftResult) {
-      <details pdk-details [open]="openOptionalResultPrompts">
+      @if (optionalPromptChoices.length > 0) {
+      <details #optionalDetails pdk-details [open]="openOptionalResultPrompts">
         <summary>Optional result details</summary>
         <pdk-details-text pdk-padding-bottom="0">
           @for (promptChoice of optionalPromptChoices; track promptChoice.promptRef) {
@@ -131,21 +157,22 @@ export class ResultPromptsFormComponent implements OnInit, AfterViewInit {
   @Input() hasHmctsOrganisation?: boolean;
   @Input() prosecutorToBeNotified?: PromptEntry[];
   @Input() isExParteCase?: boolean;
-  // When false, hides the "Optional result details" disclosure (optional prompt
-  // fields are not rendered at all) and the "Save result details" button, for
-  // consumers that collect values for several of these forms under their own
-  // single overall submit action instead.
+  // Bulk entry submits all forms via Continue, so it only hides the per-form Save button.
   @Input() includeSaveDraftResult = true;
 
   @Output() formSubmit = new EventEmitter<DraftResultPrompt[]>();
+  // The answers as they stand when submit() finds the form invalid. They haven't
+  // passed validation, so are only good for repopulating the form later.
+  @Output() invalidSubmit = new EventEmitter<DraftResultPrompt[]>();
   @Output() errors = new EventEmitter<ValidationError[] | null>();
-  // Emits live (on every field change, independent of submission) whether all
-  // required prompt choices currently hold a valid value. Lets a consumer
-  // react as soon as the user answers a required field, without waiting for
-  // an explicit submit.
+  // Emits live (on every field change, independent of submission) whether the
+  // required prompt choices hold valid values. Optional ones are left out, so an
+  // optional mistake doesn't hide anything a consumer shows on the strength of this.
   @Output() formValidityChange = new EventEmitter<boolean>();
 
   @ViewChild(NgForm) private form!: NgForm;
+  @ViewChild('optionalDetails', { read: ElementRef })
+  private optionalDetails?: ElementRef<HTMLDetailsElement>;
 
   private readonly destroyRef = inject(DestroyRef);
 
@@ -170,11 +197,21 @@ export class ResultPromptsFormComponent implements OnInit, AfterViewInit {
   ngAfterViewInit(): void {
     this.form.valueChanges
       ?.pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.formValidityChange.emit(this.form.valid));
+      .subscribe(() =>
+        this.formValidityChange.emit(!this.hasInvalidControl(this.requiredPromptChoices))
+      );
+  }
+
+  handleErrors(errors: ValidationError[] | null): void {
+    // Uses the controls, not the errors' controlRef, which isn't always a DOM node.
+    if (this.optionalDetails && this.hasInvalidControl(this.optionalPromptChoices)) {
+      this.optionalDetails.nativeElement.open = true;
+    }
+    this.errors.emit(errors);
   }
 
   handleValidSubmit(values: Record<string, unknown>) {
-    this.formSubmit.emit(createDraftResultPromptsFromValueMap(this.allPromptChoices, values));
+    this.formSubmit.emit(this.createResultPrompts(values));
   }
 
   // Lets a parent trigger this form's submit pipeline without the (hidden when
@@ -183,12 +220,21 @@ export class ResultPromptsFormComponent implements OnInit, AfterViewInit {
   // this is called in result-information.component.ts of bulk-result-enforcement feature.
   submit(): void {
     this.form.ngSubmit.emit(this.form.value);
+    if (!this.isValid()) {
+      this.invalidSubmit.emit(this.createResultPrompts(this.form.value));
+    }
   }
 
-  // Lets a parent check whether this form's required fields currently hold
-  // valid values, e.g. to decide whether it's safe to proceed past a
-  // combined "Continue" action covering several of these forms.
+  // Bulk Continue checks every form, including populated optional prompts.
   isValid(): boolean {
     return this.form.valid;
+  }
+
+  private createResultPrompts(values: Record<string, unknown>): DraftResultPrompt[] {
+    return createDraftResultPromptsFromValueMap(this.allPromptChoices, values);
+  }
+
+  private hasInvalidControl(promptChoices: PromptChoice[]): boolean {
+    return flatMap(promptChoices, getControlNames).some(name => this.form.controls[name]?.invalid);
   }
 }

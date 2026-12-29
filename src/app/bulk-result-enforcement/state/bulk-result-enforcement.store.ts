@@ -3,7 +3,11 @@ import { patchState, signalStore, withComputed, withMethods } from '@ngrx/signal
 import { rxMethod } from '@ngrx/signals/rxjs-interop';
 import { tapResponse } from '@ngrx/operators';
 import { defer, pipe, switchMap, tap } from 'rxjs';
-import { BulkResultEnforcementHearing, BulkResultEnforcementVM } from '../model';
+import {
+  BulkResultEnforcementHearing,
+  BulkResultEnforcementVM,
+  TemplateResultLine
+} from '../model';
 import { BulkResultEnforcementSubmissionState } from './bulk-result-enforcement-submission.store';
 import { BulkResultEnforcementService } from '../services/bulk-result-enforcement.service';
 import {
@@ -82,31 +86,33 @@ export const BulkResultEnforcementStore = signalStore(
             })
           )
         ),
-        switchMap(() =>
+        switchMap(() => {
+          // Error indices refer to the flattened template submitted in this request.
+          let template: TemplateResultLine[] = [];
           // defer, so a template that can't be built (MissingResultCategoryError)
           // reaches the error handler below rather than ending the rxMethod.
-          defer(() =>
-            bulkResultEnforcementService.submitBatch(
-              buildBatchSubmission({
-                selectedHearingIds: store.selectedHearingIds(),
-                courtCentreId: store.filterOptions().courtCentre?.id ?? '',
-                hearingDate: store.filterOptions().hearingDate ?? '',
-                resolvedResultEntries: store.resolvedResultEntries(),
-                attendanceType: store.attendanceType()
-              })
-            )
-          ).pipe(
+          return defer(() => {
+            const submission = buildBatchSubmission({
+              selectedHearingIds: store.selectedHearingIds(),
+              courtCentreId: store.filterOptions().courtCentre?.id ?? '',
+              hearingDate: store.filterOptions().hearingDate ?? '',
+              resolvedResultEntries: store.resolvedResultEntries(),
+              attendanceType: store.attendanceType()
+            });
+            template = submission.template;
+            return bulkResultEnforcementService.submitBatch(submission);
+          }).pipe(
             tapResponse({
               next: lastSubmission =>
                 patchState(store, () => ({ submitting: false, lastSubmission })),
               error: (error: unknown) =>
                 patchState(store, () => ({
                   submitting: false,
-                  submitError: mapBatchSubmissionErrorToMessage(error)
+                  submitError: mapBatchSubmissionErrorToMessage(error, template)
                 }))
             })
-          )
-        )
+          );
+        })
       )
     )
   }))

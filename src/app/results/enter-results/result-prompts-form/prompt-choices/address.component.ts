@@ -104,9 +104,10 @@ export class AddressPromptChoiceComponent {
       const errors = validateValueForPromptChoice(this.promptChoice, this.ngForm.form.value);
 
       this.promptChoice.children.forEach(({ promptRef }) => {
+        // The address fields aren't rendered until the lookup is used or skipped.
         this.ngForm.control
           .get(promptRef)
-          .setErrors(errors && errors[promptRef] ? errors[promptRef] : null);
+          ?.setErrors(errors && errors[promptRef] ? errors[promptRef] : null);
       });
     });
   }

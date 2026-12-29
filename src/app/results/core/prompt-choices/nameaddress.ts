@@ -173,7 +173,7 @@ const validateOrganisationName = (
   promptChoiceChild: PromptChoiceChild<NameAddressPartName>,
   value: string | undefined
 ) => {
-  if (promptChoiceChild.required && !value) {
+  if (promptChoiceChild.required && !value?.trim()) {
     return { required: true };
   }
 

@@ -9,7 +9,8 @@ import {
 import {
   BulkResultEnforcementChildResultPrompts,
   BulkResultEnforcementHearingGroup,
-  BulkResultEnforcementResolvedResult
+  BulkResultEnforcementResolvedResult,
+  TemplateResultLine
 } from '../../model';
 import {
   buildBatchSubmission,
@@ -769,6 +770,58 @@ describe('buildBatchSubmission', () => {
     ]);
   });
 
+  it('sends the trimmed TXT values checked by the form, preserving internal whitespace', () => {
+    const note = 'x'.repeat(28);
+    const submission = build(
+      buildResultEntry({
+        shortCode: 'ACNOTE',
+        enteredResultPrompts: [
+          buildPrompt('1', 'accountNoteLine1', 'Account note line1', note + ' '),
+          buildPrompt('2', 'accountNoteLine2', 'Account note line 2', '  ' + note)
+        ]
+      }),
+      buildResultEntry({
+        shortCode: 'BWTU',
+        resolvedResult: bwtuResult(),
+        enteredResultPrompts: [
+          {
+            ...buildPrompt('3', 'reasons', 'Reasons', '  First\nSecond  '),
+            welshValue: '  Test  '
+          },
+          buildPrompt('4', 'choice', 'Choice', ' Exact label ', 'FIXL')
+        ]
+      })
+    );
+
+    expect(submission.template[0].prompts.map(prompt => prompt.value)).toEqual([note, note]);
+    expect(submission.template[1].prompts[0]).toMatchObject({
+      value: 'First\nSecond',
+      welshValue: 'Test'
+    });
+    expect(submission.template[1].prompts[1].value).toBe(' Exact label ');
+  });
+
+  it('leaves out text that is blank once trimmed, including address lines', () => {
+    const submission = build(
+      buildResultEntry({
+        enteredResultPrompts: [
+          buildPrompt('1', 'note', 'Note', '   '),
+          {
+            ...buildPrompt('2', 'hCHOUSE', 'Courthouse', '', 'NAMEADDRESS'),
+            value: [
+              buildPrompt('2', 'hCHOUSEAddress1', 'Address line 1', '1 High Street'),
+              buildPrompt('2', 'hCHOUSEAddress2', 'Address line 2', '   ')
+            ]
+          }
+        ]
+      })
+    );
+
+    expect(submission.template[0].prompts.map(({ promptRef }) => promptRef)).toEqual([
+      'hCHOUSEAddress1'
+    ]);
+  });
+
   it('builds the BWTU line the service expects: category F, flattened courthouse address, fixed list value', () => {
     const courthouseId = '66868c04-72c4-46d9-a4fc-860a82107475';
     const submission = build(
@@ -1129,6 +1182,16 @@ describe('buildBatchSubmission', () => {
 });
 
 describe('mapBatchSubmissionErrorToMessage', () => {
+  it('keeps the generic template error when a prompt cannot be identified', () => {
+    const error = {
+      code: 'TEMPLATE_INVALID',
+      templateProblems: [{ check: 'PROMPT_VALUE', lineIndex: 1, field: 'prompts[2].value' }]
+    };
+    expect(mapBatchSubmissionErrorToMessage({ error })).toContain(
+      'The selected result cannot be applied'
+    );
+  });
+
   it('maps a known code to its specific message', () => {
     expect(mapBatchSubmissionErrorToMessage({ error: { code: 'BATCH_SIZE_EXCEEDED' } })).toBe(
       'Too many cases selected. Reduce your selection and try again.'
@@ -1140,6 +1203,41 @@ describe('mapBatchSubmissionErrorToMessage', () => {
       'All selected cases are already being processed in another batch.'
     );
   });
+
+  it('names the rejected prompt with its short code in upper case', () => {
+    const error = {
+      code: 'TEMPLATE_INVALID',
+      templateProblems: [{ check: 'PROMPT_VALUE', lineIndex: 0, field: 'prompts[0].value' }]
+    };
+    const template = [
+      { shortCode: 'nhmc', prompts: [{ id: '1', promptRef: 'note', label: 'Note', value: 'x' }] }
+    ] as TemplateResultLine[];
+    expect(mapBatchSubmissionErrorToMessage({ error }, template)).toBe(
+      'Check the value entered for Note (NHMC) and try again.'
+    );
+  });
+
+  it('falls back to a generic message for an empty code', () => {
+    expect(mapBatchSubmissionErrorToMessage({ error: { code: '' } })).toBe(
+      'Something went wrong submitting your results. Please try again.'
+    );
+  });
+
+  it('maps a known code when the body is a JSON string, as CppHttp delivers it', () => {
+    const error = JSON.stringify({ code: 'NO_HEARINGS_TAKEN' });
+    expect(mapBatchSubmissionErrorToMessage({ error })).toBe(
+      'All selected cases are already being processed in another batch.'
+    );
+  });
+
+  it.each(['<html>Bad Gateway</html>', '{"code":', '', 'null', '"TEMPLATE_INVALID"', '42', '[]'])(
+    'falls back to a generic message for the unusable body %p',
+    error => {
+      expect(mapBatchSubmissionErrorToMessage({ error })).toBe(
+        'Something went wrong submitting your results. Please try again.'
+      );
+    }
+  );
 
   it('names a result whose category is missing', () => {
     expect(mapBatchSubmissionErrorToMessage(new MissingResultCategoryError(['TEXT']))).toBe(

@@ -280,14 +280,23 @@ function mapDraftResultPromptToTemplatePrompt({
       return mapDraftResultPromptToTemplatePrompt(value as DraftResultPrompt);
 
     default: {
+      // The form checks trimmed TXT lengths. The batch service checks the exact text sent.
       const serializedValue = serializeDraftResultPromptValue(type, value);
+      const submittedValue = type === 'TXT' ? serializedValue.trim() : serializedValue;
+      const welshText = welshValue ? String(welshValue) : undefined;
+
+      // The service refuses empty text, so blank text (an address line of spaces,
+      // for example) is left out, as an unanswered prompt is.
+      if (type === 'TXT' && !submittedValue) {
+        return [];
+      }
 
       return omitUndefined({
         id,
         promptRef,
         label,
-        value: serializedValue,
-        welshValue: welshValue ? String(welshValue) : undefined
+        value: submittedValue,
+        welshValue: (type === 'TXT' ? welshText?.trim() : welshText) || undefined
       });
     }
   }
@@ -492,7 +501,27 @@ const BATCH_SUBMISSION_ERROR_MESSAGES: Record<string, string> = {
 const DEFAULT_BATCH_SUBMISSION_ERROR_MESSAGE =
   'Something went wrong submitting your results. Please try again.';
 
-export function mapBatchSubmissionErrorToMessage(error: unknown): string {
+// CppHttp posts with responseType 'text', so a refused submission's problem body
+// arrives as a JSON string. Anything that isn't a problem object (e.g. a
+// gateway's HTML page) yields an empty problem, and so the default message.
+function readBatchSubmissionProblem(error: unknown): BatchSubmissionProblem {
+  let body = (error as { error?: unknown } | null)?.error;
+
+  if (typeof body === 'string') {
+    try {
+      body = JSON.parse(body);
+    } catch {
+      return {};
+    }
+  }
+
+  return typeof body === 'object' && body !== null ? body : {};
+}
+
+export function mapBatchSubmissionErrorToMessage(
+  error: unknown,
+  template: TemplateResultLine[] = []
+): string {
   if (error instanceof MissingResultCategoryError) {
     const shortCodes = error.shortCodes.join(', ');
 
@@ -501,9 +530,25 @@ export function mapBatchSubmissionErrorToMessage(error: unknown): string {
       : `${shortCodes} cannot be shared in bulk because their result categories are missing from reference data. Remove these results or contact support.`;
   }
 
-  const code = (error as { error?: BatchSubmissionProblem } | null)?.error?.code;
+  const { code, templateProblems } = readBatchSubmissionProblem(error);
 
-  return (code && BATCH_SUBMISSION_ERROR_MESSAGES[code]) ?? DEFAULT_BATCH_SUBMISSION_ERROR_MESSAGE;
+  if (code === 'TEMPLATE_INVALID' && Array.isArray(templateProblems)) {
+    for (const problem of templateProblems) {
+      if (problem?.check !== 'PROMPT_VALUE') {
+        continue;
+      }
+      const line = template[problem.lineIndex];
+      const match = /^prompts\[(\d+)\]\.(?:value|welshValue)$/.exec(problem.field);
+      const prompt = match && line?.prompts[Number(match[1])];
+      if (prompt?.label) {
+        return `Check the value entered for ${
+          prompt.label
+        } (${line.shortCode.toUpperCase()}) and try again.`;
+      }
+    }
+  }
+
+  return (code && BATCH_SUBMISSION_ERROR_MESSAGES[code]) || DEFAULT_BATCH_SUBMISSION_ERROR_MESSAGE;
 }
 
 export function updateHearingsSelection(

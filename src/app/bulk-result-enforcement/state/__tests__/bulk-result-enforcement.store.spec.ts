@@ -259,7 +259,7 @@ describe('BulkResultEnforcementStore', () => {
 
     it('should record a mapped error message when the submission fails, without touching lastSubmission', () => {
       bulkResultEnforcementService.submitBatch.mockReturnValue(
-        throwError(() => ({ error: { code: 'BATCH_SIZE_EXCEEDED' } }))
+        throwError(() => ({ error: JSON.stringify({ code: 'BATCH_SIZE_EXCEEDED' }) }))
       );
 
       store.submitBatch();
@@ -269,6 +269,23 @@ describe('BulkResultEnforcementStore', () => {
       );
       expect(store.submitting()).toBe(false);
       expect(store.lastSubmission()).toBeNull();
+    });
+
+    it('identifies a rejected prompt by its submitted label without showing its value', () => {
+      store.setResultPrompts(store.selectedResults()[0].id, [
+        { type: 'TXT', promptId: '1', promptRef: 'text', label: 'Text', value: 'Private note' }
+      ]);
+      // A string, as CppHttp delivers it.
+      const error = JSON.stringify({
+        code: 'TEMPLATE_INVALID',
+        templateProblems: [
+          { check: 'PROMPT_VALUE', lineIndex: 0, field: 'prompts[0].value', sent: 'Private note' }
+        ]
+      });
+      bulkResultEnforcementService.submitBatch.mockReturnValue(throwError(() => ({ error })));
+      store.submitBatch();
+      expect(store.submitError()).toBe('Check the value entered for Text (TEXT) and try again.');
+      expect(store.submitting()).toBe(false);
     });
 
     it('should not submit, and should say why, when a result has no category', () => {
