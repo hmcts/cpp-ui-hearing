@@ -1182,6 +1182,22 @@ describe('mapBatchSubmissionErrorToMessage', () => {
     );
   });
 
+  it('maps a known code when the body is a JSON string, as CppHttp delivers it', () => {
+    const error = JSON.stringify({ code: 'NO_HEARINGS_TAKEN' });
+    expect(mapBatchSubmissionErrorToMessage({ error })).toBe(
+      'All selected cases are already being processed in another batch.'
+    );
+  });
+
+  it.each(['<html>Bad Gateway</html>', '{"code":', '', 'null', '"TEMPLATE_INVALID"', '42', '[]'])(
+    'falls back to a generic message for the unusable body %p',
+    error => {
+      expect(mapBatchSubmissionErrorToMessage({ error })).toBe(
+        'Something went wrong submitting your results. Please try again.'
+      );
+    }
+  );
+
   it('names a result whose category is missing', () => {
     expect(mapBatchSubmissionErrorToMessage(new MissingResultCategoryError(['TEXT']))).toBe(
       'TEXT cannot be shared in bulk because its result category is missing from reference data. Remove the result or contact support.'

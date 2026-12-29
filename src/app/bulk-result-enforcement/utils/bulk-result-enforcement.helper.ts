@@ -494,6 +494,23 @@ const BATCH_SUBMISSION_ERROR_MESSAGES: Record<string, string> = {
 const DEFAULT_BATCH_SUBMISSION_ERROR_MESSAGE =
   'Something went wrong submitting your results. Please try again.';
 
+// CppHttp posts with responseType 'text', so a refused submission's problem body
+// arrives as a JSON string. Anything that isn't a problem object (e.g. a
+// gateway's HTML page) yields an empty problem, and so the default message.
+function readBatchSubmissionProblem(error: unknown): BatchSubmissionProblem {
+  let body = (error as { error?: unknown } | null)?.error;
+
+  if (typeof body === 'string') {
+    try {
+      body = JSON.parse(body);
+    } catch {
+      return {};
+    }
+  }
+
+  return typeof body === 'object' && body !== null ? body : {};
+}
+
 export function mapBatchSubmissionErrorToMessage(
   error: unknown,
   template: TemplateResultLine[] = []
@@ -506,8 +523,7 @@ export function mapBatchSubmissionErrorToMessage(
       : `${shortCodes} cannot be shared in bulk because their result categories are missing from reference data. Remove these results or contact support.`;
   }
 
-  const { code, templateProblems } =
-    (error as { error?: BatchSubmissionProblem } | null)?.error ?? {};
+  const { code, templateProblems } = readBatchSubmissionProblem(error);
 
   if (code === 'TEMPLATE_INVALID' && Array.isArray(templateProblems)) {
     for (const problem of templateProblems) {
