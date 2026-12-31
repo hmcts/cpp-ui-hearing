@@ -74,7 +74,7 @@
       <ul>
         @for (applicantCounsel of hearing.applicantCounsels ?? []; track applicantCounsel.id) {
         <li data-role="attendee-name" data-test-id="attendee" pdk-typography="body-small">
-          <div data-test-id="name">{{ applicantCounsel | fullName }}</div>
+          <div data-test-id="name">{{ applicantCounsel | fullName : true }}</div>
           @if (applicantCounsel.status) {
           <div data-test-id="description">
             {{ applicantCounsel.status }}
@@ -101,7 +101,7 @@
       <ul>
         @for (respondentCounsel of hearing.respondentCounsels ?? []; track respondentCounsel.id) {
         <li data-role="attendee-name" data-test-id="attendee" pdk-typography="body-small">
-          <div data-test-id="name">{{ respondentCounsel | fullName }}</div>
+          <div data-test-id="name">{{ respondentCounsel | fullName : true }}</div>
           @if (respondentCounsel.status) {
           <div data-test-id="description">
             {{ respondentCounsel.status }}

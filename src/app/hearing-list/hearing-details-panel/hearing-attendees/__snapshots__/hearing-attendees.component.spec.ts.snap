@@ -1235,7 +1235,7 @@ exports[`HearingAttendeesComponent should render correctly for application only 
               <div
                 data-test-id="name"
               >
-                James Gray
+                James GRAY
               </div>
             </li>
           </ul>
@@ -1264,7 +1264,7 @@ exports[`HearingAttendeesComponent should render correctly for application only 
               <div
                 data-test-id="name"
               >
-                Gordon Cumming
+                Gordon CUMMING
               </div>
             </li>
           </ul>
@@ -1494,7 +1494,7 @@ exports[`HearingAttendeesComponent should show \`Appellant\` label when \`applic
         <div
           data-test-id="name"
         >
-          James Gray
+          James GRAY
         </div>
         
       </li>
@@ -1529,7 +1529,7 @@ exports[`HearingAttendeesComponent should show \`Applicant\` label when \`applic
         <div
           data-test-id="name"
         >
-          James Gray
+          James GRAY
         </div>
         
       </li>
