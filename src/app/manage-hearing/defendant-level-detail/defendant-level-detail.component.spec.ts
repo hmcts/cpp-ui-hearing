@@ -37,32 +37,26 @@ describe('DefendantLevelDetailComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  describe('#custodialEstablishment', () => {
-    const withEstablishment = (name?: string) => ({
-      ...extractApplicantRespondentOrAppellantFromCourtApplication[0],
-      personDefendant: {
-        ...extractApplicantRespondentOrAppellantFromCourtApplication[0].personDefendant,
-        custodialEstablishment: name ? { id: 'ce-1', name, custody: 'Prison' } : undefined
-      }
+  describe('custody establishment', () => {
+    const shownEstablishment = () =>
+      fixture.nativeElement.querySelector('.custody-establishment').textContent.trim();
+
+    beforeEach(() => {
+      const [defendant] = extractApplicantRespondentOrAppellantFromCourtApplication;
+      component.defendant = defendant;
     });
 
-    it("should return the defendant's custodial establishment when none is recorded for the day", () => {
-      component.defendant = withEstablishment('HMP Brixton');
+    it('should show the custodial establishment it receives', () => {
+      fixture.componentRef.setInput('custodialEstablishment', 'HMP Pentonville');
+      fixture.detectChanges();
 
-      expect(component.custodialEstablishment).toBe('HMP Brixton');
+      expect(shownEstablishment()).toBe('HMP Pentonville');
     });
 
-    it('should return the custodial establishment recorded for the selected day', () => {
-      component.defendant = withEstablishment('HMP Brixton');
-      fixture.componentRef.setInput('hearingDayCustodialEstablishment', 'HMP Pentonville');
+    it('should show that none is selected without one', () => {
+      fixture.detectChanges();
 
-      expect(component.custodialEstablishment).toBe('HMP Pentonville');
-    });
-
-    it('should return nothing when there is no custodial establishment', () => {
-      component.defendant = withEstablishment();
-
-      expect(component.custodialEstablishment).toBeUndefined();
+      expect(shownEstablishment()).toBe('MANAGE_HEARING.NONE_SELECTED');
     });
   });
 });

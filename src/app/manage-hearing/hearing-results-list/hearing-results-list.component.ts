@@ -392,17 +392,11 @@ export class HearingResultsListComponent {
     return result;
   };
 
-  getHearingDayCustodialEstablishment = (
-    defendant: DefendantCasesApplications
-  ): string | undefined => this.custodialEstablishmentsForDay()[defendant?.id];
-
   getCustodialEstablishment = (
     defendant: DefendantCasesApplications,
     prosecutionCase: Omit<ProsecutionCaseDetails, 'defendants'>
   ): string =>
-    this.getHearingDayCustodialEstablishment(defendant) ??
-    defendant?.personDefendant?.custodialEstablishment?.name ??
-    CUSTODIAL_ESTABLISHMENT_NOT_SELECTED;
+    this.custodialEstablishmentsForDay()[defendant?.id] ?? CUSTODIAL_ESTABLISHMENT_NOT_SELECTED;
 
   onYouthBoxSelected(defendant: DefendantCasesApplications) {
     if (!this.hasBulkCase(defendant)) {

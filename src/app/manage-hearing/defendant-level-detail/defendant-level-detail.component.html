@@ -104,7 +104,7 @@
                   {{ 'MANAGE_HEARING.CUSTODY_ESTABLISHMENT' | translate }}
                 </dt>
                 <dd pdk-margin="0" class="custody-establishment">
-                  @if (custodialEstablishment; as establishment) {
+                  @if (custodialEstablishment(); as establishment) {
                   <span>{{ establishment }}</span>
                   } @else {
                   <span>{{ 'MANAGE_HEARING.NONE_SELECTED' | translate }}</span>

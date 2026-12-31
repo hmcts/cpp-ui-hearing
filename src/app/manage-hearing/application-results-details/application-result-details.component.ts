@@ -50,7 +50,7 @@ import { CustodialEstablishmentsForDay } from '../../core/selectors/hearing-day-
         [caseStatus]="caseStatus"
         [todayDefendantsAttendance]="todayDefendantsAttendance"
         [selectedHearingDate]="selectedHearingDate"
-        [hearingDayCustodialEstablishment]="getHearingDayCustodialEstablishment(application)"
+        [custodialEstablishment]="custodialEstablishmentsForDay()[application.subject?.id]"
         (onOutstandingFine)="onOutstandingFine.emit($event)"
         (onPresenceChanged)="onPresenceChanged.emit($event)"
         (onYouthCourtToggle)="onYouthCourtToggle.emit($event)"
@@ -149,7 +149,4 @@ export class ApplicationResultDetailsComponent {
   @Output() onYouthCourtToggle: EventEmitter<string> = new EventEmitter();
   @Output() onPresenceChanged: EventEmitter<any> = new EventEmitter();
   @Output() onSelectedParticipant: EventEmitter<string> = new EventEmitter();
-
-  getHearingDayCustodialEstablishment = ({ subject }: ApplicationAggregate): string | undefined =>
-    this.custodialEstablishmentsForDay()[subject?.id];
 }

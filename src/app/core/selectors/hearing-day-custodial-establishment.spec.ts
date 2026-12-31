@@ -2,6 +2,7 @@ import { AppState } from '../reducers';
 import { HearingDayCustodialEstablishment, HearingDetail } from '../model';
 import {
   getCustodialEstablishmentsForSelectedDay,
+  getDefaultCustodialEstablishments,
   getHearingDayCustodialEstablishments
 } from './hearing-day-custodial-establishment';
 
@@ -18,7 +19,7 @@ const row = (personId: string, hearingDate: string, establishment: string) =>
   ({ personId, hearingDate, establishment } as HearingDayCustodialEstablishment);
 
 const forDay = (rows: HearingDayCustodialEstablishment[], hearingDate: string) =>
-  getCustodialEstablishmentsForSelectedDay.projector(rows, hearingDate);
+  getCustodialEstablishmentsForSelectedDay.projector({}, rows, hearingDate);
 
 describe('hearing day custodial establishment selectors', () => {
   describe('getCustodialEstablishmentsForSelectedDay', () => {
@@ -63,6 +64,78 @@ describe('hearing day custodial establishment selectors', () => {
       ];
 
       expect(forDay(rows, DAY_1)).toEqual({});
+    });
+
+    it('should use the default establishment only for people without a row for the day', () => {
+      const defaults = { 'defendant-a': 'HMP Brixton', 'subject-c': 'HMP Leeds' };
+      const rows = [row('defendant-a', DAY_2, 'HMP Pentonville')];
+
+      expect(getCustodialEstablishmentsForSelectedDay.projector(defaults, rows, DAY_1)).toEqual(
+        defaults
+      );
+      expect(getCustodialEstablishmentsForSelectedDay.projector(defaults, rows, DAY_2)).toEqual({
+        'defendant-a': 'HMP Pentonville',
+        'subject-c': 'HMP Leeds'
+      });
+    });
+  });
+
+  describe('getDefaultCustodialEstablishments', () => {
+    const personDefendant = (name?: string) => ({
+      personDetails: { firstName: 'Sam', lastName: 'Jones' },
+      custodialEstablishment: name ? { id: 'ce-1', name, custody: 'Prison' } : undefined
+    });
+    const stateWith = (current: Partial<HearingDetail> | null) =>
+      ({ hearings: { current: { hearing: current } } } as unknown as AppState);
+
+    it('should return the establishments held on the case defendants', () => {
+      const prosecutionCases = [
+        {
+          id: 'case-1',
+          defendants: [
+            {
+              id: 'defendant-a',
+              masterDefendantId: 'master-a',
+              personDefendant: personDefendant('HMP Brixton'),
+              offences: []
+            },
+            {
+              id: 'defendant-b',
+              masterDefendantId: 'master-b',
+              personDefendant: personDefendant(),
+              offences: []
+            }
+          ]
+        }
+      ] as unknown as HearingDetail['prosecutionCases'];
+
+      expect(getDefaultCustodialEstablishments(stateWith({ prosecutionCases }))).toEqual({
+        'defendant-a': 'HMP Brixton'
+      });
+    });
+
+    it('should return the establishment held on the application subject', () => {
+      const courtApplications = [
+        {
+          id: 'application-1',
+          applicant: {},
+          subject: {
+            id: 'subject-c',
+            masterDefendant: {
+              masterDefendantId: 'master-c',
+              personDefendant: personDefendant('HMP Leeds')
+            }
+          }
+        }
+      ] as unknown as HearingDetail['courtApplications'];
+
+      expect(getDefaultCustodialEstablishments(stateWith({ courtApplications }))).toEqual({
+        'subject-c': 'HMP Leeds'
+      });
+    });
+
+    it('should return nothing while no hearing is loaded', () => {
+      expect(getDefaultCustodialEstablishments(stateWith(null))).toEqual({});
     });
   });
 

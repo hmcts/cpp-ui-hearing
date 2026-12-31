@@ -15,7 +15,7 @@
     [hasBulkCase]="hasBulkCase(defendant)"
     [todayDefendantsAttendance]="todayDefendantsAttendance"
     [selectedHearingDate]="selectedHearingDate"
-    [hearingDayCustodialEstablishment]="getHearingDayCustodialEstablishment(defendant)"
+    [custodialEstablishment]="custodialEstablishmentsForDay()[defendant.id]"
     (onOutstandingFine)="onOutstandingFine.emit($event)"
     (onPresenceChanged)="onPresenceChanged.emit($event)"
     (onYouthCourtToggle)="onYouthBoxSelected(defendant)"

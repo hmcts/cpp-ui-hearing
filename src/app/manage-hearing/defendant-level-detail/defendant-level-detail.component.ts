@@ -90,7 +90,7 @@ export class DefendantLevelDetailComponent implements OnInit {
   @Input() selectedHearingDate: string;
   @Input() attendanceErrors?: ValidationError[] | null;
   @Input() hasBulkCase: boolean;
-  readonly hearingDayCustodialEstablishment = input<string | undefined>();
+  readonly custodialEstablishment = input<string | undefined>();
   @Output() onYouthCourtToggle: EventEmitter<string> = new EventEmitter();
   @Output() onPresenceChanged: EventEmitter<any> = new EventEmitter();
   @Output() selectedParticipant: EventEmitter<string> = new EventEmitter();
@@ -119,13 +119,6 @@ export class DefendantLevelDetailComponent implements OnInit {
 
   constructor(appConfigService: AppConfigService, public translate: TranslateService) {
     this.appUrl = appConfigService.getBaseUrl();
-  }
-
-  get custodialEstablishment(): string | undefined {
-    return (
-      this.hearingDayCustodialEstablishment() ??
-      this.defendant?.personDefendant?.custodialEstablishment?.name
-    );
   }
 
   ngOnInit() {

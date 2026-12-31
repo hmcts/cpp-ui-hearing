@@ -38,7 +38,7 @@ export const getSubjectsFromCurrentHearing = createSelector(
 );
 
 export const getApplicationsFromCurrentHearing = createSelector(getCurrentHearing, hearing => {
-  return (hearing.courtApplications || []).reduce<Record<string, CourtApplication>>(
+  return (hearing?.courtApplications || []).reduce<Record<string, CourtApplication>>(
     (map, application) => {
       return { ...map, [application.id]: application };
     },

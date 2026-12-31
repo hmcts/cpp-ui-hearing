@@ -43,7 +43,7 @@ class MockApplicationSubjectComponent {
   imports: [JsonPipe]
 })
 class MockDefendantLevelDetailComponent {
-  @Input() hearingDayCustodialEstablishment: string | undefined;
+  @Input() custodialEstablishment: string | undefined;
   @Input() hearing: HearingDetail;
   @Input() hearingId: string;
   @Input() defendant: any;
@@ -218,7 +218,7 @@ describe('ApplicationResultDetailsComponent', () => {
     expect(component.onSelectedParticipant.emit).toHaveBeenCalledWith(event);
   });
 
-  describe('#getHearingDayCustodialEstablishment', () => {
+  describe('custodial establishment', () => {
     const aggregate = {
       applications: [
         { id: 'app1', subject: { id: 'subject-1' } },
@@ -228,29 +228,18 @@ describe('ApplicationResultDetailsComponent', () => {
       masterDefendant: { prosecutionCases: [{ id: 'case-1' }], masterDefendantId: 'master-1' }
     } as unknown as ApplicationAggregate;
 
-    it('should return the establishment recorded for the subject on the selected day', () => {
-      fixture.componentRef.setInput('custodialEstablishmentsForDay', { 'subject-1': 'HMP Durham' });
-
-      expect(component.getHearingDayCustodialEstablishment(aggregate)).toBe('HMP Durham');
-    });
-
-    it('should return undefined when nothing is recorded for the subject on the day', () => {
-      fixture.componentRef.setInput('custodialEstablishmentsForDay', { 'subject-2': 'HMP Leeds' });
-
-      expect(component.getHearingDayCustodialEstablishment(aggregate)).toBeUndefined();
-    });
-
-    it('should pass the establishment to the defendant details', () => {
+    it('should pass the establishment of the application subject to the defendant details', () => {
       component.courtApplications = [aggregate];
       fixture.componentRef.setInput('custodialEstablishmentsForDay', {
-        'subject-1': 'HMP Brixton'
+        'subject-1': 'HMP Brixton',
+        'subject-2': 'HMP Leeds'
       });
       fixture.detectChanges();
 
       const defendantDetails: MockDefendantLevelDetailComponent = fixture.debugElement.query(
         By.directive(MockDefendantLevelDetailComponent)
       ).componentInstance;
-      expect(defendantDetails.hearingDayCustodialEstablishment).toBe('HMP Brixton');
+      expect(defendantDetails.custodialEstablishment).toBe('HMP Brixton');
     });
   });
 });

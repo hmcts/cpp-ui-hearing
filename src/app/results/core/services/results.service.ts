@@ -68,10 +68,14 @@ const HEARING_RESULTED_PUBLIC_EVENT = 'public.events.hearing.hearing-resulted-su
 const HEARING_DAY_CUSTODIAL_ESTABLISHMENT_RECORDED_PUBLIC_EVENT =
   'public.hearing.hearing-day-custodial-establishment-recorded';
 
-/** A shared draft result, with the hearing's custodial establishments per day when the share returns them. */
-export interface ShareDraftResultResponse {
-  draftResult: DraftResult;
+/** The part of the share's success event that the UI reads. */
+interface ShareDraftResultEvent {
   hearingDayCustodialEstablishments?: HearingDayCustodialEstablishment[];
+}
+
+/** A shared draft result, with the hearing's custodial establishments per day when the share returns them. */
+export interface ShareDraftResultResponse extends ShareDraftResultEvent {
+  draftResult: DraftResult;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -492,7 +496,7 @@ export class ResultsService {
       firstSharedDate
     });
     return this.cppHttp
-      .commandSync<Pick<ShareDraftResultResponse, 'hearingDayCustodialEstablishments'>>({
+      .commandSync<ShareDraftResultEvent>({
         url: `/hearing-command-api/command/api/rest/hearing/hearings/${hearingId}/${hearingDay}`,
         requestType: 'application/vnd.hearing.shared-results+json',
         successEvent: isMultiDay
