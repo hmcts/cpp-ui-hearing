@@ -1,4 +1,5 @@
 import { createSelector } from '@ngrx/store';
+import { fromPairs } from 'lodash-es';
 import { HearingDayCustodialEstablishment } from '../model';
 import { AppState } from '../reducers';
 import { getFilteredApplications } from './application';
@@ -16,17 +17,17 @@ export const getHearingDayCustodialEstablishments = (
 export const getDefaultCustodialEstablishments = createSelector(
   getCasesAndApplicationsGroupedByDefendant,
   getFilteredApplications,
-  (defendants, applications) =>
-    [
-      ...defendants.map(({ id, personDefendant }) => ({ id, personDefendant })),
-      ...applications.map(({ subject, masterDefendant }) => ({
-        id: subject.id,
-        personDefendant: masterDefendant?.personDefendant
-      }))
-    ].reduce<CustodialEstablishmentsForDay>((byPersonId, { id, personDefendant }) => {
-      const name = personDefendant?.custodialEstablishment?.name;
-      return name ? { ...byPersonId, [id]: name } : byPersonId;
-    }, {})
+  (defendants, applications): CustodialEstablishmentsForDay =>
+    fromPairs([
+      ...defendants.map(({ id, personDefendant }) => [
+        id,
+        personDefendant?.custodialEstablishment?.name
+      ]),
+      ...applications.map(({ subject, masterDefendant }) => [
+        subject.id,
+        masterDefendant?.personDefendant?.custodialEstablishment?.name
+      ])
+    ])
 );
 
 /** The establishment recorded for the selected day, otherwise the person's default one. */
@@ -34,11 +35,12 @@ export const getCustodialEstablishmentsForSelectedDay = createSelector(
   getDefaultCustodialEstablishments,
   getHearingDayCustodialEstablishments,
   getSelectedHearingDate,
-  (defaults, rows, hearingDate) =>
-    (rows ?? [])
-      .filter(row => row.hearingDate === hearingDate)
-      .reduce<CustodialEstablishmentsForDay>(
-        (byPersonId, { personId, establishment }) => ({ ...byPersonId, [personId]: establishment }),
-        defaults
-      )
+  (defaults, rows, hearingDate): CustodialEstablishmentsForDay => ({
+    ...defaults,
+    ...fromPairs(
+      (rows ?? [])
+        .filter(row => row.hearingDate === hearingDate)
+        .map(({ personId, establishment }) => [personId, establishment])
+    )
+  })
 );
