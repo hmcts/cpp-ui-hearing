@@ -5,6 +5,7 @@ exports[`HearingResultsListComponent custodial establishment display should disp
   activeCourtOrders={[Function Object]}
   breachTypes={[Function Array]}
   casesAndApplicationsGroupedByDefendant={[Function Array]}
+  custodialEstablishmentsForDay={[Function Object]}
   guiltyPleasValues={[Function Array]}
   hearingId={[Function String]}
   mockHearing={[Function Object]}

@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  EventEmitter,
+  Input,
+  input,
+  Output
+} from '@angular/core';
 import {
   ApplicationAggregate,
   CourtApplication,
@@ -17,6 +24,7 @@ import { ApplicationSubjectComponent } from './application-subject.component';
 import { DefendantLevelDetailComponent } from '../defendant-level-detail/defendant-level-detail.component';
 import { ShareableResultsContainerComponent } from '../../results/share-results/shareable-results.container';
 import { ApplicationResultsComponent } from './application-results.component';
+import { CustodialEstablishmentsForDay } from '../../core/selectors/hearing-day-custodial-establishment';
 
 @Component({
   selector: 'application-result-details',
@@ -42,6 +50,7 @@ import { ApplicationResultsComponent } from './application-results.component';
         [caseStatus]="caseStatus"
         [todayDefendantsAttendance]="todayDefendantsAttendance"
         [selectedHearingDate]="selectedHearingDate"
+        [custodialEstablishment]="custodialEstablishmentsForDay()[application.subject?.id]"
         (onOutstandingFine)="onOutstandingFine.emit($event)"
         (onPresenceChanged)="onPresenceChanged.emit($event)"
         (onYouthCourtToggle)="onYouthCourtToggle.emit($event)"
@@ -129,6 +138,7 @@ export class ApplicationResultDetailsComponent {
   @Input() applicationCaseStatus: string;
   @Input() amendApplicationPermission: boolean;
   @Input() caseStatus: string;
+  readonly custodialEstablishmentsForDay = input<CustodialEstablishmentsForDay>({});
   @Output() onGoToEnterResult: EventEmitter<void> = new EventEmitter();
   @Output() onOutstandingFine: EventEmitter<{
     defendantId: string;

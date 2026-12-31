@@ -47,6 +47,14 @@ export interface HearingDetailResponse {
   firstSharedDate?: string;
   relatedApplicationId?: string;
   courtApplicationAdditionalFields?: Record<string, { allowAmendment: boolean }>;
+  hearingDayCustodialEstablishments?: HearingDayCustodialEstablishment[];
+}
+
+/** A person's (case defendant or application subject) custodial establishment on one hearing day. */
+export interface HearingDayCustodialEstablishment {
+  personId: string;
+  hearingDate: string;
+  establishment: string;
 }
 
 export interface HearingBase {

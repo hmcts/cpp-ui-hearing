@@ -11,6 +11,7 @@ import { ValidationError } from '@cpp/pdk';
 import { ResultsState } from '../../results/core/store';
 import { select, Store } from '@ngrx/store';
 import { canAmendApplication } from '../../core/selectors/user-groups';
+import { getCustodialEstablishmentsForSelectedDay } from '../../core/selectors/hearing-day-custodial-establishment';
 import { ApplicationResultDetailsComponent } from './application-result-details.component';
 import { AsyncPipe } from '@angular/common';
 
@@ -34,6 +35,7 @@ import { AsyncPipe } from '@angular/common';
       [isVerdictsPageAvailable]="isVerdictsPageAvailable"
       [todayDefendantsAttendance]="todayDefendantsAttendance"
       [selectedHearingDate]="selectedHearingDate"
+      [custodialEstablishmentsForDay]="custodialEstablishmentsForDay()"
       [amendApplicationPermission]="isAmendApplicationPermission$ | async"
       [applicationCaseStatus]="applicationCaseStatus$ | async"
       (onOutstandingFine)="onOutstandingFine.emit($event)"
@@ -75,6 +77,9 @@ export class ApplicationResultDetailsContainer {
   @Output() onSelectedParticipant: EventEmitter<string> = new EventEmitter();
   isAmendApplicationPermission$ = this.store.pipe(select(canAmendApplication));
   applicationCaseStatus$ = this.store.pipe(select(caseStatus));
+  readonly custodialEstablishmentsForDay = this.store.selectSignal(
+    getCustodialEstablishmentsForSelectedDay
+  );
 
   constructor(private store: Store<ResultsState>) {}
 }

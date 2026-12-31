@@ -36,4 +36,27 @@ describe('DefendantLevelDetailComponent', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+
+  describe('custody establishment', () => {
+    const shownEstablishment = () =>
+      fixture.nativeElement.querySelector('.custody-establishment').textContent.trim();
+
+    beforeEach(() => {
+      const [defendant] = extractApplicantRespondentOrAppellantFromCourtApplication;
+      component.defendant = defendant;
+    });
+
+    it('should show the custodial establishment it receives', () => {
+      fixture.componentRef.setInput('custodialEstablishment', 'HMP Pentonville');
+      fixture.detectChanges();
+
+      expect(shownEstablishment()).toBe('HMP Pentonville');
+    });
+
+    it('should show that none is selected without one', () => {
+      fixture.detectChanges();
+
+      expect(shownEstablishment()).toBe('MANAGE_HEARING.NONE_SELECTED');
+    });
+  });
 });

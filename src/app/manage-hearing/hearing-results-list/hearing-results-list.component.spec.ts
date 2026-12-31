@@ -23,6 +23,7 @@ import {
 import { ProsecutionCaseDetails } from '../../core/model/shared/prosecution-case-details';
 import * as mockData from '../../core/selectors/mock/hearing.json';
 import { mockCourtOrderOne, mockCourtOrders } from '../../mock-data/test-mock-data';
+import { DefendantLevelDetailComponent } from '../defendant-level-detail/defendant-level-detail.component';
 import { HearingResultsListComponent } from './hearing-results-list.component';
 import { groupedCasesMock } from './mock/grouped-cases-mock';
 import { casesAndApplicationsGroupedByDefendant } from './mock/hearing';
@@ -679,6 +680,48 @@ describe('HearingResultsListComponent', () => {
     });
   });
 
+  describe('#getCustodialEstablishment', () => {
+    let listFixture: ComponentFixture<HearingResultsListComponent>;
+    let list: HearingResultsListComponent;
+    const prosecutionCase = { id: 'case-1' } as Omit<ProsecutionCaseDetails, 'defendants'>;
+    const defendant = { id: 'defendant-1' } as DefendantCasesApplications;
+
+    beforeEach(() => {
+      listFixture = TestBed.createComponent(HearingResultsListComponent);
+      list = listFixture.componentInstance;
+    });
+
+    it("should return the defendant's establishment for the selected day", () => {
+      listFixture.componentRef.setInput('custodialEstablishmentsForDay', {
+        'defendant-1': 'HMP Pentonville'
+      });
+
+      expect(list.getCustodialEstablishment(defendant, prosecutionCase)).toBe('HMP Pentonville');
+    });
+
+    it("should pass the defendant's establishment for the day to the defendant details", () => {
+      const [groupedDefendant] = groupedCasesMock;
+      listFixture.componentRef.setInput('custodialEstablishmentsForDay', {
+        [groupedDefendant.id]: 'HMP Pentonville'
+      });
+      list.hearing = mockHearing;
+      list.hearingId = hearingId;
+      list.casesAndApplicationsGroupedByDefendant = [
+        groupedDefendant
+      ] as DefendantCasesApplications[];
+      listFixture.detectChanges();
+
+      const defendantDetails: DefendantLevelDetailComponent = listFixture.debugElement.query(
+        By.directive(DefendantLevelDetailComponent)
+      ).componentInstance;
+      expect(defendantDetails.custodialEstablishment()).toBe('HMP Pentonville');
+    });
+
+    it('should return "None selected" when the defendant has no establishment', () => {
+      expect(list.getCustodialEstablishment(defendant, prosecutionCase)).toBe('None selected');
+    });
+  });
+
   describe('#getRemandStatus', () => {
     const conditionalBail: BailStatus = {
       code: 'B',
@@ -835,17 +878,9 @@ describe('HearingResultsListComponent', () => {
   describe('custodial establishment display', () => {
     it('should display the recorded custodial establishment name directly below the case URN', () => {
       const [groupedDefendant] = groupedCasesMock;
-      const input = [
-        {
-          ...groupedDefendant,
-          personDefendant: {
-            ...groupedDefendant.personDefendant,
-            custodialEstablishment: { id: 'HMP1', name: 'HMP Wandsworth', custody: 'REMAND' }
-          }
-        }
-      ] as DefendantCasesApplications[];
 
-      testHostComponent.setInput(input);
+      testHostComponent.setInput([groupedDefendant]);
+      testHostComponent.custodialEstablishmentsForDay = { [groupedDefendant.id]: 'HMP Wandsworth' };
       fixture.detectChanges();
       expect(fixture).toMatchSnapshot();
     });
@@ -864,6 +899,7 @@ describe('HearingResultsListComponent', () => {
       [casesAndApplicationsGroupedByDefendant]="casesAndApplicationsGroupedByDefendant"
       [activeCourtOrders]="activeCourtOrders"
       [breachTypes]="breachTypes"
+      [custodialEstablishmentsForDay]="custodialEstablishmentsForDay ?? {}"
     >
     </hearing-results-list>
   `,
@@ -878,6 +914,7 @@ class TestHostComponent {
   pleasMapping: { [key: string]: string };
   activeCourtOrders = { '95fb6e57-49f9-4bf8-b93d-12a95d92846d': mockCourtOrders };
   breachTypes = [applicationTypeMockOne, applicationTypeMockTwo];
+  custodialEstablishmentsForDay?: Record<string, string>;
 
   setInput(otherInput: any) {
     this.casesAndApplicationsGroupedByDefendant = otherInput;

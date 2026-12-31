@@ -1,3 +1,4 @@
+import { By } from '@angular/platform-browser';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ApplicationResultDetailsComponent } from './application-result-details.component';
 import { Component, Input, Output, EventEmitter } from '@angular/core';
@@ -42,6 +43,7 @@ class MockApplicationSubjectComponent {
   imports: [JsonPipe]
 })
 class MockDefendantLevelDetailComponent {
+  @Input() custodialEstablishment: string | undefined;
   @Input() hearing: HearingDetail;
   @Input() hearingId: string;
   @Input() defendant: any;
@@ -214,5 +216,30 @@ describe('ApplicationResultDetailsComponent', () => {
     const event = 'participantId';
     component.onSelectedParticipant.emit(event);
     expect(component.onSelectedParticipant.emit).toHaveBeenCalledWith(event);
+  });
+
+  describe('custodial establishment', () => {
+    const aggregate = {
+      applications: [
+        { id: 'app1', subject: { id: 'subject-1' } },
+        { id: 'app2', subject: { id: 'subject-2' } }
+      ],
+      subject: { id: 'subject-1', masterDefendant: { masterDefendantId: 'master-1' } },
+      masterDefendant: { prosecutionCases: [{ id: 'case-1' }], masterDefendantId: 'master-1' }
+    } as unknown as ApplicationAggregate;
+
+    it('should pass the establishment of the application subject to the defendant details', () => {
+      component.courtApplications = [aggregate];
+      fixture.componentRef.setInput('custodialEstablishmentsForDay', {
+        'subject-1': 'HMP Brixton',
+        'subject-2': 'HMP Leeds'
+      });
+      fixture.detectChanges();
+
+      const defendantDetails: MockDefendantLevelDetailComponent = fixture.debugElement.query(
+        By.directive(MockDefendantLevelDetailComponent)
+      ).componentInstance;
+      expect(defendantDetails.custodialEstablishment).toBe('HMP Brixton');
+    });
   });
 });

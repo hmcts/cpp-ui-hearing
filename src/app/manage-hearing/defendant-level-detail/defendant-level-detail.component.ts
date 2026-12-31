@@ -3,6 +3,7 @@ import {
   Component,
   EventEmitter,
   Input,
+  input,
   OnInit,
   Output
 } from '@angular/core';
@@ -89,6 +90,7 @@ export class DefendantLevelDetailComponent implements OnInit {
   @Input() selectedHearingDate: string;
   @Input() attendanceErrors?: ValidationError[] | null;
   @Input() hasBulkCase: boolean;
+  readonly custodialEstablishment = input<string | undefined>();
   @Output() onYouthCourtToggle: EventEmitter<string> = new EventEmitter();
   @Output() onPresenceChanged: EventEmitter<any> = new EventEmitter();
   @Output() selectedParticipant: EventEmitter<string> = new EventEmitter();

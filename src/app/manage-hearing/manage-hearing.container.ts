@@ -64,6 +64,7 @@ import {
   isVerdictsPageAvailable,
   selectTrialEffectivenessError
 } from '../core/selectors';
+import { getCustodialEstablishmentsForSelectedDay } from '../core/selectors/hearing-day-custodial-establishment';
 import { OutstandingFineDefendantDetails } from '../outstanding-fines/outstanding-fines.interfaces';
 import {
   buildShareValidationErrorSummary,
@@ -164,6 +165,10 @@ export class ManageHearingContainer implements OnDestroy, OnInit {
 
   private readonly ancillaryErrorMessage =
     'result must include a final or interim result before it can be shared';
+
+  readonly custodialEstablishmentsForDay = this.store.selectSignal(
+    getCustodialEstablishmentsForSelectedDay
+  );
 
   constructor(
     private store: Store<ResultsState>,

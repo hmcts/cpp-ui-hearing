@@ -381,7 +381,7 @@ export const groupApplicantRespondentOrAppellantFromCourtApplication = (
     return {};
   }
 
-  return (hearing.courtApplications || []).reduce(
+  return (hearing?.courtApplications || []).reduce(
     (acc, { applicant, subject, type, courtApplicationCases, courtOrder, id: applicationId }) => {
       if (!subject.masterDefendant || !subject.masterDefendant.masterDefendantId) {
         return acc;

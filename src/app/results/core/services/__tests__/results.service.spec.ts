@@ -7,6 +7,7 @@ import { cold, getTestScheduler } from 'jasmine-marbles';
 import { flatten, omit } from 'lodash-es';
 import LZString from 'lz-string';
 import { of } from 'rxjs';
+import { map } from 'rxjs/operators';
 import { AppConfigService } from '../../../../config';
 import { AppState, reducers, WelshDefendantTranslate } from '../../../../core';
 import {
@@ -1274,7 +1275,7 @@ describe('ResultsService', () => {
 
       const sharedDraftResult = createDraftResult<ResolvedDraftResultLine>();
       const response$ = cold('--(r|)');
-      const expected$ = cold('--(r|)', { r: sharedDraftResult });
+      const expected$ = cold('--(r|)', { r: { draftResult: sharedDraftResult } });
 
       cppHttp.commandSync = jest.fn(() => response$);
       resultsService['mapSharedResultToDraftResult'] = jest.fn(() => of(sharedDraftResult));
@@ -1284,7 +1285,8 @@ describe('ResultsService', () => {
         draftResultBuilder.draftResult,
         userDetails,
         isBoxWork,
-        firstSharedDate
+        firstSharedDate,
+        false
       );
 
       expect(result$).toBeObservable(expected$);
@@ -1404,7 +1406,7 @@ describe('ResultsService', () => {
 
       const sharedDraftResult = createDraftResult<ResolvedDraftResultLine>();
       const response$ = cold('--(r|)');
-      const expected$ = cold('--(r|)', { r: sharedDraftResult });
+      const expected$ = cold('--(r|)', { r: { draftResult: sharedDraftResult } });
 
       cppHttp.commandSync = jest.fn(() => response$);
       resultsService['mapSharedResultToDraftResult'] = jest.fn(() => of(sharedDraftResult));
@@ -1414,7 +1416,8 @@ describe('ResultsService', () => {
         draftResultBuilder.draftResult,
         userDetails,
         isBoxWork,
-        firstSharedDate
+        firstSharedDate,
+        false
       );
 
       expect(result$).toBeObservable(expected$);
@@ -1504,7 +1507,7 @@ describe('ResultsService', () => {
 
       const sharedDraftResult = createDraftResult<ResolvedDraftResultLine>();
       const response$ = cold('--(r|)');
-      const expected$ = cold('--(r|)', { r: sharedDraftResult });
+      const expected$ = cold('--(r|)', { r: { draftResult: sharedDraftResult } });
 
       cppHttp.commandSync = jest.fn(() => response$);
       resultsService['mapSharedResultToDraftResult'] = jest.fn(() => of(sharedDraftResult));
@@ -1514,7 +1517,8 @@ describe('ResultsService', () => {
         draftResultBuilder.draftResult,
         userDetails,
         isBoxWork,
-        firstSharedDate
+        firstSharedDate,
+        false
       );
 
       expect(result$).toBeObservable(expected$);
@@ -1598,7 +1602,7 @@ describe('ResultsService', () => {
 
       const sharedDraftResult = createDraftResult<ResolvedDraftResultLine>();
       const response$ = cold('--(r|)');
-      const expected$ = cold('--(r|)', { r: sharedDraftResult });
+      const expected$ = cold('--(r|)', { r: { draftResult: sharedDraftResult } });
 
       cppHttp.commandSync = jest.fn(() => response$);
       resultsService['mapSharedResultToDraftResult'] = jest.fn(() => of(sharedDraftResult));
@@ -1608,7 +1612,8 @@ describe('ResultsService', () => {
         draftResultBuilder.draftResult,
         userDetails,
         isBoxWork,
-        firstSharedDate
+        firstSharedDate,
+        false
       );
 
       expect(result$).toBeObservable(expected$);
@@ -1771,7 +1776,7 @@ describe('ResultsService', () => {
 
       const sharedDraftResult = createDraftResult<ResolvedDraftResultLine>();
       const response$ = cold('--(r|)');
-      const expected$ = cold('--(r|)', { r: sharedDraftResult });
+      const expected$ = cold('--(r|)', { r: { draftResult: sharedDraftResult } });
 
       cppHttp.commandSync = jest.fn(() => response$);
       resultsService['mapSharedResultToDraftResult'] = jest.fn(() => of(sharedDraftResult));
@@ -1781,7 +1786,8 @@ describe('ResultsService', () => {
         draftResultBuilder.draftResult,
         userDetails,
         isBoxWork,
-        firstSharedDate
+        firstSharedDate,
+        false
       );
 
       expect(result$).toBeObservable(expected$);
@@ -1834,7 +1840,7 @@ describe('ResultsService', () => {
 
       const sharedDraftResult = createDraftResult<ResolvedDraftResultLine>();
       const response$ = cold('--(r|)');
-      const expected$ = cold('--(r|)', { r: sharedDraftResult });
+      const expected$ = cold('--(r|)', { r: { draftResult: sharedDraftResult } });
 
       cppHttp.commandSync = jest.fn(() => response$);
       resultsService['mapSharedResultToDraftResult'] = jest.fn(() => of(sharedDraftResult));
@@ -1844,7 +1850,8 @@ describe('ResultsService', () => {
         draftResultBuilder.draftResult,
         userDetails,
         isBoxWork,
-        firstSharedDate
+        firstSharedDate,
+        false
       );
 
       expect(result$).toBeObservable(expected$);
@@ -1878,7 +1885,7 @@ describe('ResultsService', () => {
 
       const sharedDraftResult = createDraftResult<ResolvedDraftResultLine>();
       const response$ = cold('--(r|)');
-      const expected$ = cold('--(r|)', { r: sharedDraftResult });
+      const expected$ = cold('--(r|)', { r: { draftResult: sharedDraftResult } });
 
       cppHttp.commandSync = jest.fn(() => response$);
       resultsService['mapSharedResultToDraftResult'] = jest.fn(() => of(sharedDraftResult));
@@ -1888,7 +1895,8 @@ describe('ResultsService', () => {
         draftResultBuilder.draftResult,
         userDetails,
         isBoxWork,
-        firstSharedDate
+        firstSharedDate,
+        false
       );
 
       expect(result$).toBeObservable(expected$);
@@ -1955,7 +1963,7 @@ describe('ResultsService', () => {
 
       const sharedDraftResult = createDraftResult<ResolvedDraftResultLine>();
       const response$ = cold('--(r|)');
-      const expected$ = cold('--(r|)', { r: sharedDraftResult });
+      const expected$ = cold('--(r|)', { r: { draftResult: sharedDraftResult } });
 
       cppHttp.commandSync = jest.fn(() => response$);
       resultsService['mapSharedResultToDraftResult'] = jest.fn(() => of(sharedDraftResult));
@@ -1965,7 +1973,8 @@ describe('ResultsService', () => {
         draftResultBuilder.draftResult,
         userDetails,
         isBoxWork,
-        firstSharedDate
+        firstSharedDate,
+        false
       );
 
       expect(result$).toBeObservable(expected$);
@@ -2015,7 +2024,7 @@ describe('ResultsService', () => {
 
       const sharedDraftResult = createDraftResult<ResolvedDraftResultLine>();
       const response$ = cold('--(r|)');
-      const expected$ = cold('--(r|)', { r: sharedDraftResult });
+      const expected$ = cold('--(r|)', { r: { draftResult: sharedDraftResult } });
 
       cppHttp.commandSync = jest.fn(() => response$);
       resultsService['mapSharedResultToDraftResult'] = jest.fn(() => of(sharedDraftResult));
@@ -2025,7 +2034,8 @@ describe('ResultsService', () => {
         draftResultBuilder.draftResult,
         userDetails,
         isBoxWork,
-        firstSharedDate
+        firstSharedDate,
+        false
       );
 
       expect(result$).toBeObservable(expected$);
@@ -2040,6 +2050,67 @@ describe('ResultsService', () => {
           "version": 1,
         }
       `);
+    });
+
+    it.each([
+      {
+        hearing: 'single-day',
+        isMultiDay: false,
+        successEvent: 'public.events.hearing.hearing-resulted-success'
+      },
+      {
+        hearing: 'multi-day',
+        isMultiDay: true,
+        successEvent: 'public.hearing.hearing-day-custodial-establishment-recorded'
+      }
+    ])('should wait for $successEvent on a $hearing hearing', ({ isMultiDay, successEvent }) => {
+      cppHttp.commandSync = jest.fn(() => cold('-'));
+
+      resultsService.shareDraftResult(
+        draftResultBuilder.draftResult,
+        userDetails,
+        false,
+        undefined,
+        isMultiDay
+      );
+
+      expect(cppHttp.commandSync).toHaveBeenCalledWith(expect.objectContaining({ successEvent }));
+    });
+
+    it('should leave the custodial establishments per day out when the event has none', () => {
+      cppHttp.commandSync = jest.fn(() => cold('-(r|)', { r: { hearingId: 'hearingId' } }));
+      resultsService['mapSharedResultToDraftResult'] = jest.fn(() =>
+        of(createDraftResult<ResolvedDraftResultLine>())
+      );
+
+      const keys$ = resultsService
+        .shareDraftResult(draftResultBuilder.draftResult, userDetails, false, undefined, true)
+        .pipe(map(response => Object.keys(response)));
+
+      expect(keys$).toBeObservable(cold('-(k|)', { k: ['draftResult'] }));
+    });
+
+    it('should return the custodial establishments per day the share recorded', () => {
+      const sharedDraftResult = createDraftResult<ResolvedDraftResultLine>();
+      const hearingDayCustodialEstablishments = [
+        { personId: 'defendantId', hearingDate: '2026-12-17', establishment: 'HMP Brixton' }
+      ];
+      cppHttp.commandSync = jest.fn(() =>
+        cold('-(r|)', { r: { hearingId: 'hearingId', hearingDayCustodialEstablishments } })
+      );
+      resultsService['mapSharedResultToDraftResult'] = jest.fn(() => of(sharedDraftResult));
+
+      expect(
+        resultsService.shareDraftResult(
+          draftResultBuilder.draftResult,
+          userDetails,
+          false,
+          undefined,
+          true
+        )
+      ).toBeObservable(
+        cold('-(r|)', { r: { draftResult: sharedDraftResult, hearingDayCustodialEstablishments } })
+      );
     });
   });
 

@@ -454,7 +454,7 @@ describe('ShareResultEffects', () => {
 
     it('should share a draft result', () => {
       actions$ = hot('            -a------', { a: requestAction });
-      const response$ = cold('     -(r|)  ', { r: draftResult });
+      const response$ = cold('     -(r|)  ', { r: { draftResult } });
       const reusableInfo$ = cold(' ---(r|)');
       const expected$ = cold('    -b--(cde)', {
         b: startFakeApiRequest,
@@ -474,7 +474,57 @@ describe('ShareResultEffects', () => {
           userId: 'userId'
         },
         false,
-        undefined
+        undefined,
+        false
+      );
+    });
+
+    it.each([
+      { title: 'single-day', days: ['2026-12-16'], isMultiDay: false, shared: {} },
+      { title: 'multi-day', days: ['2026-12-16', '2026-12-17'], isMultiDay: true, shared: {} },
+      {
+        title: 'multi-day, with custodial establishments per day,',
+        days: ['2026-12-16', '2026-12-17'],
+        isMultiDay: true,
+        shared: {
+          hearingDayCustodialEstablishments: [
+            { personId: 'defendantId', hearingDate: '2026-12-17', establishment: 'HMP Brixton' }
+          ]
+        }
+      }
+    ])('should share the results of a $title hearing', ({ days, isMultiDay, shared }) => {
+      const daysHearing = {
+        ...hearing,
+        hearingDays: days.map(sittingDay => ({ sittingDay }))
+      } as HearingDetail;
+      store.dispatch(
+        new LoadHearingDetailSuccessAction({ hearing: daysHearing, hearingState: null })
+      );
+
+      actions$ = hot('            -a------', { a: requestAction });
+      const response$ = cold('     -(r|)  ', { r: { draftResult, ...shared } });
+      const reusableInfo$ = cold(' ---(r|)');
+      const expected$ = cold('    -b--(cde)', {
+        b: startFakeApiRequest,
+        c: DraftResultActions.setDraftResult({ draftResult }),
+        d: new LoadHearingDetailSuccessAction({
+          hearing: daysHearing,
+          hearingState: HearingLockState.SHARED,
+          amendedByUserId: null,
+          ...shared
+        }),
+        e: endFakeApiRequest
+      });
+      resultsService.shareDraftResult = jest.fn(() => response$);
+      reusableInfoService.cacheValuesFromSharedResult = jest.fn(() => reusableInfo$);
+
+      expect(effects.shareEvents$).toBeObservable(expected$);
+      expect(resultsService.shareDraftResult).toHaveBeenCalledWith(
+        draftResult,
+        { userId: 'userId' },
+        false,
+        undefined,
+        isMultiDay
       );
     });
 
@@ -490,7 +540,7 @@ describe('ShareResultEffects', () => {
       };
 
       actions$ = hot('        ab--c------', actions);
-      const response$ = cold('    -(r|)  ', { r: draftResult });
+      const response$ = cold('    -(r|)  ', { r: { draftResult } });
       const reusableInfo$ = cold('--(r|) ');
       const expected$ = cold('-d----(efg)', actions);
 
@@ -546,7 +596,7 @@ describe('ShareResultEffects', () => {
 
     it('should handle an error with reusable info', () => {
       actions$ = hot('            -a-------', { a: requestAction });
-      const response$ = cold('     --(r|)--', { r: draftResult });
+      const response$ = cold('     --(r|)--', { r: { draftResult } });
       const reusableInfo$ = cold(' ---#    ');
       const expected$ = cold('    -b--(cde)', {
         b: startFakeApiRequest,

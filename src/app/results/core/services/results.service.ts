@@ -22,6 +22,7 @@ import { AppConfigService } from '../../../config';
 import {
   CPPMonitorHttp,
   getCurrentHearing,
+  HearingDayCustodialEstablishment,
   HearingLockState,
   MANAGE_RESULTS_FAILED_PUBLIC_EVENT,
   omitUndefined,
@@ -61,6 +62,21 @@ import { Legacy, migrateDraftResultToVersion } from '../migrations';
 import { ResultsState } from '../store';
 import { DraftResultBuilderService } from './draft-result-builder.service';
 import { NotepadParserService } from './notepad-parser.service';
+
+const HEARING_RESULTED_PUBLIC_EVENT = 'public.events.hearing.hearing-resulted-success';
+// Raised after every share on a multi-day hearing, once its custodial establishments per day are recorded.
+const HEARING_DAY_CUSTODIAL_ESTABLISHMENT_RECORDED_PUBLIC_EVENT =
+  'public.hearing.hearing-day-custodial-establishment-recorded';
+
+/** The part of the share's success event that the UI reads. */
+interface ShareDraftResultEvent {
+  hearingDayCustodialEstablishments?: HearingDayCustodialEstablishment[];
+}
+
+/** A shared draft result, with the hearing's custodial establishments per day when the share returns them. */
+export interface ShareDraftResultResponse extends ShareDraftResultEvent {
+  draftResult: DraftResult;
+}
 
 @Injectable({ providedIn: 'root' })
 export class ResultsService {
@@ -469,8 +485,9 @@ export class ResultsService {
     draftResult: DraftResult,
     userDetails: UserDetails,
     isBoxWork: boolean,
-    firstSharedDate: string
-  ): Observable<DraftResult> {
+    firstSharedDate: string,
+    isMultiDay: boolean
+  ): Observable<ShareDraftResultResponse> {
     const { hearingId, hearingDay } = draftResult;
     const shareableDraftResult = this.mapDraftResultToShareableResult({
       draftResult,
@@ -479,17 +496,25 @@ export class ResultsService {
       firstSharedDate
     });
     return this.cppHttp
-      .commandSync({
+      .commandSync<ShareDraftResultEvent>({
         url: `/hearing-command-api/command/api/rest/hearing/hearings/${hearingId}/${hearingDay}`,
         requestType: 'application/vnd.hearing.shared-results+json',
-        successEvent: 'public.events.hearing.hearing-resulted-success',
+        successEvent: isMultiDay
+          ? HEARING_DAY_CUSTODIAL_ESTABLISHMENT_RECORDED_PUBLIC_EVENT
+          : HEARING_RESULTED_PUBLIC_EVENT,
         errorEvent: [MANAGE_RESULTS_FAILED_PUBLIC_EVENT, RESULTS_VALIDATION_FAILED_PUBLIC_EVENT],
         body: shareableDraftResult,
         timeout: 60000
       })
       .pipe(
-        switchMap(() =>
-          this.mapSharedResultToDraftResult(hearingId, hearingDay, shareableDraftResult)
+        switchMap(({ hearingDayCustodialEstablishments }) =>
+          this.mapSharedResultToDraftResult(hearingId, hearingDay, shareableDraftResult).pipe(
+            map(sharedDraftResult => ({
+              draftResult: sharedDraftResult,
+              // Left out when the event has none, so the hearing keeps the ones it has.
+              ...(hearingDayCustodialEstablishments && { hearingDayCustodialEstablishments })
+            }))
+          )
         )
       );
   }
